@@ -77,7 +77,7 @@ def answers(user: Optional[Dict[str, Any]], query: str = "", subject: str = "", 
     if subject.strip():
         where.append("a.subject = ?")
         values.append(subject.strip()[:80])
-    values.extend([user["id"], max(1, min(int(limit), 100))])
+    values.extend([user["id"] if user else "", max(1, min(int(limit), 100))])
     with db() as connection:
         rows = connection.execute(f"""SELECT a.*,
             (SELECT COUNT(*) FROM answer_feedback f WHERE f.answer_id=a.id AND f.vote=1) AS helpful_count,
