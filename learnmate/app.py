@@ -13,7 +13,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, learning
+from .services import auth, curiosity, learning, studio
 from .services.tutor import TutorService
 
 
@@ -65,8 +65,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> Dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0"))
-        if length > 1_000_000:
-            raise APIError(413, "payload_too_large", "Request body cannot exceed 1 MB.")
+        if length > 11_000_000:
+            raise APIError(413, "payload_too_large", "Request body cannot exceed 11 MB.")
         if length == 0:
             return {}
         try:
@@ -246,6 +246,112 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id")), 201)
             return
+        if method == "GET" and path == API_PREFIX + "/curation/answers":
+            user = self._user(("LEARNER",))
+            params = parse_qs(query)
+            self._data(studio.answers(user, params.get("q", [""])[0], params.get("subject", [""])[0]))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/curation/answers/([A-Za-z0-9-]+)/feedback", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.vote_answer(user, match.group(1), int(body.get("vote", 0)), str(body.get("note", ""))), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/guides":
+            self._user(("LEARNER",))
+            self._data(studio.guides())
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/labs":
+            self._user(("LEARNER",))
+            self._data(studio.labs())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/labs/([A-Za-z0-9-]+)/runs", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.save_lab_run(user, match.group(1), body), 201)
+            return
+        if path == API_PREFIX + "/documents":
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.documents(user))
+            elif method == "POST":
+                self._data(studio.save_document(user, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for documents.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/documents/([A-Za-z0-9-]+)/responses", path)
+        if match:
+            user = self._user(("LEARNER",))
+            if method == "POST":
+                self._data(studio.save_document_response(user, match.group(1), body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for document responses.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/documents/([A-Za-z0-9-]+)/insights", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.document_insights(user, match.group(1)))
+            return
+        if path == API_PREFIX + "/learning/artifacts":
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.artifacts(user))
+            elif method == "POST":
+                self._data(studio.create_artifact(user, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for study artifacts.")
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/quizzes":
+            user = self._user(("LEARNER",))
+            self._data(studio.quizzes(user))
+            return
+        if method == "POST" and path == API_PREFIX + "/learning/quizzes/generate":
+            user = self._user(("LEARNER",))
+            self._data(studio.generate_quiz(user, body), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/quizzes/([A-Za-z0-9-]+)/questions", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.quiz_questions(user, match.group(1)))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/quizzes/([A-Za-z0-9-]+)/attempts", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.submit_quiz(user, match.group(1), body.get("responses", {})), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/communities":
+            user = self._user(("LEARNER",))
+            self._data(studio.communities(user))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/join", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.join_community(user, match.group(1)), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/discussions", path)
+        if match:
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.discussions(user, match.group(1)))
+            elif method == "POST":
+                self._data(studio.create_discussion(user, match.group(1), body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for discussions.")
+            return
+        if path == API_PREFIX + "/live-sessions":
+            user = self._user(("LEARNER",)) if method == "POST" else None
+            if method == "GET":
+                self._user(("LEARNER",))
+                self._data(studio.live_sessions())
+            elif method == "POST":
+                self._data(studio.create_live_session(user, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for live sessions.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/join", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.join_live_session(user, match.group(1)), 201)
+            return
         if method == "GET" and path == API_PREFIX + "/curiosity/articles":
             if self.headers.get("Authorization", "").lower().startswith("bearer "):
                 user = self._user(("LEARNER",))
@@ -318,6 +424,7 @@ def create_app() -> None:
     migrate()
     seed()
     curiosity.seed_catalog()
+    studio.seed_catalog()
 
 
 def serve() -> None:

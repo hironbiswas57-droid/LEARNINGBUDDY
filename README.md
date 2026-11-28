@@ -1,16 +1,16 @@
 # LearnMate AI
 
-LearnMate AI pairs an illustrated, motion-rich public landing page with an authenticated learning workspace backed by a lightweight Python API.
+LearnMate pairs its existing illustrated landing page with a React learning workspace and a Python API. The workspace brings together structured answers, curiosity discovery, study groups, guided practice, PDFs, quizzes, and five active-study views.
 
 ## Open the app
 
-- **Live prototype:** [learnmate-ai-w44n.onrender.com](https://learnmate-ai-w44n.onrender.com/)
+- **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
 - **Public landing page:** `/`
 - **Learner workspace:** `/workspace`
 - **API reference:** `/docs`
 - **Health check:** `/api/v1/health`
 
-The live prototype link above is the existing static deployment. The full-stack app described below needs to be deployed as a Render **Web Service**; it will receive its own Render URL.
+The public landing page at `/` is retained. The React workspace and Python API are served from the same Render web service.
 
 ## Features
 
@@ -29,16 +29,30 @@ The live prototype link above is the existing static deployment. The full-stack 
 - A dedicated Curiosity tab in the signed-in workspace, with a research shelf, saved question history, solution deck, and teen study-circle chat connected to the API and SQLite records.
 - Teen room posts, reports, contact-detail holds, and opt-in learner-scoped topic suggestions use the same backend; conversation content is not used to train a shared model.
 - Local mock tutor works without API credentials. Answers are marked **unverified** unless a configured reviewer approves them.
+- Curated Answer Library with standard solution sections, evidence links, visible review labels, and per-learner helpful/review signals.
+- Subject strategy guides, safe guided experiments with saved learner observations, age-eligible communities and discussions, and study-session listings with attendance records.
+- Private PDF Vault with text extraction through `pypdf`, stored response notes, and recurring-keyword insights. PDF uploads are limited to 8 MB and 250 pages.
+- Five interactive study views: mind maps, flashcards, summary notes, knowledge graphs, and a focus helper. Learner-provided material is transformed in the browser and saved as an unverified artifact.
+- Seeded assessments plus a source-order draft quiz generator built from a learner's own notes. This generator is extractive and deterministic; it does not claim AI question quality.
 
-The ESD package also describes live classes, careers, marketplace, parent/educator tools, and other integrations as future roadmap items. The new Curiosity rooms are active API features. There is no staffed real-time moderation console in this prototype: reported posts are hidden pending review, and posts containing detected email addresses or phone-like strings are held. Do not treat automated checks as complete moderation.
+The session feature schedules study-room listings; it does not provide video hosting. Teacher/tutor discovery, booking, payments, staffed moderation, and real-time community sockets remain future work. Curiosity room reporting and basic contact-detail holds are active, but there is no staffed moderation console. See [docs/architecture.md](docs/architecture.md) for the complete product specification, architecture, screen map, current implementation boundary, and production pipeline.
 
 ## Run locally
 
-Python 3.9 or newer is sufficient; the backend uses the Python standard library.
+Python 3.9 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
 
 ```sh
 python -m learnmate
 ```
+
+The committed workspace bundle is already served at `/workspace`. To edit the React frontend and rebuild its same-origin bundle:
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+```
+
+The build writes to `static/react-build/`; include the generated files when deploying frontend changes.
 
 Open <http://127.0.0.1:8000/>. Use `/workspace` for the account-based dashboard. In development, the seeded sample learner is:
 
@@ -55,7 +69,7 @@ The root [`render.yaml`](render.yaml) defines a Python Web Service. It serves th
 
 In Render, create a **Blueprint** from this repository, or create a Python **Web Service** with:
 
-- **Build command:** `python -m compileall -q learnmate`
+- **Build command:** `pip install --no-cache-dir -r requirements.txt && python -m compileall -q learnmate`
 - **Start command:** `python -m learnmate`
 - **Health check:** `/api/v1/health`
 - **Environment:** `HOST=0.0.0.0`, `LEARNMATE_ENV=production`, and a strong generated `JWT_SECRET`
@@ -75,12 +89,10 @@ LEARNINGBUDDY/
 ├── index.html                 Existing public landing page
 ├── assets/                    Optimized artwork used by the landing page
 ├── learnmate/                 Python API, security, database, and services
+├── frontend/                  React + Tailwind source and Vite build
 ├── static/
-│   ├── index.html             Account workspace served at /workspace
-│   ├── app.js                 Workspace and API client
-│   ├── curiosity-page.js      Signed-in Curiosity workspace interactions
-│   └── curiosity-page.css     Dedicated Curiosity workspace design
-│   └── styles.css             Workspace styles
+│   ├── index.html             React workspace entry served at /workspace
+│   └── react-build/           Same-origin deployable JS/CSS bundle
 ├── docs/                      Architecture and delivery roadmap
 ├── tests/                     Supplied backend test suite
 ├── Dockerfile
@@ -90,7 +102,7 @@ LEARNINGBUDDY/
 
 ## Prototype boundaries
 
-Authentication, learner records, courses, goals, focus sessions, tutor conversations, and the new Curiosity features use the backend API. The older homepage community controls, persistent thought saving, and its demo chat are still browser-only. The service is a single-node MVP using SQLite and in-memory rate limiting, not a horizontally scaled production system. Render's free service uses an ephemeral filesystem, so SQLite records may be lost on restart or redeploy; use persistent managed storage before collecting real learner data.
+Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The landing page remains intact; its showcase interactions remain browser-side demonstrations. The service is a single-node MVP using SQLite and in-memory rate limiting. Render's free service has ephemeral storage, so learner records and PDF bytes can disappear on restart/redeploy; use managed PostgreSQL and private object storage before collecting real learner data. The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
 
 ## Docker
 

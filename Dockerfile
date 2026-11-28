@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY . .
-RUN useradd --create-home --uid 10001 learnmate \
+RUN pip install --no-cache-dir -r requirements.txt \
+    && useradd --create-home --uid 10001 learnmate \
     && mkdir -p /app/data \
     && chown -R learnmate:learnmate /app
 USER learnmate

@@ -221,3 +221,136 @@ The app reads `.env` or process environment values. `.env.example` documents the
 | 7. Marketplace and analytics | Listings, payments, advanced reporting | Schema groundwork only |
 
 Before a child-facing release, implement guardian verification and consent, age-appropriate moderation, abuse reporting, data minimization, account/data deletion, restricted contact flows, and a jurisdiction-specific privacy review. The current app blocks under-13 public registration and does not claim broader compliance.
+
+---
+
+## 11. Product specification: answers learners can trust
+
+### Curation and ranking
+
+An answer is a versioned learning object, not an unranked chat reply. The workspace puts reviewed entries first, keeps their sources next to the claim, and makes the review state visible on every card. A useful production ranking score is:
+
+```text
+score = 0.35 × evidence_quality
+      + 0.25 × reviewer_confidence
+      + 0.20 × community_helpfulness
+      + 0.10 × curriculum_fit
+      + 0.10 × freshness
+      - contradiction_penalty
+```
+
+Apply access and age filters before ranking. Within a topic, show the highest scoring current answer first, then a concise “other reviewed perspectives” group when evidence genuinely differs. Do not merge conflicting claims into false consensus. Record who or what assigned every signal, when it was assigned, and which answer revision it applies to. A user vote is feedback, not proof; only a distinct educator or moderator review should grant expert status. The current prototype orders seeded `expert_verified`, `community_verified`, `ai_reviewed`, then unverified entries and uses confidence/helpful counts as tie-breakers. Its three-positive-vote community threshold is a prototype rule and needs abuse resistance, identity weighting, and a review queue before production.
+
+### Standard answer contract
+
+Persist structured fields and render them in the same order:
+
+```json
+{
+  "question": "Learner wording",
+  "restatement": "The precise question being answered",
+  "prerequisites": ["Ideas needed first"],
+  "assumptions": ["Scope and conditions"],
+  "steps": ["One claim or operation per step"],
+  "final_takeaway": "A short answer the learner can recall",
+  "pitfalls": ["Likely misconception or edge case"],
+  "sources": [{"label": "Source title", "url": "https://…", "supports": "Claim supported"}],
+  "verification": {"status": "unverified", "reviewer": null, "reviewed_at": null}
+}
+```
+
+The current curation library stores this structure in `curated_answers`; the curiosity tutor stores its more conversational `solution_deck` separately. Do not present a generated draft as verified just because it is fluent. If there is no suitable source, show a “needs a source” state and invite a human review.
+
+### AI curation workflow
+
+1. Validate the learner prompt, age policy, request size, and resource ownership.
+2. Retrieve only permitted course excerpts, vetted public references, and the learner's explicitly selected material; keep source IDs and excerpts attached to the draft.
+3. Ask the generation model for the answer contract, citation mapping, reading level, tags, and confidence rationale using schema-constrained output.
+4. Run deterministic checks: required fields, source URL allowlist/validity, quote overlap, citation coverage, contradictions with retrieved material, unsafe instructions, and age-level language.
+5. Run a separate reviewer against the sources and contract. Retry one bounded correction when useful; retain the original and revision in the audit trail.
+6. Publish as `ai_reviewed` only when the configured reviewer passes its explicit threshold. Otherwise publish as `unverified` or hold for a human. AI review is distinct from educator verification.
+7. Collect a learner helpful/needs-work signal and a reason. Aggregate with abuse controls, never silently overwrite a human label, and open a review task for disagreement or a material source change.
+8. Recheck high-use answers on source change, curriculum change, or a scheduled freshness interval. Keep prior revisions and label dates.
+
+The implemented API currently provides the structured library, rank ordering, source display, and a feedback endpoint. It does not yet implement citation retrieval, immutable revision history, a moderator work queue, or weighted production ranking. Those are explicit next steps, not capabilities implied by the prototype UI.
+
+## 12. Curiosity, subject guides, and practical learning
+
+The Curiosity page has three paths: **Field notes** (a short hook, accessible summary, and primary source), **Ask & untangle** (a learner question and a three-part solution deck), and **Study circles** (persisted room messages and report controls). Article reads/saves and opt-in recommendations belong to the individual learner. The question, answer, feedback, and verification state are stored in that account. They are not used to train a shared model.
+
+Subject guides should have a stable template: how to preview a topic, prerequisites, how to work through a typical problem, what to prioritize, a practice loop, and a self-check. Practical labs use `predict → change one variable → observe → explain → reflect`; each lab includes a materials list, age-appropriate safety note, and an observation journal. Current catalog seeds three subject guides and three low-risk experiments, and `lab_runs` stores learner predictions, observations, and conclusions. A production lab catalog needs educator review, a hazard taxonomy, and accessibility alternatives before adding activities involving heat, chemicals, tools, animals, or outdoor collection.
+
+## 13. Communities, educator services, and sessions
+
+Communities use age compartments, explicit membership, and discussion records. Curiosity chat rooms are a separate, already implemented teen-only feature with message reporting and a basic contact-detail hold. A production community should add reply records, block/mute controls, moderator queue and response SLAs, rate limits per member, and clear content retention controls. Never use community answers to train a shared model without a separate, revocable opt-in and a privacy review.
+
+Teacher/tutor discovery should be a verified directory: educator credentials and subjects, learner level, availability, language, price if applicable, guardian visibility for minors, booking request, cancellation, and post-session feedback. The present schema has role and marketplace groundwork but no tutor directory, verification workflow, booking, payment, or tutor messaging product. Keep those views feature-gated until those services exist.
+
+The current session screen lets a learner host a scheduled study-room listing, join it, and records attendance using the existing `live_sessions` and `attendance_records` tables. It is not a video-conferencing system. A live-class product needs a provider adapter (for example, a managed meeting service), host permissions, expiring join tokens, consent and recording defaults, capacity enforcement, calendar time-zone handling, and session report controls. Do not persist permanent meeting secrets in `provider_meeting_id`.
+
+## 14. PDF Vault, notes, and response insights
+
+`learning_documents` holds owner, title, subject, tags, size, page count, extraction state, storage key, and bounded extracted text. `document_responses` records the learner's response, prompt, page/selection context, and derived insight JSON. The UI accepts PDF files up to 8 MB/250 pages, runs text extraction through `pypdf`, and currently computes recurring terms from the learner's responses. This is lexical aggregation, not semantic diagnosis or a claim about understanding. Scanned/image PDFs need OCR and should report “no selectable text” rather than silently presenting an empty result.
+
+The first implementation writes PDF bytes beside the configured SQLite file and scopes document and response queries by owner. It has no virus scanning, encrypted object store, signed-download flow, deletion endpoint, retention scheduler, OCR worker, or production backup. Render's free filesystem is ephemeral; do not use this deployment to promise durable private document storage. A production rollout should use PostgreSQL for metadata plus a private object bucket, short-lived signed URLs, encryption, malware/type validation, quotas, per-user deletion, retention jobs, and a queue for extraction. The app currently has upload and insights APIs, but no API for downloading the original PDF or listing extracted page chunks.
+
+## 15. Quizzes, activities, and progression
+
+Quiz attempts use `assessments`, `questions`, `quiz_attempts`, and `quiz_responses`; scoring is server-side and returns per-question explanations. A seeded assessment is currently available. Study views provide the interactive activity layer: flashcard flip/retrieval, mind-map branches, summary checks, relationship graph, and a 10-minute focus helper. Generated artifacts are stored per learner with `unverified` status. Current generation is a deterministic browser-side transformation of learner-provided topic/notes and then saved to the API; it is not a model-generated quiz or AI-verified visual. Next: an API-backed quiz-generation job using approved sources, a draft preview, question review, randomized variants, spaced-repetition scheduling, accessible keyboard interaction, and progress event analytics. Game cues should reward effort and recall without public rankings, streak shame, or exposing teen activity to peers.
+
+## 16. Frontend layout and screen map
+
+The public landing page at `/` remains the original static experience and its assets are preserved. `/workspace` mounts the React 18/Vite application; Tailwind provides utility classes and the authored stylesheet supplies the editorial component system. The React workspace retains the existing artwork (`mind-garden`, `hero-wide`, `astronaut-generated`, and `collective-thinking`) and pointer-position spotlight/tilt, while respecting `prefers-reduced-motion`.
+
+| View | Desktop composition | Mobile behavior | Main state and action |
+|---|---|---|---|
+| Overview | Sidebar, weekly stat row, illustrated learning hero, active courses and Curiosity entry | Sidebar becomes a slide-in drawer; stats become two columns | Continue a lesson, start a curiosity question, open study tools |
+| My learning | Course cards and lesson panel with progress | One-column course cards and inline lesson list | Enroll, complete lesson, refresh progress |
+| Curiosity | Warm illustrated banner, three bright sub-tabs, research cards, solution deck, chat | Tabs wrap; discovery cards and chat stack | Read/save source, ask, submit helpful feedback, post to eligible room |
+| Answer library | Search/filter, verification label, full structured solution and citations | Filters stack; answer details remain expandable | Search, inspect evidence, vote helpful/needs work |
+| Guides & labs | Guide cards and experiment deck; guided-lab dialog | Cards stack; dialog scrolls within viewport | Read strategy, record prediction/observations/conclusion |
+| PDF Vault | Upload/shelf beside response notebook and insight summary | Shelf then response panel | Upload, select PDF, save response, inspect recurring terms |
+| Study tools | Source/topic editor, retained artwork, bright five-tab bar, generation board, saved artifacts | Generation tabs wrap, artwork and board stack | Build/switch view, flip cards, run focus timer, save artifact |
+| Assessments | Quiz cards, question form, result/explanations | Full-width question flow | Submit answers and review explanations |
+| Communities | Group cards, joined discussion composer and feed | Feed follows group selection | Join, post, inspect community discussions |
+| Live sessions | Host form and upcoming session list | Session details stack under host form | Schedule listing, join and record attendance |
+| AI study buddy | Tutor chat beside hint starters | Chat and starters stack | Ask, receive answer and verification status |
+
+Visual system: warm off-white reading surfaces, deep green ink, blue learning canvases, and controlled yellow/red accent cards. The five generator tabs use distinct blue, coral, yellow, teal, and violet backgrounds. Use Manrope for display text and DM Sans for interface/body copy; all actions have visible focus states, labeled inputs, and reduced-motion fallbacks. Pointer motion is decorative and never carries information.
+
+## 17. React/Tailwind implementation and API boundary
+
+The frontend source is in `frontend/src/main.jsx`, `frontend/src/api.js`, and `frontend/src/styles.css`. `npm run build --prefix frontend` writes the deployable same-origin bundle to `static/react-build/`; `/workspace` loads that bundle. The Python API remains the only runtime application server. The current Render build installs Python requirements and compiles the Python package; the generated frontend bundle is checked in so Render does not need a Node runtime. Rebuild the bundle whenever frontend source changes.
+
+| API group | Current routes | Persistent records |
+|---|---|---|
+| Answer curation | `GET /curation/answers`, `POST /curation/answers/{id}/feedback` | curated answer and per-user feedback |
+| Guides/labs | `GET /learning/guides`, `GET /learning/labs`, `POST /learning/labs/{id}/runs` | guides, labs, learner lab runs |
+| PDF vault | `GET/POST /documents`, `POST /documents/{id}/responses`, `GET /documents/{id}/insights` | private document metadata, response and extracted insights |
+| Study views | `GET/POST /learning/artifacts` | per-user mind maps/cards/notes/graph/tools |
+| Assessments | `GET /learning/quizzes`, `POST /learning/quizzes/generate`, `GET /learning/quizzes/{id}/questions`, `POST /learning/quizzes/{id}/attempts` | shared assessments plus learner-owned source-note drafts, questions, attempts, responses |
+| Communities | `GET /communities`, `POST /communities/{id}/join`, `GET/POST /communities/{id}/discussions` | membership and discussions |
+| Sessions | `GET/POST /live-sessions`, `POST /live-sessions/{id}/join` | session listing and attendance |
+| Curiosity | `/curiosity/articles`, `/curiosity/questions`, `/curiosity/preferences`, `/communities/rooms` and message subroutes | user-owned question/feedback, article events, room messages/reports |
+
+### Core entity ownership
+
+| Entity | Owner / relationship | Purpose |
+|---|---|---|
+| `curated_answers` | Shared catalog; `answer_feedback` unique per learner/answer | Structured solution, evidence status, confidence and review signals |
+| `subject_guides`, `practical_labs` | Shared educator-curated catalog | Reusable strategy and safe experiment instructions |
+| `lab_runs` | One learner and one lab | Prediction, observation, explanation journal |
+| `learning_documents` | One learner | PDF metadata, private storage key and extracted text/status |
+| `document_responses` | One learner and owned document | Page/prompt context, response, lexical insight payload |
+| `generated_artifacts` | One learner | Five saved learning-view types and verification state |
+| `assessments`, `questions` | Shared assessment catalog | Quiz definitions and server-side answer keys |
+| `quiz_attempts`, `quiz_responses` | One learner attempt | Score and submitted response history |
+| `communities`, `community_memberships`, `discussions` | Shared group, per-learner membership/posts | Group access and audited discussion starter records |
+| `live_sessions`, `attendance_records` | Host plus attending learners | Scheduled study room and attendance |
+| `curiosity_questions`, room messages, reports | User-owned question; room-scoped messages | Curiosity solution deck and moderated community exchange |
+
+### Production AI and data pipeline
+
+Keep the HTTP request path small. Upload/API handlers validate and write a job record, then a worker scans/extracts, chunks by page, attaches owner/course ACL metadata, stores embeddings and source offsets, and marks extraction status. Tutor generation retrieves only ACL-filtered chunks, returns citations with each claim, and sends the draft plus retrieved excerpts to an independent reviewer. Store prompt/model version, source IDs, reviewer outcome, and answer revision; do not store hidden chain-of-thought. Return a transparent status and citations to the client. Quiz/artifact jobs follow the same draft → deterministic validation → reviewer → learner preview flow. Community verification remains a separate human/community signal.
+
+Recommended production services: React static hosting or CDN; Python ASGI API; PostgreSQL; private object storage; Redis-backed rate limiting/cache; background queue and workers; managed secrets; observability and audit log; optional WebSocket gateway; vector search behind row-level/ACL filters. Migrate in that order only when traffic and product ownership justify the operational cost. Local SQLite is appropriate for the current single-instance prototype.

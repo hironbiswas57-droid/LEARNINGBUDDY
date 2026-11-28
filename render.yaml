@@ -3,7 +3,7 @@ services:
     name: learnmate-ai-fullstack
     runtime: python
     plan: free
-    buildCommand: python -m compileall -q learnmate
+    buildCommand: pip install --no-cache-dir -r requirements.txt && python -m compileall -q learnmate
     startCommand: python -m learnmate
     healthCheckPath: /api/v1/health
     envVars:
