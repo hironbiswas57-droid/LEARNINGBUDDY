@@ -67,7 +67,7 @@ def seed_catalog() -> None:
             connection.executemany("INSERT INTO questions(id,assessment_id,prompt,options,answer_key,explanation,difficulty) VALUES(?,?,?,?,?,?,?)", [(q[0], q[1], q[2], json.dumps(q[3]), q[4], q[5], q[6]) for q in questions])
 
 
-def answers(user: Dict[str, Any], query: str = "", subject: str = "", limit: int = 30) -> List[Dict[str, Any]]:
+def answers(user: Optional[Dict[str, Any]], query: str = "", subject: str = "", limit: int = 30) -> List[Dict[str, Any]]:
     where = ["1=1"]
     values: List[Any] = []
     if query.strip():
@@ -85,7 +85,7 @@ def answers(user: Dict[str, Any], query: str = "", subject: str = "", limit: int
             (SELECT vote FROM answer_feedback f WHERE f.answer_id=a.id AND f.user_id=?) AS my_vote
           FROM curated_answers a WHERE {' AND '.join(where)}
           ORDER BY CASE a.verification_status WHEN 'expert_verified' THEN 0 WHEN 'community_verified' THEN 1 WHEN 'ai_reviewed' THEN 2 ELSE 3 END,
-            a.confidence DESC, helpful_count DESC, a.created_at DESC LIMIT ?""", [user["id"]] + values[:-2] + values[-1:]).fetchall()
+            a.confidence DESC, helpful_count DESC, a.created_at DESC LIMIT ?""", [user["id"] if user else ""] + values[:-2] + values[-1:]).fetchall()
         return [_json_fields(row, ("prerequisites", "assumptions", "steps", "pitfalls", "sources", "tags")) for row in rows]
 
 
@@ -233,15 +233,15 @@ def artifacts(user: Dict[str, Any]) -> List[Dict[str, Any]]:
         return result
 
 
-def quizzes(user: Dict[str, Any]) -> List[Dict[str, Any]]:
+def quizzes(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     with db() as connection:
-        rows = connection.execute("SELECT a.id,a.title,a.assessment_type,COUNT(q.id) AS question_count FROM assessments a LEFT JOIN questions q ON q.assessment_id=a.id WHERE a.created_by IS NULL OR a.created_by=? GROUP BY a.id ORDER BY a.created_at DESC", (user["id"],)).fetchall()
+        rows = connection.execute("SELECT a.id,a.title,a.assessment_type,COUNT(q.id) AS question_count FROM assessments a LEFT JOIN questions q ON q.assessment_id=a.id WHERE a.created_by IS NULL OR a.created_by=? GROUP BY a.id ORDER BY a.created_at DESC", (user["id"] if user else "",)).fetchall()
         return [dict(row) for row in rows]
 
 
-def quiz_questions(user: Dict[str, Any], assessment_id: str) -> List[Dict[str, Any]]:
+def quiz_questions(user: Optional[Dict[str, Any]], assessment_id: str) -> List[Dict[str, Any]]:
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM assessments WHERE id=? AND (created_by IS NULL OR created_by=?)", (assessment_id, user["id"])).fetchone():
+        if not connection.execute("SELECT 1 FROM assessments WHERE id=? AND (created_by IS NULL OR created_by=?)", (assessment_id, user["id"] if user else "")).fetchone():
             raise LookupError("Assessment not found.")
         rows = connection.execute("SELECT id,prompt,options,difficulty FROM questions WHERE assessment_id=? ORDER BY difficulty,id", (assessment_id,)).fetchall()
         return [{**dict(row), "options": json.loads(row["options"])} for row in rows]
@@ -274,12 +274,12 @@ def generate_quiz(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": quiz_id, "title": title, "assessment_type": "source-note draft", "question_count": len(question_rows), "verification_status": "unverified"}
 
 
-def submit_quiz(user: Dict[str, Any], assessment_id: str, responses: Dict[str, Any]) -> Dict[str, Any]:
+def submit_quiz(user: Optional[Dict[str, Any]], assessment_id: str, responses: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(responses, dict) or not responses:
         raise ValueError("Submit at least one answer.")
     attempt_id = str(uuid.uuid4())
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM assessments WHERE id=? AND (created_by IS NULL OR created_by=?)", (assessment_id, user["id"])).fetchone():
+        if not connection.execute("SELECT 1 FROM assessments WHERE id=? AND (created_by IS NULL OR created_by=?)", (assessment_id, user["id"] if user else "")).fetchone():
             raise LookupError("Assessment not found.")
         questions = connection.execute("SELECT id,answer_key,explanation FROM questions WHERE assessment_id=?", (assessment_id,)).fetchall()
         if not questions:
@@ -289,18 +289,19 @@ def submit_quiz(user: Dict[str, Any], assessment_id: str, responses: Dict[str, A
             raise ValueError("One or more submitted questions do not belong to this assessment.")
         correct = sum(1 for question_id, answer in responses.items() if str(answer) == expected[question_id]["answer_key"])
         score = round(correct / len(expected) * 100, 1)
-        connection.execute("INSERT INTO quiz_attempts(id,user_id,assessment_id,score) VALUES(?,?,?,?)", (attempt_id, user["id"], assessment_id, score))
-        for question_id, question in expected.items():
-            answer = str(responses.get(question_id, ""))
-            connection.execute("INSERT INTO quiz_responses(attempt_id,question_id,response,is_correct) VALUES(?,?,?,?)", (attempt_id, question_id, answer[:1000], int(answer == question["answer_key"])))
+        if user:
+            connection.execute("INSERT INTO quiz_attempts(id,user_id,assessment_id,score) VALUES(?,?,?,?)", (attempt_id, user["id"], assessment_id, score))
+            for question_id, question in expected.items():
+                answer = str(responses.get(question_id, ""))
+                connection.execute("INSERT INTO quiz_responses(attempt_id,question_id,response,is_correct) VALUES(?,?,?,?)", (attempt_id, question_id, answer[:1000], int(answer == question["answer_key"])))
         review = [{"question_id": question_id, "correct": str(responses.get(question_id, "")) == question["answer_key"], "explanation": question["explanation"]} for question_id, question in expected.items()]
         return {"attempt_id": attempt_id, "score": score, "correct": correct, "total": len(expected), "review": review}
 
 
-def communities(user: Dict[str, Any]) -> List[Dict[str, Any]]:
-    age = 16 if user.get("age_bracket") == "teen" else 25
+def communities(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    age = 16 if user and user.get("age_bracket") == "teen" else (25 if user else 13)
     with db() as connection:
-        rows = connection.execute("SELECT c.id,c.name,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d WHERE d.community_id=c.id) AS discussion_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY c.name", (user["id"], age, age)).fetchall()
+        rows = connection.execute("SELECT c.id,c.name,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d WHERE d.community_id=c.id) AS discussion_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY c.name", (user["id"] if user else "", age, age)).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -335,7 +336,7 @@ def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, A
 
 def live_sessions() -> List[Dict[str, Any]]:
     with db() as connection:
-        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.provider_meeting_id,l.starts_at,l.ends_at,l.capacity,l.status,u.display_name AS host,(SELECT COUNT(*) FROM attendance_records a WHERE a.session_id=l.id) AS attendee_count FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') ORDER BY l.starts_at LIMIT 50").fetchall()
+        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,u.display_name AS host,(SELECT COUNT(*) FROM attendance_records a WHERE a.session_id=l.id) AS attendee_count FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') ORDER BY l.starts_at LIMIT 50").fetchall()
         return [dict(row) for row in rows]
 
 

@@ -322,6 +322,8 @@ Visual system: warm off-white reading surfaces, deep green ink, blue learning ca
 
 The frontend source is in `frontend/src/main.jsx`, `frontend/src/api.js`, and `frontend/src/styles.css`. `npm run build --prefix frontend` writes the deployable same-origin bundle to `static/react-build/`; `/workspace` loads that bundle. The Python API remains the only runtime application server. The current Render build installs Python requirements and compiles the Python package; the generated frontend bundle is checked in so Render does not need a Node runtime. Rebuild the bundle whenever frontend source changes.
 
+Guest access starts at the workspace overview and exposes public catalogs and reading surfaces: curiosity field notes, curated answers, subject guides/labs, seeded public quizzes, community directory cards, and study-session listings. Guests can try seeded quizzes without storing attempts and preview generated study views locally. Sign-in is required for saved progress, lab journals, PDF uploads/responses, saved artifacts, generated quizzes, answer feedback, personal Curiosity questions/preferences, teen chat, community membership/discussions, hosting/joining sessions, and the AI tutor. The backend checks those writes independently of the UI; public quiz attempts are deliberately not stored. Age-eligible room membership is still checked after sign-in.
+
 | API group | Current routes | Persistent records |
 |---|---|---|
 | Answer curation | `GET /curation/answers`, `POST /curation/answers/{id}/feedback` | curated answer and per-user feedback |

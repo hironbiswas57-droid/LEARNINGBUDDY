@@ -22,6 +22,7 @@ The public landing page at `/` is retained. The React workspace and Python API a
 
 ### Connected learner workspace
 
+- The workspace opens in guest mode. Visitors can browse public articles, curated answers, guides/labs, public quizzes, session listings, and feature previews; sign-in is requested when saving personal work or joining age-gated spaces.
 - Learner registration and sign-in with access and rotating refresh tokens.
 - Personalized learner overview, course catalog, enrollment, lessons, and saved lesson progress.
 - Daily goals, focus sessions, weekly activity summary, profile, and AI study buddy.
