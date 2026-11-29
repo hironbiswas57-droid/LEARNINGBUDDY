@@ -334,9 +334,9 @@ def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, A
         return {"id": discussion_id, "title": title, "body": body, "display_name": user["display_name"]}
 
 
-def live_sessions() -> List[Dict[str, Any]]:
+def live_sessions(user: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     with db() as connection:
-        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,u.display_name AS host,(SELECT COUNT(*) FROM attendance_records a WHERE a.session_id=l.id) AS attendee_count FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') ORDER BY l.starts_at LIMIT 50").fetchall()
+        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') ORDER BY l.starts_at LIMIT 50", (user["id"] if user else "", user["id"] if user else "")).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -350,21 +350,132 @@ def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str,
         datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
     except ValueError as exc:
         raise ValueError("starts_at must be an ISO 8601 date and time.") from exc
-    capacity = max(2, min(int(data.get("capacity", 20)), 100))
+    capacity = max(2, min(int(data.get("capacity", 6)), 6))
+    hosting_mode = str(data.get("hosting_mode", "single_host"))
+    if hosting_mode not in ("single_host", "multi_host"):
+        raise ValueError("hosting_mode must be single_host or multi_host.")
     session_id = str(uuid.uuid4())
     with db() as connection:
-        connection.execute("INSERT INTO live_sessions(id,educator_id,provider,provider_meeting_id,starts_at,title,description,capacity,status) VALUES(?,?,'studyroom',?,?,?,?,?,'scheduled')", (session_id, user["id"], str(data.get("join_url", ""))[:500] or None, starts_at, title, description, capacity))
-        return {"id": session_id, "title": title, "description": description, "starts_at": starts_at, "capacity": capacity, "status": "scheduled", "host": user["display_name"]}
+        connection.execute("INSERT INTO live_sessions(id,educator_id,provider,provider_meeting_id,starts_at,title,description,capacity,status,hosting_mode) VALUES(?,?,'webrtc',NULL,?,?,?,?, 'scheduled',?)", (session_id, user["id"], starts_at, title, description, capacity, hosting_mode))
+        connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'joined')", (session_id, user["id"]))
+        return {"id": session_id, "title": title, "description": description, "starts_at": starts_at, "capacity": capacity, "status": "scheduled", "hosting_mode": hosting_mode, "host": user["display_name"], "host_id": user["id"], "my_status": "joined", "is_host": True}
 
 
 def join_live_session(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
     with db() as connection:
-        session = connection.execute("SELECT id,capacity,status FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
+        session = connection.execute("SELECT id,capacity,status,educator_id FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
         if not session:
             raise LookupError("This session is not available to join.")
-        exists = connection.execute("SELECT 1 FROM attendance_records WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
-        count = connection.execute("SELECT COUNT(*) FROM attendance_records WHERE session_id=?", (session_id,)).fetchone()[0]
-        if not exists and count >= session["capacity"]:
-            raise ValueError("This session has reached its learner limit.")
-        connection.execute("INSERT OR IGNORE INTO attendance_records(session_id,user_id,joined_at) VALUES(?,?,CURRENT_TIMESTAMP)", (session_id, user["id"]))
-        return {"joined": True, "session_id": session_id, "provider": "studyroom"}
+        if session["educator_id"] == user["id"]:
+            connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'joined') ON CONFLICT(session_id,user_id) DO UPDATE SET status='joined',updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
+            return {"requested": False, "host": True, "status": "joined", "session_id": session_id}
+        current = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        if current and current["status"] in ("requested", "accepted", "joined"):
+            return {"requested": current["status"] == "requested", "status": current["status"], "session_id": session_id}
+        count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchone()[0]
+        if count >= session["capacity"]:
+            raise ValueError("This study room has reached its six-person limit.")
+        connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'requested') ON CONFLICT(session_id,user_id) DO UPDATE SET status='requested',requested_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
+        return {"requested": True, "status": "requested", "session_id": session_id}
+
+
+def session_decide(user: Dict[str, Any], session_id: str, participant_id: str, decision: str) -> Dict[str, Any]:
+    if decision not in ("accept", "decline"):
+        raise ValueError("decision must be accept or decline.")
+    with db() as connection:
+        session = connection.execute("SELECT educator_id,capacity FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
+        if not session:
+            raise LookupError("Study room not found.")
+        if session["educator_id"] != user["id"]:
+            raise PermissionError("Only the host can accept or decline join requests.")
+        target = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, participant_id)).fetchone()
+        if not target or target["status"] != "requested":
+            raise LookupError("There is no pending request for this learner.")
+        if decision == "accept":
+            count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchone()[0]
+            if count >= session["capacity"]:
+                raise ValueError("This study room has reached capacity.")
+        state = "accepted" if decision == "accept" else "declined"
+        connection.execute("UPDATE session_participants SET status=?,updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (state, session_id, participant_id))
+        return {"session_id": session_id, "user_id": participant_id, "status": state}
+
+
+def session_join_accepted(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    with db() as connection:
+        session = connection.execute("SELECT capacity,status FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
+        if not session:
+            raise LookupError("Study room is not open.")
+        participant = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        if not participant or participant["status"] not in ("accepted", "joined"):
+            raise PermissionError("Wait for the host to accept your join request.")
+        count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status='joined'", (session_id,)).fetchone()[0]
+        if participant["status"] != "joined" and count >= session["capacity"]:
+            raise ValueError("This study room has reached capacity.")
+        connection.execute("UPDATE session_participants SET status='joined',updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
+        connection.execute("INSERT INTO attendance_records(session_id,user_id,joined_at,left_at) VALUES(?,?,CURRENT_TIMESTAMP,NULL) ON CONFLICT(session_id,user_id) DO UPDATE SET joined_at=CURRENT_TIMESTAMP,left_at=NULL", (session_id, user["id"]))
+        connection.execute("UPDATE live_sessions SET status='live' WHERE id=? AND status='scheduled'", (session_id,))
+        return {"joined": True, "session_id": session_id}
+
+
+def session_leave(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    with db() as connection:
+        row = connection.execute("UPDATE session_participants SET status='left',updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"]))
+        if not row.rowcount:
+            raise LookupError("You are not in this study room.")
+        connection.execute("UPDATE attendance_records SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
+        return {"left": True, "session_id": session_id}
+
+
+def session_room_state(user: Dict[str, Any], session_id: str, after_id: int = 0) -> Dict[str, Any]:
+    with db() as connection:
+        member = connection.execute("SELECT p.status,l.hosting_mode,l.educator_id,l.status AS session_status FROM session_participants p JOIN live_sessions l ON l.id=p.session_id WHERE p.session_id=? AND p.user_id=?", (session_id, user["id"])).fetchone()
+        if not member or member["status"] != "joined":
+            raise PermissionError("Join this room before connecting.")
+        people = connection.execute("SELECT p.user_id AS id,u.display_name,p.status,p.updated_at FROM session_participants p JOIN users u ON u.id=p.user_id WHERE p.session_id=? AND p.status IN ('joined','requested') ORDER BY p.requested_at", (session_id,)).fetchall()
+        signals = connection.execute("SELECT id,sender_id,signal_type,payload FROM session_signals WHERE session_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 80", (session_id, user["id"], max(0, after_id))).fetchall()
+        cursor = max([after_id] + [row["id"] for row in signals])
+        notes = connection.execute("SELECT notes,updated_at FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        transcript = connection.execute("SELECT id,user_id,transcript,created_at FROM session_transcripts WHERE session_id=? ORDER BY created_at DESC LIMIT 20", (session_id,)).fetchall()
+        return {"session_id": session_id, "hosting_mode": member["hosting_mode"], "host_id": member["educator_id"], "participants": [dict(row) for row in people], "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": [dict(row) for row in transcript]}
+
+
+def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    peer_id, kind, payload = str(data.get("recipient_id", "")), str(data.get("signal_type", "")), data.get("payload")
+    if kind not in ("offer", "answer", "ice") or not isinstance(payload, dict):
+        raise ValueError("A valid WebRTC offer, answer, or ICE candidate is required.")
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded) > 24000:
+        raise ValueError("Signaling message is too large.")
+    with db() as connection:
+        statuses = connection.execute("SELECT user_id,status FROM session_participants WHERE session_id=? AND user_id IN (?,?)", (session_id, user["id"], peer_id)).fetchall()
+        if len(statuses) != 2 or any(row["status"] != "joined" for row in statuses):
+            raise PermissionError("Both learners must be in the room before signaling.")
+        connection.execute("INSERT INTO session_signals(session_id,sender_id,recipient_id,signal_type,payload) VALUES(?,?,?,?,?)", (session_id, user["id"], peer_id, kind, encoded))
+    return {"sent": True}
+
+
+def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = None) -> Dict[str, Any]:
+    with db() as connection:
+        if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
+            raise PermissionError("Only current room participants can access these notes.")
+        if notes is not None:
+            notes = notes.strip()
+            if len(notes) > 20000:
+                raise ValueError("Session notes are limited to 20,000 characters.")
+            connection.execute("INSERT INTO session_notes(session_id,user_id,notes) VALUES(?,?,?) ON CONFLICT(session_id,user_id) DO UPDATE SET notes=excluded.notes,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"], notes))
+        row = connection.execute("SELECT notes,updated_at FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        return dict(row) if row else {"notes": ""}
+
+
+def session_transcript(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    text, consent = str(data.get("transcript", "")).strip(), data.get("consent_confirmed")
+    if not text or len(text) > 30000:
+        raise ValueError("Add transcript text up to 30,000 characters.")
+    if consent is not True:
+        raise ValueError("Confirm that everyone in the room agreed before saving a transcript.")
+    transcript_id = str(uuid.uuid4())
+    with db() as connection:
+        if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
+            raise PermissionError("Only current room participants can save a transcript.")
+        connection.execute("INSERT INTO session_transcripts(id,session_id,user_id,transcript,consent_confirmed) VALUES(?,?,?,?,1)", (transcript_id, session_id, user["id"], text))
+        return {"id": transcript_id, "transcript": text, "created_at": datetime.now(timezone.utc).isoformat()}

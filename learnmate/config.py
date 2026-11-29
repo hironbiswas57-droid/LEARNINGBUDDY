@@ -41,6 +41,8 @@ class Settings:
     reviewer_model: str = os.getenv("REVIEWER_MODEL", "")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
     request_rate_per_minute: int = int(os.getenv("REQUEST_RATE_PER_MINUTE", "120"))
+    webrtc_turn_url: str = os.getenv("WEBRTC_TURN_URL", "")
+    webrtc_turn_shared_secret: str = os.getenv("WEBRTC_TURN_SHARED_SECRET", "")
 
 
 settings = Settings()

@@ -286,7 +286,9 @@ Communities use age compartments, explicit membership, and discussion records. C
 
 Teacher/tutor discovery should be a verified directory: educator credentials and subjects, learner level, availability, language, price if applicable, guardian visibility for minors, booking request, cancellation, and post-session feedback. The present schema has role and marketplace groundwork but no tutor directory, verification workflow, booking, payment, or tutor messaging product. Keep those views feature-gated until those services exist.
 
-The current session screen lets a learner host a scheduled study-room listing, join it, and records attendance using the existing `live_sessions` and `attendance_records` tables. It is not a video-conferencing system. A live-class product needs a provider adapter (for example, a managed meeting service), host permissions, expiring join tokens, consent and recording defaults, capacity enforcement, calendar time-zone handling, and session report controls. Do not persist permanent meeting secrets in `provider_meeting_id`.
+Live sessions now support small browser WebRTC rooms. `session_participants` tracks join requests and host decisions; the host accepts or declines; admitted learners explicitly join. `session_signals` provides authenticated offer/answer/ICE exchange by short-polling the Python API, while `session_notes` stores private per-learner notes and `session_transcripts` stores room transcripts only after a participant confirms consent. The UI offers one-host presentation and multi-host peer modes, mic/camera controls, screen share, transcript export, and a six-person room limit. Speech recognition is an explicit browser feature; support and processing vary by browser, and users can edit or type transcript text manually.
+
+This is a peer-to-peer mesh prototype, not an SFU or managed video service. It includes a public STUN default; configure `WEBRTC_TURN_URL` and a private `WEBRTC_TURN_SHARED_SECRET` for coturn REST-style one-hour credentials. The API derives per-user credentials and never sends the shared secret to the browser. TURN is needed for dependable calls across restrictive NATs/firewalls. For larger rooms or production reliability, replace the mesh with a managed SFU (such as LiveKit or equivalent), apply host/moderator controls, provide recording/transcript deletion and retention settings, and establish consent before capture. Do not persist permanent meeting secrets in `provider_meeting_id`.
 
 ## 14. PDF Vault, notes, and response insights
 
@@ -313,7 +315,7 @@ The public landing page at `/` remains the original static experience and its as
 | Study tools | Source/topic editor, retained artwork, bright five-tab bar, generation board, saved artifacts | Generation tabs wrap, artwork and board stack | Build/switch view, flip cards, run focus timer, save artifact |
 | Assessments | Quiz cards, question form, result/explanations | Full-width question flow | Submit answers and review explanations |
 | Communities | Group cards, joined discussion composer and feed | Feed follows group selection | Join, post, inspect community discussions |
-| Live sessions | Host form and upcoming session list | Session details stack under host form | Schedule listing, join and record attendance |
+| Live sessions | Host form and upcoming room list, then in-page WebRTC room dialog | Room video, controls, admission, notes, transcript stack for narrow screens | Schedule, request entry, accept/decline, join, camera/mic/screen-share controls, private notes, consent-gated transcript capture/export |
 | AI study buddy | Tutor chat beside hint starters | Chat and starters stack | Ask, receive answer and verification status |
 
 Visual system: warm off-white reading surfaces, deep green ink, blue learning canvases, and controlled yellow/red accent cards. The five generator tabs use distinct blue, coral, yellow, teal, and violet backgrounds. Use Manrope for display text and DM Sans for interface/body copy; all actions have visible focus states, labeled inputs, and reduced-motion fallbacks. Pointer motion is decorative and never carries information.
@@ -332,7 +334,7 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 | Study views | `GET/POST /learning/artifacts` | per-user mind maps/cards/notes/graph/tools |
 | Assessments | `GET /learning/quizzes`, `POST /learning/quizzes/generate`, `GET /learning/quizzes/{id}/questions`, `POST /learning/quizzes/{id}/attempts` | shared assessments plus learner-owned source-note drafts, questions, attempts, responses |
 | Communities | `GET /communities`, `POST /communities/{id}/join`, `GET/POST /communities/{id}/discussions` | membership and discussions |
-| Sessions | `GET/POST /live-sessions`, `POST /live-sessions/{id}/join` | session listing and attendance |
+| Sessions | `GET/POST /live-sessions`, `POST /live-sessions/{id}/join`, `/participants/{user_id}/decision`, `/enter`, `/leave`, `GET /room-state`, `POST /signals`, `GET/PUT /notes`, `POST /transcripts`, `GET /ice-config` | join/admission state, WebRTC signaling, attendance, private notes, consented transcripts |
 | Curiosity | `/curiosity/articles`, `/curiosity/questions`, `/curiosity/preferences`, `/communities/rooms` and message subroutes | user-owned question/feedback, article events, room messages/reports |
 
 ### Core entity ownership
@@ -348,7 +350,10 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 | `assessments`, `questions` | Shared assessment catalog | Quiz definitions and server-side answer keys |
 | `quiz_attempts`, `quiz_responses` | One learner attempt | Score and submitted response history |
 | `communities`, `community_memberships`, `discussions` | Shared group, per-learner membership/posts | Group access and audited discussion starter records |
-| `live_sessions`, `attendance_records` | Host plus attending learners | Scheduled study room and attendance |
+| `live_sessions`, `attendance_records`, `session_participants` | Host plus requesting/admitted learners | Scheduled room, host mode, admission state and attendance |
+| `session_signals` | Sender/recipient must both be joined | Time-ordered WebRTC offer, answer and ICE messages |
+| `session_notes` | One learner per room | Private room notes |
+| `session_transcripts` | Current participant; explicit consent required | Transcript text and consent evidence |
 | `curiosity_questions`, room messages, reports | User-owned question; room-scoped messages | Curiosity solution deck and moderated community exchange |
 
 ### Production AI and data pipeline

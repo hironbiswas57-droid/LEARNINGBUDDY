@@ -1,6 +1,9 @@
 """Small standard-library HTTP application for the versioned LearnMate API."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import hashlib
+import hmac
 import json
 import mimetypes
 import re
@@ -36,14 +39,17 @@ class Handler(BaseHTTPRequestHandler):
         # Keep local logs concise and avoid logging user message bodies.
         print("%s - %s" % (self.address_string(), fmt % args))
 
-    def _rate_limit(self) -> None:
+    def _rate_limit(self, path: str) -> None:
         now = time.time()
         address = self.client_address[0]
-        bucket = [value for value in _RATE_BUCKETS.get(address, []) if now - value < 60]
-        if len(bucket) >= settings.request_rate_per_minute:
+        room_signaling = path.startswith(API_PREFIX + "/live-sessions/")
+        bucket_key = address + (":live-room" if room_signaling else ":default")
+        bucket = [value for value in _RATE_BUCKETS.get(bucket_key, []) if now - value < 60]
+        limit = max(settings.request_rate_per_minute, 300) if room_signaling else settings.request_rate_per_minute
+        if len(bucket) >= limit:
             raise APIError(429, "rate_limited", "Too many requests. Please try again shortly.")
         bucket.append(now)
-        _RATE_BUCKETS[address] = bucket
+        _RATE_BUCKETS[bucket_key] = bucket
 
     def _json(self, status: int, payload: Dict[str, Any]) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -97,9 +103,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _dispatch(self, method: str) -> None:
         try:
-            self._rate_limit()
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
+            self._rate_limit(path)
             if not path.startswith(API_PREFIX):
                 if method == "GET":
                     self._static(path)
@@ -127,6 +133,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self._dispatch("POST")
+
+    def do_PUT(self) -> None:
+        self._dispatch("PUT")
 
     def do_PATCH(self) -> None:
         self._dispatch("PATCH")
@@ -341,13 +350,53 @@ class Handler(BaseHTTPRequestHandler):
                 raise APIError(405, "method_not_allowed", "This method is not supported for discussions.")
             return
         if path == API_PREFIX + "/live-sessions":
-            user = self._user(("LEARNER",)) if method == "POST" else None
+            user = self._user(("LEARNER",)) if method == "POST" else self._optional_user()
             if method == "GET":
-                self._data(studio.live_sessions())
+                self._data(studio.live_sessions(user))
             elif method == "POST":
                 self._data(studio.create_live_session(user, body), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for live sessions.")
+            return
+        if method == "GET" and path == API_PREFIX + "/live-sessions/ice-config":
+            user = self._user(("LEARNER",))
+            ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+            if settings.webrtc_turn_url and settings.webrtc_turn_shared_secret:
+                expires = int(time.time()) + 3600
+                username = "%s:%s" % (expires, user["id"])
+                credential = base64.b64encode(hmac.new(settings.webrtc_turn_shared_secret.encode("utf-8"), username.encode("utf-8"), hashlib.sha1).digest()).decode("ascii")
+                ice_servers.append({"urls": [settings.webrtc_turn_url], "username": username, "credential": credential})
+            self._data({"ice_servers": ice_servers, "turn_configured": len(ice_servers) > 1})
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/participants/([A-Za-z0-9-]+)/decision", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.session_decide(user, match.group(1), match.group(2), str(body.get("decision", ""))))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/(enter|leave|room-state|signals|notes|transcripts)", path)
+        if match:
+            user = self._user(("LEARNER",))
+            session_id, action = match.groups()
+            if action == "enter" and method == "POST":
+                self._data(studio.session_join_accepted(user, session_id))
+            elif action == "leave" and method == "POST":
+                self._data(studio.session_leave(user, session_id))
+            elif action == "room-state" and method == "GET":
+                try:
+                    after_id = int(parse_qs(query).get("after", ["0"])[0])
+                except ValueError as exc:
+                    raise APIError(400, "invalid_request", "after must be a number.") from exc
+                self._data(studio.session_room_state(user, session_id, after_id))
+            elif action == "signals" and method == "POST":
+                self._data(studio.session_signal(user, session_id, body), 201)
+            elif action == "notes" and method == "GET":
+                self._data(studio.session_notes(user, session_id))
+            elif action == "notes" and method == "PUT":
+                self._data(studio.session_notes(user, session_id, str(body.get("notes", ""))))
+            elif action == "transcripts" and method == "POST":
+                self._data(studio.session_transcript(user, session_id, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for this live-room resource.")
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/join", path)
         if method == "POST" and match:
