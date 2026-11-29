@@ -19,3 +19,20 @@
 @media(max-width:760px){.tab-showcase-card.guest-feature{min-height:230px;height:230px}.tab-card-content{min-height:202px;width:88%;padding:18px}}
 @media(max-width:430px){.tab-showcase{grid-template-columns:1fr;gap:14px;padding-inline:10px}.tab-showcase-card.guest-feature{min-height:210px;height:210px}.tab-card-content{min-height:184px;width:86%}}
 @media(prefers-reduced-motion:reduce){.tab-showcase-card,.tab-showcase-card::before,.tab-showcase-card::after,.tab-card-content,.tab-card-halo::before,.tab-card-halo::after{animation:none!important;transition:none!important}.tab-showcase-card:hover,.tab-showcase-card:focus-visible{transform:none}}
+/* Keep the original skew, hover, and pointer accents while lifting the card surfaces for readability. */
+.tab-showcase-card::after{opacity:.42;filter:blur(22px)}
+.tab-card-1::before,.tab-card-1::after{background:linear-gradient(315deg,#ffe27a,#ff9db8)}
+.tab-card-2::before,.tab-card-2::after{background:linear-gradient(315deg,#8fdcff,#ffabc0)}
+.tab-card-3::before,.tab-card-3::after{background:linear-gradient(315deg,#b8f28b,#9ce8f2)}
+.tab-card-4::before,.tab-card-4::after{background:linear-gradient(315deg,#bba4f1,#eee4ff)}
+.tab-card-5::before,.tab-card-5::after{background:linear-gradient(315deg,#ffc48d,#fff0a3)}
+.tab-card-6::before,.tab-card-6::after{background:linear-gradient(315deg,#b8a3ed,#f1bddf)}
+.tab-card-7::before,.tab-card-7::after{background:linear-gradient(315deg,#ffb1ca,#ffdbad)}
+.tab-card-8::before,.tab-card-8::after{background:linear-gradient(315deg,#b9aaa0,#e8d0b6)}
+.tab-card-9::before,.tab-card-9::after{background:linear-gradient(315deg,#f39da0,#a9ddb4)}
+.tab-card-content,.tab-showcase-card:hover .tab-card-content,.tab-showcase-card:focus-visible .tab-card-content{background:rgba(255,255,255,.82);border-color:rgba(255,255,255,.92);color:#263b50;box-shadow:0 8px 24px rgba(53,64,77,.12)}
+.tab-card-content>b{color:#263b50}
+.tab-card-content>small{color:#506276}
+.tab-card-content>i{color:#385f78}
+.tab-card-icon{background:#ffffffcf;color:#42617a;border:1px solid #ffffff}
+.tab-card-halo::before,.tab-card-halo::after{background:#ffffffa8;border-color:#ffffffdb;box-shadow:0 6px 18px rgba(49,69,89,.12)}
