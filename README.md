@@ -9,6 +9,7 @@ LearnMate pairs its existing illustrated landing page with a React learning work
 - **Learner workspace:** `/workspace`
 - **API reference:** `/docs`
 - **Health check:** `/api/v1/health`
+- **Science library:** 710 chemistry and 615 physics records are available to the AI tutor, assessments, resource library, and academic concept-map generator. They remain labeled unverified until reviewed. The supplied biology file is retained in the import status as needing normalization and is not used as a factual source.
 
 The public landing page at `/` is retained. The React workspace and Python API are served from the same Render web service.
 

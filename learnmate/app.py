@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, learning, studio
+from .services import auth, curiosity, learning, science, studio
 from .services.tutor import TutorService
 
 
@@ -258,7 +258,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if method == "POST" and path == API_PREFIX + "/ai/tutor/messages":
             user = self._user(("LEARNER",))
-            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id")), 201)
+            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", ""))), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/resources":
+            params = parse_qs(query)
+            self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [40])[0])))
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/dataset-status":
+            self._data(science.dataset_status())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/resources/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            self._data(science.resource(match.group(1)))
+            return
+        if method == "POST" and path == API_PREFIX + "/learning/illustrations/generate":
+            user = self._optional_user()
+            self._data(science.illustration(user, str(body.get("title", "")), str(body.get("notes", "")), str(body.get("material_id", ""))), 201)
             return
         if method == "GET" and path == API_PREFIX + "/curation/answers":
             user = self._optional_user()
@@ -476,6 +491,7 @@ def create_app() -> None:
     seed()
     curiosity.seed_catalog()
     studio.seed_catalog()
+    science.seed_library()
 
 
 def serve() -> None:
