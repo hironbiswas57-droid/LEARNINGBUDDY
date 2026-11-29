@@ -94,9 +94,19 @@ class TutorService:
             answer, review = revised, revised_review
         answer_status = "verified" if review["status"] == "approved" and not materials else "unverified"
         sources = [{key: item[key] for key in ("id", "title", "subject", "topic", "level", "source_title", "source_url", "verification_status")} for item in materials]
+        retrieval_id = str(uuid.uuid4())
         with db() as connection:
             message_id = str(uuid.uuid4())
             connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content,verification_status) VALUES(?,?,?,?,?)", (message_id, thread_id, "assistant", answer, answer_status))
             connection.execute("INSERT INTO ai_verification_logs(id,message_id,status,reviewer,notes) VALUES(?,?,?,?,?)", (str(uuid.uuid4()), message_id, review["status"], settings.reviewer_model or "unconfigured", review["reason"]))
+            connection.execute("""INSERT INTO ai_retrieval_queries
+                (id,conversation_id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count)
+                VALUES(?,?,?,?,?,?,?,'lexical_rank_v1',?)""",
+                (retrieval_id, thread_id, user_message_id, message_id, question, search_question, subject_hint.strip().title(), len(materials)))
+            connection.executemany("INSERT INTO ai_retrieval_sources(retrieval_id,material_id,rank,relevance) VALUES(?,?,?,?)",
+                                   [(retrieval_id, item["id"], index + 1, item["_retrieval_score"]) for index, item in enumerate(materials)])
+            for index, source in enumerate(sources):
+                source["rank"] = index + 1
+                source["relevance"] = materials[index]["_retrieval_score"]
             return {"conversation_id": thread_id, "message_id": message_id, "answer": answer,
-                    "sources": sources, "verification": {"status": answer_status, "reviewer_status": review["status"], "reason": review["reason"]}}
+                    "retrieval_id": retrieval_id, "sources": sources, "verification": {"status": answer_status, "reviewer_status": review["status"], "reason": review["reason"]}}

@@ -260,12 +260,21 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", ""))), 201)
             return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/conversations/([A-Za-z0-9-]+)/retrievals", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(science.retrieval_history(user, match.group(1)))
+            return
         if method == "GET" and path == API_PREFIX + "/learning/resources":
             params = parse_qs(query)
             self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [40])[0])))
             return
         if method == "GET" and path == API_PREFIX + "/learning/dataset-status":
             self._data(science.dataset_status())
+            return
+        if method == "GET" and path == API_PREFIX + "/learning/illustrations":
+            params = parse_qs(query)
+            self._data(science.illustration_gallery(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [36])[0])))
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/resources/([A-Za-z0-9-]+)", path)
         if method == "GET" and match:

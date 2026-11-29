@@ -93,6 +93,12 @@ def resources(query: str = "", subject: str = "", limit: int = 40) -> List[Dict[
         return [dict(row) for row in connection.execute(sql, values)]
 
 
+def illustration_gallery(query: str = "", subject: str = "", limit: int = 36) -> List[Dict[str, Any]]:
+    styles = ("process", "cycle", "equation", "compare", "system", "timeline")
+    items = resources(query, subject, max(1, min(limit, 60)))
+    return [{**item, "diagram_style": styles[index % len(styles)]} for index, item in enumerate(items)]
+
+
 def resource(material_id: str) -> Dict[str, Any]:
     with db() as connection:
         row = connection.execute("SELECT * FROM learning_materials WHERE id=?", (material_id,)).fetchone()
@@ -102,7 +108,7 @@ def resource(material_id: str) -> Dict[str, Any]:
 
 
 def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict[str, Any]]:
-    terms = [word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{3,}", question.casefold())
+    terms = [word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", question.casefold())
              if word not in {"what", "when", "where", "which", "would", "could", "should", "about", "explain", "help", "please", "that", "this", "with", "from", "does", "your", "have", "make", "more"}]
     if not terms:
         return []
@@ -111,16 +117,41 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
         match = re.search(r"\b(biology|physics|chemistry)\b", question, re.I)
         subject = match.group(1).title() if match else ""
     with db() as connection:
-        rows = connection.execute("SELECT id,subject,title,topic,subtopic,level,summary,explanation,source_title,source_url,verification_status FROM learning_materials" + (" WHERE subject=?" if subject else ""), ((subject,) if subject else ())).fetchall()
+        rows = connection.execute("SELECT id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials" + (" WHERE subject=?" if subject else ""), ((subject,) if subject else ())).fetchall()
     ranked = []
     for row in rows:
         item = dict(row)
-        fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold()]
-        score = sum((5 if term in fields[0] else 0) + (3 if term in fields[1] else 0) + (2 if term in fields[2] else 0) + (1 if term in fields[3] else 0) for term in terms)
+        structured = json.loads(item.pop("structured_content") or "{}")
+        fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold(),
+                  " ".join(str(structured.get(key, "")) for key in ("key_terms", "equations", "check_for_understanding")).casefold()]
+        score = sum((6 if term in fields[0] else 0) + (4 if term in fields[1] else 0) + (3 if term in fields[2] else 0) + (2 if term in fields[3] else 0) + (1 if term in fields[4] else 0) for term in set(terms))
+        if question.casefold() in fields[0] or item["title"].casefold() in question.casefold():
+            score += 8
         if score:
+            item["_retrieval_score"] = score
             ranked.append((score, item))
     ranked.sort(key=lambda pair: (-pair[0], pair[1]["title"]))
-    return [item for _, item in ranked[:limit]]
+    return [item for _, item in ranked[:max(1, min(limit, 8))]]
+
+
+def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[str, Any]]:
+    with db() as connection:
+        if not connection.execute("SELECT 1 FROM ai_conversations WHERE id=? AND user_id=?", (conversation_id, user["id"])).fetchone():
+            raise LookupError("Conversation not found.")
+        queries = connection.execute(
+            "SELECT id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,created_at FROM ai_retrieval_queries WHERE conversation_id=? ORDER BY created_at,id",
+            (conversation_id,),
+        ).fetchall()
+        result = []
+        for query in queries:
+            item = dict(query)
+            item["sources"] = [dict(row) for row in connection.execute(
+                """SELECT s.material_id,s.rank,s.relevance,m.subject,m.title,m.topic,m.level,m.source_title,m.source_url,m.verification_status
+                   FROM ai_retrieval_sources s JOIN learning_materials m ON m.id=s.material_id
+                   WHERE s.retrieval_id=? ORDER BY s.rank""", (item["id"],)
+            )]
+            result.append(item)
+        return result
 
 
 def illustration(user: Optional[Dict[str, Any]], title: str, notes: str, material_id: str = "") -> Dict[str, Any]:
@@ -144,7 +175,18 @@ def illustration(user: Optional[Dict[str, Any]], title: str, notes: str, materia
     stages = [title] + sentences[:4]
     nodes = [{"id": str(index), "label": label[:160], "x": 60 + index * 220, "y": 72, "width": 190, "height": 150}
              for index, label in enumerate(stages)]
-    content = {"kind": "academic_illustration", "title": title, "source_label": source_label,
+    title_fold = title.casefold()
+    if "cycle" in title_fold or "cycle" in (material or {}).get("topic", "").casefold():
+        diagram_type = "cycle"
+    elif any(term in title_fold for term in ("versus", "comparison", "compare", "difference")):
+        diagram_type = "compare"
+    elif "equation" in title_fold or "kinetic" in title_fold or "stoichiometr" in title_fold:
+        diagram_type = "equation"
+    elif any(term in title_fold for term in ("system", "network", "ecosystem", "circuit")):
+        diagram_type = "system"
+    else:
+        diagram_type = "process"
+    content = {"kind": "academic_illustration", "diagram_type": diagram_type, "title": title, "source_label": source_label,
                "verification_status": status, "nodes": nodes,
                "edges": [{"from": str(i), "to": str(i + 1), "label": "leads to"} for i in range(len(nodes) - 1)],
                "note": "Concept map built from source text; verify scientific claims against the cited material."}
