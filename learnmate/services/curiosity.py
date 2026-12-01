@@ -106,7 +106,7 @@ def ask(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict
     item_id = str(uuid.uuid4())
     with db() as connection:
         connection.execute("INSERT INTO curiosity_questions(id,user_id,article_id,conversation_id,prompt,answer,solution_deck,verification_status) VALUES(?,?,?,?,?,?,?,?)", (item_id, user["id"], article_id, result["conversation_id"], question, result["answer"], json.dumps(deck), result["verification"]["status"]))
-    return {"id": item_id, "conversation_id": result["conversation_id"], "question": question, "answer": result["answer"], "verification": result["verification"], "solution_deck": deck}
+    return {"id": item_id, "conversation_id": result["conversation_id"], "question": question, "answer": result["answer"], "verification": result["verification"], "subject_plan": result.get("subject_plan", {}), "solution_deck": deck}
 
 
 def history(user: Dict[str, Any]) -> list:

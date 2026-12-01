@@ -40,6 +40,8 @@ The public landing page at `/` is retained. The React workspace and Python API a
 - A dedicated Curiosity tab in the signed-in workspace, with a research shelf, saved question history, solution deck, and teen study-circle chat connected to the API and SQLite records.
 - Teen room posts, reports, contact-detail holds, and opt-in learner-scoped topic suggestions use the same backend; conversation content is not used to train a shared model.
 - The tutor retrieves relevant entries from the science library and presents explanations as a short answer with vivid bullets, steps, and a takeaway. Answers are marked **unverified** unless a configured reviewer approves them. Page visits do not train the model; this avoids silently using guest traffic or private learner data as training material.
+- Cross-subject intent planning ranks a primary significance and relevant supporting subjects. Biology-first processes lead with why they matter to living things; physics-led questions stay physics-led, and unrelated subjects are left out. Learners can rate whether the subject order helped; that feedback is saved for curator review, not automatic retraining.
+- PDF owners can explicitly opt in to share extracted notes for LearnMate refinement. They remain private until an admin reviewer approves them for shared retrieval. With consent, later question-and-response notes can become pending supervised examples; only separately approved examples appear in the admin JSONL export. Contributors can withdraw, which disables shared retrieval and removes pending/exportable examples from the database.
 - Curated Answer Library with standard solution sections, evidence links, visible review labels, and per-learner helpful/review signals.
 - Subject strategy guides, safe guided experiments with saved learner observations, age-eligible communities and discussions, and study-session listings with attendance records.
 - Private PDF Vault with text extraction through `pypdf`, stored response notes, and recurring-keyword insights. PDF uploads are limited to 8 MB and 250 pages.
@@ -109,6 +111,8 @@ Find compatible models in the [Hugging Face model catalog](https://huggingface.c
 `REVIEWER_MODEL` is optional. Until a reviewer model is configured and approves an answer, the API labels the answer unverified.
 
 Curiosity questions and generated replies are retained in the learner's account. When an external compatible model is configured, the question is sent to that provider to generate a response. Reading and answer-feedback suggestions are off by default and can be enabled in the Curiosity section; the resulting topic summaries use only that learner's own article activity and do not update model weights or train a shared model. Curiosity rooms are restricted to teen accounts and posts are visible to signed-in teens. Avoid sharing identifying or sensitive information.
+
+The upload contribution flow is separate from a user's private PDF vault. Explicit consent, a review queue, approval, and withdrawal control any shared use. Admin-only endpoints are under `/api/v1/admin/ai-training/`; learner contribution status and withdrawal are under `/api/v1/ai/training/contributions`. Approved chat examples can be exported as JSONL, but LearnMate does not start a fine-tuning job or send those examples to Hugging Face automatically. The Hugging Face Inference Providers endpoint used by the tutor is for chat inference; fine-tuning requires a separate compatible training service and a deliberate admin action.
 
 ## Project structure
 

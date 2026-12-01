@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, learning, science, studio
+from .services import auth, curiosity, learning, science, studio, training
 from .services.tutor import TutorService
 
 
@@ -259,6 +259,52 @@ class Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == API_PREFIX + "/ai/tutor/messages":
             user = self._user(("LEARNER",))
             self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", ""))), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/messages/([A-Za-z0-9-]+)/subject-feedback", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(training.record_plan_feedback(user, match.group(1), body.get("helpful"), str(body.get("note", ""))))
+            return
+        if path == API_PREFIX + "/ai/training/contributions":
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(training.own_contributions(user))
+            else:
+                raise APIError(405, "method_not_allowed", "Use GET to list your own refinement contributions.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/training/contributions/([A-Za-z0-9-]+)", path)
+        if method == "DELETE" and match:
+            user = self._user(("LEARNER",))
+            self._data(training.revoke(user, match.group(1)))
+            return
+        if path == API_PREFIX + "/admin/ai-training/contributions" and method == "GET":
+            self._user(("ADMIN",))
+            self._data(training.review_queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/ai-training/contributions/([A-Za-z0-9-]+)", path)
+        if match and method in ("GET", "PATCH"):
+            reviewer = self._user(("ADMIN",))
+            if method == "GET":
+                self._data(training.review_detail(match.group(1)))
+            else:
+                self._data(training.review_contribution(reviewer, match.group(1), str(body.get("decision", "")), str(body.get("note", ""))))
+            return
+        if path == API_PREFIX + "/admin/ai-training/examples" and method == "GET":
+            self._user(("ADMIN",))
+            self._data(training.example_queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/ai-training/examples/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            reviewer = self._user(("ADMIN",))
+            self._data(training.review_example(reviewer, match.group(1), str(body.get("decision", "")), str(body.get("note", ""))))
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/ai-training/export":
+            self._user(("ADMIN",))
+            self._data(training.export_approved_examples())
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/ai-training/subject-feedback":
+            self._user(("ADMIN",))
+            self._data(training.subject_feedback_queue())
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/conversations/([A-Za-z0-9-]+)/retrievals", path)
         if method == "GET" and match:

@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from ..config import settings
 from ..db import db
+from . import training
 
 
 _ANSWERS = [
@@ -151,6 +152,12 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     encoded = data.get("content_base64")
     if not title or not isinstance(encoded, str):
         raise ValueError("A title and base64 encoded PDF are required.")
+    contribute = data.get("contribute_for_refinement") is True
+    if contribute and data.get("rights_confirmed") is not True:
+        raise ValueError("Confirm you have permission to share the material before contributing it.")
+    normalized_subject = str(data.get("subject", "")).strip().title()
+    if contribute and normalized_subject not in ("Biology", "Chemistry", "Physics"):
+        raise ValueError("Choose Biology, Chemistry, or Physics before contributing study material.")
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (ValueError, base64.binascii.Error) as exc:
@@ -170,29 +177,45 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     try:
         with db() as connection:
             connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), path.name, len(raw), pages, text, "complete"))
+            if contribute:
+                connection.execute(
+                    "INSERT INTO ai_training_contributions(id,user_id,document_id,consent_version,status) VALUES(?,?,?,?, 'pending_review')",
+                    (str(uuid.uuid4()), user["id"], document_id, training.CONSENT_VERSION),
+                )
     except Exception:
         path.unlink(missing_ok=True)
         raise
-    return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": len(raw), "page_count": pages, "extraction_status": "complete", "text_characters": len(text)}
+    return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": len(raw), "page_count": pages, "extraction_status": "complete", "text_characters": len(text), "contribution_status": "pending_review" if contribute else None}
 
 
 def documents(user: Dict[str, Any]) -> List[Dict[str, Any]]:
     with db() as connection:
-        rows = connection.execute("SELECT id,title,subject,tags,byte_size,page_count,extraction_status,created_at FROM learning_documents WHERE user_id=? ORDER BY created_at DESC", (user["id"],)).fetchall()
+        rows = connection.execute("""SELECT d.id,d.title,d.subject,d.tags,d.byte_size,d.page_count,d.extraction_status,d.created_at,
+                    c.id AS contribution_id,c.status AS contribution_status
+                    FROM learning_documents d LEFT JOIN ai_training_contributions c ON c.document_id=d.id AND c.user_id=d.user_id
+                    WHERE d.user_id=? ORDER BY d.created_at DESC""", (user["id"],)).fetchall()
         return [_json_fields(row, ("tags",)) for row in rows]
 
 
 def save_document_response(user: Dict[str, Any], document_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     response = str(data.get("response", "")).strip()
+    prompt = str(data.get("prompt", "")).strip()[:1000]
     if not response or len(response) > 5000:
         raise ValueError("A response of 1 to 5000 characters is required.")
     response_id = str(uuid.uuid4())
     insight = _insights(response)
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"])).fetchone():
+        doc = connection.execute("SELECT id,title FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"])).fetchone()
+        if not doc:
             raise LookupError("PDF not found.")
-        connection.execute("INSERT INTO document_responses(id,document_id,user_id,page_number,prompt,selected_text,response,insights) VALUES(?,?,?,?,?,?,?,?)", (response_id, document_id, user["id"], data.get("page_number"), str(data.get("prompt", ""))[:1000], str(data.get("selected_text", ""))[:3000], response, json.dumps(insight)))
-    return {"id": response_id, "insights": insight}
+        contribution = connection.execute("SELECT id,status FROM ai_training_contributions WHERE document_id=? AND user_id=?", (document_id, user["id"])).fetchone()
+        if contribution and contribution["status"] != "revoked" and len(prompt) < 5:
+            raise ValueError("Add the question your response answers before saving a refinement candidate.")
+        connection.execute("INSERT INTO document_responses(id,document_id,user_id,page_number,prompt,selected_text,response,insights) VALUES(?,?,?,?,?,?,?,?)", (response_id, document_id, user["id"], data.get("page_number"), prompt or "My notes and response", str(data.get("selected_text", ""))[:3000], response, json.dumps(insight)))
+        if contribution and contribution["status"] in ("pending_review", "approved_for_retrieval"):
+            connection.execute("INSERT INTO ai_training_examples(id,contribution_id,response_id,prompt,completion) VALUES(?,?,?,?,?)",
+                               (str(uuid.uuid4()), contribution["id"], response_id, prompt, response))
+    return {"id": response_id, "insights": insight, "refinement_candidate": bool(contribution and contribution["status"] in ("pending_review", "approved_for_retrieval"))}
 
 
 def document_insights(user: Dict[str, Any], document_id: str) -> Dict[str, Any]:

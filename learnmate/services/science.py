@@ -20,6 +20,71 @@ _BIOLOGY_IMPORT = {
     "review_note": "This file is mostly SQL schema-generation prompts and generated database blueprints, not consistently structured biology lessons. It is excluded from AI retrieval and quiz generation until reviewed and normalized.",
 }
 
+_SUBJECT_CUES = {
+    "Biology": ("biology", "biological", "living", "organism", "cell", "cellular", "enzyme", "metabolism", "metabolic", "photosynthesis", "photosynthetic", "respiration", "homeostasis", "dna", "gene", "nervous system", "immune", "digestion", "reproduction", "inheritance", "stimulus", "response", "reflex", "evolution", "ecology", "body", "tissue", "organ"),
+    "Chemistry": ("chemistry", "chemical", "reaction", "reactant", "product", "molecule", "atom", "electron", "bond", "ionic", "covalent", "acid", "base", "ph", "catalyst", "oxidation", "reduction", "equation", "concentration", "dissolve", "solution", "mixture", "element", "compound", "equilibrium", "stoichiometry"),
+    "Physics": ("physics", "physical", "quantum", "mechanics", "thermodynamics", "entropy", "relativity", "optics", "force", "motion", "energy", "kinetic", "potential", "light", "heat", "pressure", "electricity", "electric", "electromagnetism", "wave", "current", "voltage", "mass", "acceleration", "gravity", "momentum", "field", "particle"),
+}
+
+
+def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
+    """Rank subject significance and return only plausible cross-topic links."""
+    text = " " + re.sub(r"[^a-z0-9]+", " ", question.casefold()).strip() + " "
+    scores = {subject: sum(1 for cue in cues if " " + cue + " " in text) for subject, cues in _SUBJECT_CUES.items()}
+    hinted = subject_hint.strip().title()
+    excluded = set()
+    for subject in scores:
+        name = subject.casefold()
+        if re.search(r"\b(?:no|not|without|unrelated|irrelevant)\b.{0,55}\b(?:relation|relationship|connection|link)\b.{0,30}\b" + name + r"\b|\b" + name + r"\b.{0,45}\b(?:has no|is not|is unrelated|is irrelevant)\b.{0,20}\b(?:relation|relationship|connection|link)\b", text):
+            excluded.add(subject)
+            scores[subject] = 0
+    biology_markers = ("biological basis", "biological significance", "photosynthesis", "respiration", "enzyme", "metabolism", "metabolic", "digestion", "nervous system", "immune", "living system", "tissue", "organ")
+    biological_process = "Biology" not in excluded and any(" " + cue + " " in text for cue in biology_markers)
+    if "Biology" not in excluded and (" cell " in text or " cellular " in text or " organism " in text) and not (" quantum " in text or " mechanics " in text):
+        biological_process = True
+    relation_requested = any(term in text for term in ("connect", "connection", "relate", "relation", "relationship", "interact", "affect", "significance", "mechanism"))
+    biology_excluded = bool(re.search(r"\b(?:no|not|without|unrelated|irrelevant)\b.{0,35}\b(?:biology|biological|living)\b|\b(?:biology|biological|living)\b.{0,35}\b(?:no|not|unrelated|irrelevant)\b", text))
+    if hinted in scores:
+        primary = hinted
+    elif biological_process:
+        primary = "Biology"
+    elif max(scores.values()) > 0:
+        primary = max(scores, key=lambda name: (scores[name], ("Biology", "Chemistry", "Physics").index(name)))
+    else:
+        primary = ""
+
+    # Explain the most relevant subject first. Add a connection only when the
+    # question gives evidence that the second subject helps explain the process.
+    related = []
+    if biological_process:
+        if scores["Chemistry"] > 0 or any(term in text for term in ("photosynthesis", "respiration", "enzyme", "metabolism", "metabolic", "reaction", "digestion")):
+            related.append("Chemistry")
+        if scores["Physics"] > 0 or any(term in text for term in ("energy", "light", "heat", "electric", "movement", "pressure")):
+            related.append("Physics")
+    else:
+        if primary == "Chemistry" and scores["Physics"] > 0:
+            related.append("Physics")
+        elif primary == "Physics" and scores["Chemistry"] > 0:
+            related.append("Chemistry")
+        if relation_requested and not biology_excluded and scores["Biology"] > 0:
+            related.append("Biology")
+
+    if primary in related:
+        related.remove(primary)
+    order = ([primary] if primary else []) + related
+    hierarchy = [
+        {"subject": subject, "rank": rank, "role": "primary" if rank == 1 else "supporting"}
+        for rank, subject in enumerate(order, 1)
+    ]
+    return {
+        "primary_subject": primary,
+        "subject_order": order,
+        "hierarchy": hierarchy,
+        "biology_first": biological_process and primary == "Biology",
+        "omitted_subjects": [subject for subject in ("Biology", "Chemistry", "Physics") if subject not in order],
+        "omit_unrelated_subjects": True,
+    }
+
 
 def seed_library() -> None:
     path = DATA_DIR / "science_library.json"
@@ -77,7 +142,7 @@ def _list_fields(row: Dict[str, Any]) -> Dict[str, Any]:
 
 def resources(query: str = "", subject: str = "", limit: int = 40) -> List[Dict[str, Any]]:
     terms = [word for word in re.findall(r"[\w-]{3,}", query.casefold())][:8]
-    clauses, values = [], []
+    clauses, values = ["is_active=1"], []
     if subject.strip().casefold() in ("biology", "physics", "chemistry"):
         clauses.append("subject=?")
         values.append(subject.strip().title())
@@ -85,9 +150,7 @@ def resources(query: str = "", subject: str = "", limit: int = 40) -> List[Dict[
         clauses.append("(" + " OR ".join("lower(title || ' ' || topic || ' ' || subtopic || ' ' || summary) LIKE ?" for _ in terms) + ")")
         values.extend("%" + term + "%" for term in terms)
     values.append(max(1, min(int(limit), 100)))
-    sql = "SELECT id,subject,title,topic,subtopic,level,summary,source_title,source_url,verification_status,source_dataset FROM learning_materials"
-    if clauses:
-        sql += " WHERE " + " AND ".join(clauses)
+    sql = "SELECT id,subject,title,topic,subtopic,level,summary,source_title,source_url,verification_status,source_dataset FROM learning_materials WHERE " + " AND ".join(clauses)
     sql += " ORDER BY subject,topic,title LIMIT ?"
     with db() as connection:
         return [dict(row) for row in connection.execute(sql, values)]
@@ -101,7 +164,7 @@ def illustration_gallery(query: str = "", subject: str = "", limit: int = 36) ->
 
 def resource(material_id: str) -> Dict[str, Any]:
     with db() as connection:
-        row = connection.execute("SELECT * FROM learning_materials WHERE id=?", (material_id,)).fetchone()
+        row = connection.execute("SELECT * FROM learning_materials WHERE id=? AND is_active=1", (material_id,)).fetchone()
         if not row:
             raise LookupError("Science resource not found.")
         return _list_fields(row)
@@ -117,7 +180,12 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
         match = re.search(r"\b(biology|physics|chemistry)\b", question, re.I)
         subject = match.group(1).title() if match else ""
     with db() as connection:
-        rows = connection.execute("SELECT id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials" + (" WHERE subject=?" if subject else ""), ((subject,) if subject else ())).fetchall()
+        clauses = ["is_active=1"]
+        values = []
+        if subject:
+            clauses.append("subject=?")
+            values.append(subject)
+        rows = connection.execute("SELECT id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials WHERE " + " AND ".join(clauses), values).fetchall()
     ranked = []
     for row in rows:
         item = dict(row)
@@ -139,12 +207,13 @@ def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[s
         if not connection.execute("SELECT 1 FROM ai_conversations WHERE id=? AND user_id=?", (conversation_id, user["id"])).fetchone():
             raise LookupError("Conversation not found.")
         queries = connection.execute(
-            "SELECT id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,created_at FROM ai_retrieval_queries WHERE conversation_id=? ORDER BY created_at,id",
+            "SELECT id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,subject_plan,created_at FROM ai_retrieval_queries WHERE conversation_id=? ORDER BY created_at,id",
             (conversation_id,),
         ).fetchall()
         result = []
         for query in queries:
             item = dict(query)
+            item["subject_plan"] = json.loads(item["subject_plan"] or "{}")
             item["sources"] = [dict(row) for row in connection.execute(
                 """SELECT s.material_id,s.rank,s.relevance,m.subject,m.title,m.topic,m.level,m.source_title,m.source_url,m.verification_status
                    FROM ai_retrieval_sources s JOIN learning_materials m ON m.id=s.material_id

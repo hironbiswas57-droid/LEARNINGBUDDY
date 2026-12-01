@@ -161,7 +161,12 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | POST | `/focus/sessions` | Learner | Implemented |
 | PATCH | `/focus/sessions/{session_id}` | Session owner | Implemented |
 | POST | `/ai/tutor/messages` | Learner | Implemented; verification status included |
+| POST | `/ai/tutor/messages/{message_id}/subject-feedback` | Assistant-answer owner | Stores a curator signal about significance ordering; does not automatically train the model |
 | GET | `/ai/tutor/conversations/{conversation_id}/retrievals` | Conversation owner | Implemented; exact query-to-source provenance |
+| GET, DELETE | `/ai/training/contributions[/{id}]` | Learner | Own opt-in contribution status and withdrawal |
+| GET, PATCH | `/admin/ai-training/contributions[/{id}]` | Admin | Review queue, source inspection, approve for shared retrieval, or reject |
+| GET, PATCH | `/admin/ai-training/examples[/{id}]` | Admin | Review contributed prompt/response pairs |
+| GET | `/admin/ai-training/export`, `/admin/ai-training/subject-feedback` | Admin | Export only approved JSONL candidates and inspect hierarchy feedback |
 | GET | `/learning/resources`, `/learning/resources/{material_id}` | Public catalog | Implemented; subject/topic-filtered dataset library |
 | GET | `/learning/dataset-status` | Public catalog | Implemented; reports imported and held-for-review records |
 | GET | `/learning/illustrations` | Public catalog | Implemented; source-linked diagram board listing |
@@ -335,6 +340,12 @@ The deployed reference catalog is generated from `dataset/chemistry_educational_
 
 The supplied `k12_biology_sql_dataset.json` contains 1,000 prompt/completion examples, mostly schema-generation instructions and generated SQL/database blueprints rather than consistent biology lesson records. Its import status is exposed by the API as `needs_review`, and those examples are excluded from tutor retrieval, resources, and quiz sources until they can be normalized and reviewed. The older curated Biology answer and existing guide/lab catalog remain available separately.
 
+### Cross-subject intent and contribution refinement
+
+Tutor queries run through a versioned significance planner before retrieval. It ranks Biology, Chemistry, and Physics from explicit cues and a learner's optional subject selection, retrieves in that order, and asks the tutor to explain the primary subject first in plain language. A biological process can lead with biological purpose and then its relevant chemical or physical mechanism. Physics questions such as quantum mechanics remain physics-led; the planner omits a domain that the question marks as unrelated. The ranked plan and retrieval method are stored with the tutor trace. Learners can rate the order; these ratings are a curator signal and do not change model weights or automatically rewrite the classifier.
+
+PDFs stay private by default. An owner may opt in to a specific PDF and future response notes; the API records that consent in `ai_training_contributions`. Until an admin reviewer approves a contribution, it is not part of shared retrieval. Approval adds a reviewed, source-attributed record to `learning_materials`; withdrawal disables that record and scrubs its pending fine-tuning candidates. Consented question-and-response notes are stored as pending rows in `ai_training_examples` and need separate admin review before appearing in the JSONL export. These are candidate supervised examples, not automatic model training. Admin-only review/export endpoints use the `ADMIN` role; learner status and withdrawal endpoints are user-scoped.
+
 `learning_materials` stores normalized subject/topic, explanation, key terms, equations, worked examples, misconceptions, comprehension checks, safety notes, and source metadata. Tutor retrieval ranks topic/title/summary matches and returns the matching references with an unverified label. Dataset-backed quiz preparation loads the selected resource into the existing source-note quiz flow; generated choices are still drafts. `POST /learning/illustrations/generate` creates a stored, declarative concept map from a selected resource or learner notes and does not generate or validate new scientific claims. Resources and dataset import status are exposed through `GET /learning/resources`, `GET /learning/resources/{id}`, and `GET /learning/dataset-status`.
 
 Tutor retrieval is linked to the learner’s exact question and assistant message by `ai_retrieval_queries`, with ranked `learning_materials` in `ai_retrieval_sources`. `GET /ai/tutor/conversations/{id}/retrievals` is user-scoped and returns this history, including the original question, retrieval text, rank, relevance score, method version, and source status. This keeps answer provenance durable even if the UI is refreshed. The diagram board is served by `GET /learning/illustrations` and presents source-linked cards in the existing Study Studio.
@@ -363,6 +374,9 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 | `lab_runs` | One learner and one lab | Prediction, observation, explanation journal |
 | `learning_documents` | One learner | PDF metadata, private storage key and extracted text/status |
 | `document_responses` | One learner and owned document | Page/prompt context, response, lexical insight payload |
+| `ai_training_contributions` | One learner and owned document | Explicit consent, review state, and optional shared-retrieval pointer |
+| `ai_training_examples` | One consented contribution and response | Pending/approved prompt-completion examples for future supervised fine-tuning |
+| `ai_tutor_plan_feedback` | One learner and assistant message | Learner's significance-order feedback for curator review |
 | `generated_artifacts` | One learner | Five saved learning-view types and verification state |
 | `assessments`, `questions` | Shared assessment catalog | Quiz definitions and server-side answer keys |
 | `quiz_attempts`, `quiz_responses` | One learner attempt | Score and submitted response history |
