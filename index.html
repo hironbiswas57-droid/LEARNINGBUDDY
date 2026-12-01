@@ -49,6 +49,7 @@
 <section class="closing"><div class="wrap reveal"><div class="section-kicker">Keep that spark</div><h2>There’s always <em>one more why.</em></h2><p>Start wherever your curiosity takes you.</p><a href="#buddy" class="btn">Ask your first question <span>↗</span></a></div></section>
 </main><footer class="footer"><div class="wrap footer-inner"><span>© 2026 LEARNMATE</span><span>MADE FOR CURIOUS MINDS</span><a href="#home">BACK TO THE TOP ↑</a></div></footer>
 <script>
+fetch('/api/v1/health',{cache:'no-store'}).catch(()=>{});
 const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('visible');observer.unobserve(entry.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
 const heroImage=document.querySelector('.hero-illustration');heroImage.addEventListener('error',()=>{if(!heroImage.dataset.fallback){heroImage.dataset.fallback='true';heroImage.classList.add('fallback');heroImage.src='assets/hero-illustration.svg'}});
 const motionScenes=[...document.querySelectorAll('[data-motion-scene]')],reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;

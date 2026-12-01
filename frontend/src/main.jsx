@@ -25,6 +25,8 @@ function App() {
   const [toast, setToast] = useState('');
   const notify = useCallback(message => { setToast(message); window.clearTimeout(notify.timer); notify.timer = window.setTimeout(() => setToast(''), 2800); }, []);
 
+  useEffect(() => { api('/health').catch(() => {}); }, []);
+
   useEffect(() => {
     const motion = event => {
       const x = event.clientX / Math.max(window.innerWidth, 1), y = event.clientY / Math.max(window.innerHeight, 1);

@@ -2,6 +2,15 @@
 
 LearnMate pairs its existing illustrated landing page with a React learning workspace and a Python API. The workspace brings together structured answers, curiosity discovery, study groups, guided practice, PDFs, quizzes, and five active-study views.
 
+> **Our idea:** turn a learner’s curiosity into a clear next step. LearnMate retrieves relevant study material, explains it in vivid, structured points, and helps learners check their understanding together. It does not train a shared model on each page visit or on private learner conversations.
+
+<p align="center">
+  <a href="https://learnmate-ai-fullstack.onrender.com/">
+    <img src="assets/learnmate-qr.png" width="190" alt="Scan to open LearnMate">
+  </a><br>
+  <strong>Scan to explore LearnMate</strong>
+</p>
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
@@ -11,7 +20,7 @@ LearnMate pairs its existing illustrated landing page with a React learning work
 - **Health check:** `/api/v1/health`
 - **Science library:** 710 chemistry and 615 physics records are available to the AI tutor, assessments, resource library, and academic concept-map generator. They remain labeled unverified until reviewed. The supplied biology file is retained in the import status as needing normalization and is not used as a factual source.
 
-The public landing page at `/` is retained. The React workspace and Python API are served from the same Render web service.
+The public landing page at `/` is retained. The React workspace and Python API are served from the same Render web service. Opening either page makes the browser request the API health endpoint; on Render’s free plan, the first request also wakes the shared sleeping service and can take a short while.
 
 ## Features
 
@@ -30,7 +39,7 @@ The public landing page at `/` is retained. The React workspace and Python API a
 - Curiosity articles, saved/read events, recommendation preferences, question history and solution decks, teen-only room messages, and message reports stored in SQLite.
 - A dedicated Curiosity tab in the signed-in workspace, with a research shelf, saved question history, solution deck, and teen study-circle chat connected to the API and SQLite records.
 - Teen room posts, reports, contact-detail holds, and opt-in learner-scoped topic suggestions use the same backend; conversation content is not used to train a shared model.
-- Local mock tutor works without API credentials. Answers are marked **unverified** unless a configured reviewer approves them.
+- The tutor retrieves relevant entries from the science library and presents explanations as a short answer with vivid bullets, steps, and a takeaway. Answers are marked **unverified** unless a configured reviewer approves them. Page visits do not train the model; this avoids silently using guest traffic or private learner data as training material.
 - Curated Answer Library with standard solution sections, evidence links, visible review labels, and per-learner helpful/review signals.
 - Subject strategy guides, safe guided experiments with saved learner observations, age-eligible communities and discussions, and study-session listings with attendance records.
 - Private PDF Vault with text extraction through `pypdf`, stored response notes, and recurring-keyword insights. PDF uploads are limited to 8 MB and 250 pages.
@@ -77,6 +86,12 @@ In Render, create a **Blueprint** from this repository, or create a Python **Web
 - **Environment:** `HOST=0.0.0.0`, `LEARNMATE_ENV=production`, and a strong generated `JWT_SECRET`
 
 Render free web services have an ephemeral filesystem and may spin down when idle. The SQLite database and demo user data can be lost when the service restarts or redeploys. Use a persistent datastore for data that must survive; this MVP currently uses SQLite and does not include a PostgreSQL adapter.
+
+The GitHub Actions workflow checks Python compilation and builds the React workspace for pull requests and pushes to `main`. Render can continue deploying merged changes from `main`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, pull request, review, and collaborator-access workflow. Add people to the GitHub repository through **Settings → Collaborators**; repository access cannot be granted from a code change. Protect `main` and require the **Validate LearnMate / validate** check before merging.
 
 ## Hugging Face tutor configuration
 
