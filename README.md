@@ -78,9 +78,20 @@ In Render, create a **Blueprint** from this repository, or create a Python **Web
 
 Render free web services have an ephemeral filesystem and may spin down when idle. The SQLite database and demo user data can be lost when the service restarts or redeploys. Use a persistent datastore for data that must survive; this MVP currently uses SQLite and does not include a PostgreSQL adapter.
 
-## Optional tutor and reviewer configuration
+## Hugging Face tutor configuration
 
-Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, and `REVIEWER_MODEL` in a protected environment to use the OpenAI-compatible adapter. Do not commit production credentials. Until a reviewer is configured and approves an answer, the API labels it unverified.
+The tutor uses Hugging Face Inference Providers through their OpenAI-compatible chat endpoint. Create a fine-grained token at [Hugging Face token settings](https://huggingface.co/settings/tokens) and grant it **Make calls to Inference Providers**. In Render, open the LearnMate service's **Environment** page and set:
+
+| Variable | Value |
+| --- | --- |
+| `LLM_PROVIDER` | `openai_compatible` |
+| `LLM_API_KEY` | Your Hugging Face token (keep it private) |
+| `LLM_BASE_URL` | `https://router.huggingface.co/v1` |
+| `LLM_MODEL` | A chat model ID enabled for Inference Providers, optionally suffixed with `:cheapest` |
+
+Find compatible models in the [Hugging Face model catalog](https://huggingface.co/models?inference_provider=all); model availability, provider, and price vary. The token authenticates requests but does not itself provide free inference: current Hugging Face documentation says free accounts have no included Inference Provider credits. Check the [current pricing and credits](https://huggingface.co/docs/inference-providers/pricing) before enabling usage. Render Blueprint `sync: false` placeholders are not applied to an already-created service, so add these variables manually in the dashboard. Then save the environment changes to restart the service. Do not commit the token or put it in chat.
+
+`REVIEWER_MODEL` is optional. Until a reviewer model is configured and approves an answer, the API labels the answer unverified.
 
 Curiosity questions and generated replies are retained in the learner's account. When an external compatible model is configured, the question is sent to that provider to generate a response. Reading and answer-feedback suggestions are off by default and can be enabled in the Curiosity section; the resulting topic summaries use only that learner's own article activity and do not update model weights or train a shared model. Curiosity rooms are restricted to teen accounts and posts are visible to signed-in teens. Avoid sharing identifying or sensitive information.
 
