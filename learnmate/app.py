@@ -494,6 +494,10 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(curiosity.ask(user, body, _TUTOR), 201)
             return
+        if method == "POST" and path == API_PREFIX + "/curiosity/untangle":
+            user = self._user(("LEARNER",))
+            self._data(curiosity.untangle(user, body, _TUTOR), 201)
+            return
         if method == "GET" and path == API_PREFIX + "/curiosity/questions":
             user = self._user(("LEARNER",))
             self._data(curiosity.history(user))

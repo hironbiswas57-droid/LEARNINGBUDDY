@@ -175,6 +175,7 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | POST | `/curiosity/articles/{article_id}/events` | Learner | Implemented; view/save/unsave |
 | GET, PATCH | `/curiosity/preferences` | Learner | Implemented; personal recommendations default off |
 | GET, POST | `/curiosity/questions` | Learner | Implemented; asks, history, and solution deck |
+| POST | `/curiosity/untangle` | Learner | Dedicated Curiosity answer API; direct-question tutoring and relevant follow-up context |
 | POST | `/curiosity/questions/{question_id}/feedback` | Question owner | Implemented |
 | GET | `/communities/rooms` | Public; age-filtered when signed in | Implemented |
 | GET, POST | `/communities/rooms/{room_id}/messages` | Age-eligible learner | Implemented; persisted room conversation |
