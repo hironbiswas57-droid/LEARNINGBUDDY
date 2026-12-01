@@ -13,7 +13,7 @@ This implementation picks a small local stack because the supplied prompt left a
 | AI | Mock provider by default; OpenAI-compatible adapter | Provider interface for LLM and reviewer |
 | Jobs, cache, vectors, files | Interfaces and relational records only | Queue, cache, vector store, and object storage adapters |
 
-The local server is intentionally single-node. SQLite, in-memory rate limits, and a threaded HTTP server are not presented as a horizontally scalable production topology.
+The local server is intentionally single-node. SQLite, in-memory rate limits, and a threaded HTTP server are not presented as a horizontally scalable production topology. The tutor can fall back to Wikipedia's public API when local science retrieval is weak. It caches only short article extracts in `training_temp` for 24 hours, deletes expired rows during lookups, and can reuse matching extracts. Learner questions are sent to Wikipedia for this lookup; excerpts are untrusted, marked unverified, and are never used to fine-tune model weights.
 
 ## 2. Component diagram
 
@@ -117,7 +117,7 @@ erDiagram
   USERS ||--o{ AUDIT_LOGS : acts
 ```
 
-`migrations/001_initial.sql` and `migrations/002_curiosity.sql` define foreign keys, cascade behavior for user-owned records, uniqueness constraints, role/state checks, and indexes for sessions, goals, conversations, reading events, curiosity history, room messages, and audit lookup. Curiosity question text and generated answers are retained against the learner account. Data retention and deletion workflows are not yet implemented; define them before production use.
+Numbered migrations define foreign keys, cascade behavior for user-owned records, uniqueness constraints, role/state checks, and indexes for sessions, goals, conversations, reading events, curiosity history, room messages, audit lookup, and the expiring `training_temp` web-reference cache. Curiosity question text and generated answers are retained against the learner account. Temporary web extracts expire after 24 hours; the local database still needs a persistent-store and broader user-data deletion policy before production use.
 
 ## 5. Authentication and permission matrix
 

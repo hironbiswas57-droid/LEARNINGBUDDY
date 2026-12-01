@@ -2,9 +2,13 @@
 
 import json
 import re
+import time
+import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 from ..db import db
 
@@ -200,6 +204,69 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
             ranked.append((score, item))
     ranked.sort(key=lambda pair: (-pair[0], pair[1]["title"]))
     return [item for _, item in ranked[:max(1, min(limit, 8))]]
+
+
+def reading_links(materials: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, str]]:
+    """Expose useful concept links without exposing internal catalog provenance."""
+    result, seen = [], set()
+    for item in materials:
+        url = str(item.get("source_url") or "").strip()
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").casefold()
+        if parsed.scheme != "https" or not host or "example" in host or url in seen:
+            continue
+        seen.add(url)
+        topic = str(item.get("topic") or item.get("subtopic") or item.get("subject") or "the concept").strip()
+        result.append({"ref": "R%d" % (materials.index(item) + 1), "label": "Explore " + topic[:100], "subject": str(item.get("subject") or "Science"), "url": url})
+        if len(result) >= max(1, min(limit, 8)):
+            break
+    return result
+
+
+def web_references(question: str, limit: int = 3) -> List[Dict[str, Any]]:
+    """Fetch brief Wikipedia extracts as a fallback and cache them for one day."""
+    terms = {word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", question.casefold())}
+    now = int(time.time())
+    with db() as connection:
+        connection.execute("DELETE FROM training_temp WHERE expires_at <= ?", (now,))
+        cached = [dict(row) for row in connection.execute(
+            "SELECT id,title,subject,excerpt,source_url,keywords FROM training_temp ORDER BY accessed_at DESC LIMIT 100"
+        )]
+    ranked = []
+    for item in cached:
+        words = set(item["keywords"].casefold().split()) | set(item["title"].casefold().split())
+        score = len(terms & words)
+        if score:
+            ranked.append((score, item))
+    ranked.sort(key=lambda row: (-row[0], row[1]["title"]))
+    if ranked and ranked[0][0] >= min(2, max(1, len(terms))):
+        return [{"id": row["id"], "title": row["title"], "subject": row["subject"], "summary": row["excerpt"],
+                 "explanation": row["excerpt"], "source_url": row["source_url"], "topic": row["title"],
+                 "_retrieval_score": score, "_web_reference": True} for score, row in ranked[:max(1, min(limit, 3))]]
+
+    query = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": question[:240],
+                                    "gsrlimit": max(1, min(limit, 3)), "prop": "extracts|info", "inprop": "url",
+                                    "exintro": 1, "explaintext": 1, "exchars": 1100, "format": "json"})
+    request = urllib.request.Request("https://en.wikipedia.org/w/api.php?" + query,
+                                     headers={"User-Agent": "LearnMate/1.0 (educational reference lookup)"})
+    with urllib.request.urlopen(request, timeout=5) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    pages = payload.get("query", {}).get("pages", {})
+    output = []
+    with db() as connection:
+        for page in pages.values():
+            title = str(page.get("title", "")).strip()
+            excerpt = re.sub(r"\s+", " ", str(page.get("extract", ""))).strip()[:1400]
+            url = str(page.get("fullurl", "")).strip()
+            if not title or not excerpt or not url.startswith("https://en.wikipedia.org/"):
+                continue
+            page_terms = {word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", (title + " " + excerpt).casefold())}
+            key = str(uuid.uuid4())
+            connection.execute("INSERT INTO training_temp(id,title,subject,excerpt,source_url,keywords,expires_at) VALUES(?,?,?,?,?,?,?)",
+                               (key, title, "Science", excerpt, url, " ".join(sorted(page_terms)), now + 86400))
+            output.append({"id": key, "title": title, "subject": "Science", "summary": excerpt, "explanation": excerpt,
+                           "source_url": url, "topic": title, "_retrieval_score": 1, "_web_reference": True})
+    return output
 
 
 def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[str, Any]]:
