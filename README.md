@@ -114,6 +114,8 @@ Curiosity questions and generated replies are retained in the learner's account.
 
 The upload contribution flow is separate from a user's private PDF vault. Explicit consent, a review queue, approval, and withdrawal control any shared use. Admin-only endpoints are under `/api/v1/admin/ai-training/`; learner contribution status and withdrawal are under `/api/v1/ai/training/contributions`. Approved chat examples can be exported as JSONL, but LearnMate does not start a fine-tuning job or send those examples to Hugging Face automatically. The Hugging Face Inference Providers endpoint used by the tutor is for chat inference; fine-tuning requires a separate compatible training service and a deliberate admin action.
 
+Users with a provisioned `ADMIN` role see the **AI review** workspace tab for contribution, example, and topic-order review. Public registration cannot assign this role; a repository/service owner must provision trusted reviewers.
+
 ## Project structure
 
 ```text
