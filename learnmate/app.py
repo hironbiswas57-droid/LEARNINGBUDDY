@@ -404,6 +404,67 @@ class Handler(BaseHTTPRequestHandler):
             user = self._optional_user()
             self._data(studio.communities(user))
             return
+        if method == "GET" and path == API_PREFIX + "/community/devices":
+            user = self._user(("LEARNER",))
+            self._data(studio.community_devices(user))
+            return
+        if method == "POST" and path == API_PREFIX + "/community/devices":
+            user = self._user(("LEARNER",))
+            self._data(studio.register_community_device(user, body), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/devices/([A-Za-z0-9-]+)", path)
+        if method == "DELETE" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.revoke_community_device(user, match.group(1)))
+            return
+        if path == API_PREFIX + "/community/profile" and method in ("GET", "PATCH"):
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.community_profile(user, user["id"]))
+            else:
+                self._data(studio.update_community_profile(user, str(body.get("bio", ""))))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/profiles/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_profile(user, match.group(1)))
+            return
+        if method == "POST" and path == API_PREFIX + "/community/files":
+            user = self._user(("LEARNER",))
+            self._data(studio.upload_community_file(user, body), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/files/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_file(user, match.group(1)))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/members", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_members(user, match.group(1)))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/chat", path)
+        if match:
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.community_chat(user, match.group(1)))
+            elif method == "POST":
+                self._data(studio.community_chat(user, match.group(1), body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for community chat.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/direct-messages/([A-Za-z0-9-]+)", path)
+        if match:
+            user = self._user(("LEARNER",))
+            community_id, peer_id = match.groups()
+            community_id = parse_qs(query).get("community_id", [community_id])[0]
+            if method == "GET":
+                self._data(studio.direct_messages(user, peer_id, community_id))
+            elif method == "POST":
+                self._data(studio.direct_messages(user, peer_id, community_id, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for direct messages.")
+            return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/join", path)
         if method == "POST" and match:
             user = self._user(("LEARNER",))

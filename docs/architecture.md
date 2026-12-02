@@ -177,6 +177,18 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | GET, POST | `/curiosity/questions` | Learner | Implemented; asks, history, and solution deck |
 | POST | `/curiosity/untangle` | Learner | Dedicated Curiosity answer API; direct-question tutoring and relevant follow-up context |
 | POST | `/curiosity/questions/{question_id}/feedback` | Question owner | Implemented |
+| GET | `/communities` | Public; age-filtered when signed in | General and subject servers |
+| POST | `/communities/{community_id}/join` | Learner | Join an age-eligible server |
+| GET, POST | `/communities/{community_id}/discussions` | Server member | Group posts with @mentions and signed attachments |
+| GET | `/communities/{community_id}/members` | Server member | Age-compartmented list with public profiles |
+| GET, POST | `/communities/{community_id}/chat` | Server member | Group chat, refreshed by the browser every 3 seconds |
+| GET, POST | `/communities/{community_id}/direct-messages/{user_id}` | Same age-group members | Private one-to-one messages within a shared server |
+| GET, PATCH | `/community/profile` | Learner | Own public community handle and bio |
+| GET | `/community/profiles/{user_id}` | Learner sharing a server | Public profile without email or login data |
+| GET, POST | `/community/devices` | Learner | Register a browser device's P-256 signing key |
+| DELETE | `/community/devices/{device_id}` | Device owner | Revoke a device signing key |
+| POST | `/community/files` | Server member | HTTPS upload with signature, type, size, and hash checks |
+| GET | `/community/files/{file_id}` | Eligible server member or DM participant | Verify content hash, then return attachment data |
 | GET | `/communities/rooms` | Public; age-filtered when signed in | Implemented |
 | GET, POST | `/communities/rooms/{room_id}/messages` | Age-eligible learner | Implemented; persisted room conversation |
 | POST | `/communities/messages/{message_id}/report` | Signed-in learner | Implemented; hides post pending review |
@@ -293,7 +305,7 @@ Subject guides should have a stable template: how to preview a topic, prerequisi
 
 ## 13. Communities, educator services, and sessions
 
-Communities use age compartments, explicit membership, and discussion records. Curiosity chat rooms are a separate, already implemented teen-only feature with message reporting and a basic contact-detail hold. A production community should add reply records, block/mute controls, moderator queue and response SLAs, rate limits per member, and clear content retention controls. Never use community answers to train a shared model without a separate, revocable opt-in and a privacy review.
+Social communities use age compartments, explicit membership, group posts, server chat, public handles, profiles, @mentions, and one-to-one DMs. Community files stay outside the public web root and use authenticated HTTPS. Each upload includes an ECDSA P-256 device signature over its metadata and SHA-256 hash; the API verifies it at upload and rechecks the file hash when it is read. This establishes integrity and browser-key continuity, not hardware-backed device identity or malware scanning. Unattached uploads expire after one hour. Render's filesystem is ephemeral; use durable private object storage and malware scanning before treating this as production file storage. Plain FTP/FTPS is not exposed because it would require a separately managed file-transfer service; the same HTTPS API enforces account and server membership. Chat currently polls instead of using WebSockets. Curiosity chat rooms are a separate teen-only feature with message reporting and a basic contact-detail hold. A production community should add block/mute controls, staffed moderation, member rate limits, and deletion controls. Never use community content to train a shared model without separate, revocable consent and a privacy review.
 
 Teacher/tutor discovery should be a verified directory: educator credentials and subjects, learner level, availability, language, price if applicable, guardian visibility for minors, booking request, cancellation, and post-session feedback. The present schema has role and marketplace groundwork but no tutor directory, verification workflow, booking, payment, or tutor messaging product. Keep those views feature-gated until those services exist.
 
