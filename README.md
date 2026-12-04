@@ -2,7 +2,11 @@
 
 LearnMate pairs its existing illustrated landing page with a React learning workspace and a Python API. The workspace brings together structured answers, curiosity discovery, study groups, guided practice, PDFs, quizzes, and five active-study views.
 
-> **Our idea:** turn a learner’s curiosity into a clear next step. LearnMate retrieves relevant study material, explains it in vivid, structured points, and helps learners check their understanding together. It does not train a shared model on each page visit or on private learner conversations.
+## The problem we are solving
+
+Many students struggle to connect what they learn in books with how it works and matters in real life. The challenge is not simply the length of a syllabus; it is whether what students learn feels relevant in a fast-changing world. Sustained attention is also harder to protect when learners are surrounded by constant, low-effort content—including AI-generated material that can replace a student’s own thinking instead of strengthening it.
+
+AI can be part of the solution when it is used practically. LearnMate aims to turn concepts into clear explanations, relatable examples, interactive visuals, experiments, and guided practice—helping students connect classroom ideas to the world around them and use AI as a tool for thinking, not a substitute for it.
 
 <p align="center">
   <a href="https://learnmate-ai-fullstack.onrender.com/">
