@@ -8,6 +8,20 @@ Many students struggle to connect what they learn in books with how it works and
 
 AI can be part of the solution when it is used practically. LearnMate aims to turn concepts into clear explanations, relatable examples, interactive visuals, experiments, and guided practice—helping students connect classroom ideas to the world around them and use AI as a tool for thinking, not a substitute for it.
 
+## Our solution approach
+
+LearnMate makes learning active, social, and connected to everyday life:
+
+1. **Timed idea sprints:** turn theory into short, energetic brainstorming tasks that invite learners to generate and compare ideas.
+2. **Problem-based lab sessions:** give learners a practical challenge, then let them predict, experiment, build or solve by hand, observe what happens, and explain their results.
+3. **Interactive visuals:** use explorable graphs, diagrams, concept maps, and presentation boards to make relationships easier to see.
+4. **Short quiz sessions:** offer quick checks for understanding, with feedback that helps learners see what to revisit.
+5. **Small-win recognition:** award badges and milestones for meaningful steps such as finishing an activity, explaining an idea, or helping a peer.
+6. **Learning streaks:** encourage steady practice over time while keeping progress supportive rather than punitive.
+7. **Live and in-person learning:** support hosted online sessions and collaborative offline meetups where learners can discuss, practise, and work through real problems together.
+
+These are the product direction: some building blocks, including quizzes, practical labs, visual study tools, communities, and live-session workflows, are already represented in the app; richer timed activities, achievement systems, and in-person session coordination can be developed around them.
+
 <p align="center">
   <a href="https://learnmate-ai-fullstack.onrender.com/">
     <img src="assets/learnmate-qr.png" width="190" alt="Scan to open LearnMate">
