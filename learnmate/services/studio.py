@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 from ..config import settings
 from ..db import db
-from . import training
+from . import integrations, training
 
 
 _ANSWERS = [
@@ -140,6 +140,7 @@ def save_lab_run(user: Dict[str, Any], lab_id: str, data: Dict[str, Any]) -> Dic
         if not connection.execute("SELECT 1 FROM practical_labs WHERE id=? AND is_active=1", (lab_id,)).fetchone():
             raise LookupError("Lab not found.")
         connection.execute("INSERT INTO lab_runs(id,lab_id,user_id,prediction,observations,conclusion) VALUES(?,?,?,?,?,?)", (run_id, lab_id, user["id"], fields["prediction"], fields["observations"], fields["conclusion"]))
+        connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", ("badge-first-lab-" + user["id"], user["id"], "first_lab"))
         return {"id": run_id, "lab_id": lab_id, **fields}
 
 
@@ -182,6 +183,7 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     if not raw.startswith(b"%PDF-") or len(raw) > 8_000_000:
         raise ValueError("Upload a valid PDF of 8 MB or less.")
     pages, text = _extract_pdf(raw)
+    extracted_topics = _insights(text).get("key_terms", [])
     document_id = str(uuid.uuid4())
     directory = Path(settings.database_path).parent / "uploads"
     directory.mkdir(parents=True, exist_ok=True)
@@ -194,6 +196,7 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     try:
         with db() as connection:
             connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), path.name, len(raw), pages, text, "complete"))
+            connection.executemany("INSERT OR IGNORE INTO learning_document_topics(id,document_id,user_id,topic,frequency) VALUES(?,?,?,?,?)", [(str(uuid.uuid4()), document_id, user["id"], item["term"], item["count"]) for item in extracted_topics])
             if contribute:
                 connection.execute(
                     "INSERT INTO ai_training_contributions(id,user_id,document_id,consent_version,status) VALUES(?,?,?,?, 'pending_review')",
@@ -202,6 +205,8 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     except Exception:
         path.unlink(missing_ok=True)
         raise
+    if contribute:
+        integrations.sync_upload_index(document_id, title, normalized_subject, tags, [item["term"] for item in extracted_topics], pages)
     return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": len(raw), "page_count": pages, "extraction_status": "complete", "text_characters": len(text), "contribution_status": "pending_review" if contribute else None}
 
 
@@ -211,7 +216,10 @@ def documents(user: Dict[str, Any]) -> List[Dict[str, Any]]:
                     c.id AS contribution_id,c.status AS contribution_status
                     FROM learning_documents d LEFT JOIN ai_training_contributions c ON c.document_id=d.id AND c.user_id=d.user_id
                     WHERE d.user_id=? ORDER BY d.created_at DESC""", (user["id"],)).fetchall()
-        return [_json_fields(row, ("tags",)) for row in rows]
+        result = [_json_fields(row, ("tags",)) for row in rows]
+        for item in result:
+            item["topic_terms"] = [row[0] for row in connection.execute("SELECT topic FROM learning_document_topics WHERE document_id=? AND user_id=? ORDER BY frequency DESC,topic LIMIT 12", (item["id"], user["id"]))]
+        return result
 
 
 def save_document_response(user: Dict[str, Any], document_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -245,7 +253,8 @@ def document_insights(user: Dict[str, Any], document_id: str) -> Dict[str, Any]:
         for row in rows:
             for item in json.loads(row["insights"]).get("key_terms", []):
                 terms[item["term"]] += item["count"]
-        return {"document_id": doc["id"], "title": doc["title"], "response_count": len(rows), "recurring_terms": [{"term": k, "count": v} for k, v in terms.most_common(10)], "responses": [dict(row) for row in rows], "extracted_text_preview": doc["extracted_text"][:5000]}
+        topics = [dict(row) for row in connection.execute("SELECT topic,frequency FROM learning_document_topics WHERE document_id=? AND user_id=? ORDER BY frequency DESC,topic LIMIT 12", (doc["id"], user["id"]))]
+        return {"document_id": doc["id"], "title": doc["title"], "response_count": len(rows), "topics": topics, "recurring_terms": [{"term": k, "count": v} for k, v in terms.most_common(10)], "responses": [dict(row) for row in rows], "extracted_text_preview": doc["extracted_text"][:5000]}
 
 
 def create_artifact(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
@@ -334,6 +343,8 @@ def submit_quiz(user: Optional[Dict[str, Any]], assessment_id: str, responses: D
             for question_id, question in expected.items():
                 answer = str(responses.get(question_id, ""))
                 connection.execute("INSERT INTO quiz_responses(attempt_id,question_id,response,is_correct) VALUES(?,?,?,?)", (attempt_id, question_id, answer[:1000], int(answer == question["answer_key"])))
+            if score >= 80:
+                connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", (str(uuid.uuid4()), user["id"], "quiz_ace"))
         review = [{"question_id": question_id, "correct": str(responses.get(question_id, "")) == question["answer_key"], "explanation": question["explanation"]} for question_id, question in expected.items()]
         return {"attempt_id": attempt_id, "score": score, "correct": correct, "total": len(expected), "review": review}
 
@@ -358,7 +369,19 @@ def discussions(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]
     with db() as connection:
         if not connection.execute("SELECT 1 FROM community_memberships WHERE community_id=? AND user_id=? AND status='active'", (community_id, user["id"])).fetchone():
             raise PermissionError("Join this community before opening its discussions.")
-        rows = connection.execute("SELECT d.id,d.title,d.body,d.mentions,d.attachments,d.created_at,u.id AS user_id,u.display_name,p.handle,(SELECT COUNT(*) FROM messages m WHERE m.discussion_id=d.id) AS reply_count FROM discussions d JOIN users u ON u.id=d.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE d.community_id=? ORDER BY d.created_at DESC LIMIT 50", (community_id,)).fetchall()
+        rows = connection.execute("""WITH feed AS (
+            SELECT d.*,d.created_at AS feed_at,NULL AS reposted_by,NULL AS reposted_by_name,d.id AS feed_key FROM discussions d WHERE d.community_id=?
+            UNION ALL
+            SELECT d.*,r.created_at AS feed_at,r.user_id AS reposted_by,ru.display_name AS reposted_by_name,d.id||'-repost-'||r.user_id AS feed_key
+              FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=?
+          )
+          SELECT f.id,f.feed_key,f.feed_at,f.reposted_by,f.reposted_by_name,f.title,f.body,f.mentions,f.attachments,f.created_at,f.updated_at,u.id AS user_id,u.display_name,p.handle,
+            (SELECT COUNT(*) FROM community_post_comments c WHERE c.discussion_id=f.id) AS reply_count,
+            (SELECT COUNT(*) FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.reaction='like') AS like_count,
+            EXISTS(SELECT 1 FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.user_id=? AND r.reaction='like') AS is_liked,
+            (SELECT COUNT(*) FROM community_post_reposts r WHERE r.discussion_id=f.id) AS repost_count,
+            EXISTS(SELECT 1 FROM community_post_reposts r WHERE r.discussion_id=f.id AND r.user_id=?) AS is_reposted
+          FROM feed f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id ORDER BY f.feed_at DESC LIMIT 50""", (community_id, community_id, user["id"], user["id"])).fetchall()
         return [{**dict(row), "mentions": json.loads(row["mentions"] or "[]"), "attachments": json.loads(row["attachments"] or "[]")} for row in rows]
 
 
@@ -375,7 +398,8 @@ def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, A
         attachments = _claim_community_files(connection, community_id, user["id"], attachment_ids, "post", discussion_id)
         connection.execute("INSERT INTO discussions(id,community_id,user_id,title,body,mentions,attachments) VALUES(?,?,?,?,?,?,?)", (discussion_id, community_id, user["id"], title, body, json.dumps(mentions), json.dumps(attachments)))
         _notify_mentions(connection, mentions, user, discussion_id, "post")
-        return {"id": discussion_id, "title": title, "body": body, "display_name": user["display_name"], "user_id": user["id"], "mentions": mentions, "attachments": attachments}
+    integrations.notify_slack("community post", discussion_id)
+    return {"id": discussion_id, "title": title, "body": body, "display_name": user["display_name"], "user_id": user["id"], "mentions": mentions, "attachments": attachments}
 
 
 def _ensure_community_profile(connection, user_id: str, display_name: str = "") -> Dict[str, Any]:
@@ -406,12 +430,93 @@ def community_members(user: Dict[str, Any], community_id: str) -> List[Dict[str,
     with db() as connection:
         if not connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone():
             raise PermissionError("Join this community before viewing its members.")
-        rows = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.age_bracket=? ORDER BY u.display_name COLLATE NOCASE", (community_id, user.get("age_bracket", "adult"))).fetchall()
+        rows = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at,EXISTS(SELECT 1 FROM community_follows f WHERE f.community_id=m.community_id AND f.follower_id=? AND f.followed_user_id=u.id) AS is_following,(SELECT COUNT(*) FROM community_follows f WHERE f.community_id=m.community_id AND f.followed_user_id=u.id) AS follower_count FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.age_bracket=? ORDER BY u.display_name COLLATE NOCASE", (user["id"], community_id, user.get("age_bracket", "adult"))).fetchall()
         result = []
         for row in rows:
             profile = _ensure_community_profile(connection, row["id"], row["display_name"])
             result.append({**dict(row), **profile})
         return result
+
+
+def _discussion_access(connection, user: Dict[str, Any], discussion_id: str):
+    age = 16 if user.get("age_bracket") == "teen" else 25
+    row = connection.execute("SELECT d.id,d.community_id,d.user_id,d.title,d.body,d.mentions FROM discussions d JOIN community_memberships m ON m.community_id=d.community_id AND m.user_id=? AND m.status='active' JOIN communities c ON c.id=d.community_id WHERE d.id=? AND c.age_min<=? AND c.age_max>=?", (user["id"], discussion_id, age, age)).fetchone()
+    if not row:
+        raise LookupError("This post is not available in your community.")
+    return row
+
+
+def edit_discussion(user: Dict[str, Any], discussion_id: str, data: Dict[str, Any]):
+    title, body = str(data.get("title", "")).strip(), str(data.get("body", "")).strip()
+    if not title or len(title) > 180 or len(body) > 5000:
+        raise ValueError("A post needs a title under 180 characters and text under 5000 characters.")
+    with db() as connection:
+        post = _discussion_access(connection, user, discussion_id)
+        if post["user_id"] != user["id"]:
+            raise PermissionError("You can only edit your own posts.")
+        mentions = _resolve_community_mentions(connection, post["community_id"], body)
+        connection.execute("UPDATE discussions SET title=?,body=?,mentions=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (title, body, json.dumps(mentions), discussion_id))
+        _notify_mentions(connection, mentions, user, discussion_id, "post")
+    return {"id": discussion_id, "title": title, "body": body, "mentions": mentions, "updated": True}
+
+
+def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Optional[Dict[str, Any]] = None):
+    with db() as connection:
+        post = _discussion_access(connection, user, discussion_id)
+        if data is None:
+            rows = connection.execute("SELECT c.id,c.body,c.created_at,u.id AS user_id,u.display_name,p.handle FROM community_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE c.discussion_id=? ORDER BY c.created_at,c.id LIMIT 100", (discussion_id,)).fetchall()
+            result = []
+            for row in rows:
+                profile = _ensure_community_profile(connection, row["user_id"], row["display_name"])
+                result.append({**dict(row), **profile})
+            return result
+        body = str(data.get("body", "")).strip()
+        if not body or len(body) > 2000:
+            raise ValueError("A comment must contain 1–2000 characters.")
+        comment_id = str(uuid.uuid4())
+        connection.execute("INSERT INTO community_post_comments(id,discussion_id,user_id,body) VALUES(?,?,?,?)", (comment_id, discussion_id, user["id"], body))
+        owner = post["user_id"]
+        if owner != user["id"]:
+            connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'community_comment','New comment on your post',?)", (str(uuid.uuid4()), owner, user["display_name"] + " commented in a community you share."))
+    integrations.notify_slack("community comment", comment_id)
+    return {"id": comment_id, "discussion_id": discussion_id, "body": body, "user_id": user["id"], "display_name": user["display_name"]}
+
+
+def react_to_community_post(user: Dict[str, Any], discussion_id: str, like: bool):
+    with db() as connection:
+        _discussion_access(connection, user, discussion_id)
+        if like:
+            connection.execute("INSERT OR IGNORE INTO community_post_reactions(discussion_id,user_id,reaction) VALUES(?,?,'like')", (discussion_id, user["id"]))
+        else:
+            connection.execute("DELETE FROM community_post_reactions WHERE discussion_id=? AND user_id=? AND reaction='like'", (discussion_id, user["id"]))
+        count = connection.execute("SELECT COUNT(*) FROM community_post_reactions WHERE discussion_id=? AND reaction='like'", (discussion_id,)).fetchone()[0]
+    return {"liked": like, "like_count": count}
+
+
+def repost_community_post(user: Dict[str, Any], discussion_id: str, data: Dict[str, Any]):
+    caption = str(data.get("caption", "")).strip()[:500]
+    with db() as connection:
+        _discussion_access(connection, user, discussion_id)
+        connection.execute("INSERT OR IGNORE INTO community_post_reposts(discussion_id,user_id,caption) VALUES(?,?,?)", (discussion_id, user["id"], caption))
+        count = connection.execute("SELECT COUNT(*) FROM community_post_reposts WHERE discussion_id=?", (discussion_id,)).fetchone()[0]
+    integrations.notify_slack("community repost", discussion_id)
+    return {"reposted": True, "repost_count": count}
+
+
+def follow_community_member(user: Dict[str, Any], community_id: str, target_id: str, follow: bool):
+    if target_id == user["id"]:
+        raise ValueError("You cannot follow your own profile.")
+    with db() as connection:
+        age = 16 if user.get("age_bracket") == "teen" else 25
+        members = connection.execute("SELECT u.id FROM community_memberships a JOIN community_memberships b ON a.community_id=b.community_id JOIN users u ON u.id=b.user_id JOIN communities c ON c.id=a.community_id WHERE a.community_id=? AND a.user_id=? AND a.status='active' AND b.user_id=? AND b.status='active' AND u.age_bracket=? AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], target_id, user.get("age_bracket", "adult"), age, age)).fetchall()
+        if len(members) != 1:
+            raise PermissionError("Follow only learners in a community you share.")
+        if follow:
+            connection.execute("INSERT OR IGNORE INTO community_follows(community_id,follower_id,followed_user_id) VALUES(?,?,?)", (community_id, user["id"], target_id))
+        else:
+            connection.execute("DELETE FROM community_follows WHERE community_id=? AND follower_id=? AND followed_user_id=?", (community_id, user["id"], target_id))
+        count = connection.execute("SELECT COUNT(*) FROM community_follows WHERE community_id=? AND followed_user_id=?", (community_id, target_id)).fetchone()[0]
+    return {"following": follow, "follower_count": count}
 
 
 def community_profile(user: Dict[str, Any], profile_id: str) -> Dict[str, Any]:

@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, learning, science, studio, training
+from .services import auth, curiosity, feedback, integrations, learning, science, studio, training
 from .services.tutor import TutorService
 
 
@@ -106,6 +106,19 @@ class Handler(BaseHTTPRequestHandler):
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
             self._rate_limit(path)
+            if method == "POST" and path == "/webhooks/tally":
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 1_000_000:
+                    raise APIError(413, "payload_too_large", "Tally webhook payload must be under 1 MB.")
+                raw = self.rfile.read(length)
+                try:
+                    payload = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise APIError(400, "invalid_json", "Tally webhook body must be valid JSON.") from exc
+                if not integrations.verify_tally_signature(raw, self.headers.get("Tally-Signature", ""), payload):
+                    raise APIError(401, "invalid_signature", "Tally signature could not be verified.")
+                self._data(feedback.ingest_tally(payload), 201)
+                return
             if not path.startswith(API_PREFIX):
                 if method == "GET":
                     self._static(path)
@@ -170,11 +183,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self' https://*.vapi.ai wss://*.vapi.ai; font-src 'self' data: https://fonts.gstatic.com")
         self.end_headers()
         self.wfile.write(content)
 
     def _route(self, method: str, path: str, query: str, body: Dict[str, Any]) -> None:
+        if method == "GET" and path == API_PREFIX + "/integrations/public-config":
+            self._data(integrations.public_config())
+            return
+        if method == "POST" and path == API_PREFIX + "/feedback":
+            user = self._optional_user()
+            self._data(feedback.submit(user, body), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/feedback":
+            self._user(("ADMIN",))
+            self._data(feedback.queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/feedback/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            self._user(("ADMIN",))
+            self._data(feedback.update_status(match.group(1), str(body.get("status", ""))))
+            return
         if method == "GET" and path == API_PREFIX + "/health":
             self._data({"status": "ok", "version": __version__})
             return
@@ -225,6 +254,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and match:
             user = self._user(("LEARNER",))
             self._data(learning.lessons_for(match.group(1), user["id"]))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/courses/([A-Za-z0-9-]+)/certificate", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(learning.course_certificate(user["id"], match.group(1)))
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/lessons/([A-Za-z0-9-]+)/complete", path)
         if method == "POST" and match:
@@ -443,6 +477,14 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(studio.community_members(user, match.group(1)))
             return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/members/([A-Za-z0-9-]+)/follow", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            follow = body.get("follow", True)
+            if not isinstance(follow, bool):
+                raise APIError(400, "invalid_request", "follow must be true or false.")
+            self._data(studio.follow_community_member(user, match.group(1), match.group(2), follow))
+            return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/chat", path)
         if match:
             user = self._user(("LEARNER",))
@@ -479,6 +521,32 @@ class Handler(BaseHTTPRequestHandler):
                 self._data(studio.create_discussion(user, match.group(1), body), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for discussions.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/discussions/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.edit_discussion(user, match.group(2), body))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/posts/([A-Za-z0-9-]+)/(comments|likes|reposts)", path)
+        if match:
+            user = self._user(("LEARNER",))
+            post_id, action = match.groups()
+            if action == "comments":
+                if method == "GET":
+                    self._data(studio.community_post_comments(user, post_id))
+                elif method == "POST":
+                    self._data(studio.community_post_comments(user, post_id, body), 201)
+                else:
+                    raise APIError(405, "method_not_allowed", "This method is not supported for post comments.")
+            elif action == "likes" and method == "POST":
+                liked = body.get("liked", True)
+                if not isinstance(liked, bool):
+                    raise APIError(400, "invalid_request", "liked must be true or false.")
+                self._data(studio.react_to_community_post(user, post_id, liked))
+            elif action == "reposts" and method == "POST":
+                self._data(studio.repost_community_post(user, post_id, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for this post action.")
             return
         if path == API_PREFIX + "/live-sessions":
             user = self._user(("LEARNER",)) if method == "POST" else self._optional_user()

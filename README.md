@@ -71,6 +71,33 @@ The public landing page at `/` is retained. The React workspace and Python API a
 
 Live sessions now include small browser WebRTC rooms, host accept/decline controls, single-host and multi-host layouts, private session notes, and consent-gated transcript capture. Peer connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Teacher/tutor discovery, booking, payments, staffed moderation, and real-time community sockets remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
 
+### Feedback, social learning, and learner recognition
+
+- Feedback is available to guests and learners from the workspace. The API stores submissions locally; administrators can triage them as reviewed, planned, or closed. Airtable and Slack notifications are optional, and external sharing is disclosed with an explicit consent checkbox.
+- Tally submissions can enter through `POST /webhooks/tally`. Configure `TALLY_SIGNING_SECRET` to verify webhook signatures. Tally events are idempotent, and the integration stores only mapped feedback fields.
+- Community posts support editing, comments, likes, reposts, mentions, member profiles, follows within the same community and age bracket, and direct messages. The existing community UI and navigation remain in place.
+- Completing lessons awards learning points; finishing every lesson in a course issues a printable certificate. Completing a first lesson, first practical lab, quiz with at least 80%, or a three/seven-day streak awards the related milestone badge.
+- A timed idea sprint gives learners a short brainstorming activity. Learners can save their sprint as a study artifact when signed in.
+- PDF uploads now get a private, owner-scoped topic index to support retrieval and the learner's document-insight view. Upload metadata is sent to Airtable only when the learner has enabled refinement contribution and confirmed their rights; PDF contents are never sent to Airtable.
+- The voice guide uses browser speech when no Vapi assistant is configured. Optional Vapi browser settings are public assistant configuration only; never put a private Vapi API key in browser settings.
+
+#### Optional integrations
+
+Set these in Render's **Environment** page or in a local `.env`; provider integrations are optional and the app works without them:
+
+| Variable | Purpose |
+| --- | --- |
+| `TALLY_FORM_URL` | Link learners to the feedback form |
+| `TALLY_SIGNING_SECRET` | Verify incoming Tally webhooks |
+| `SLACK_FEEDBACK_WEBHOOK` | Send a content-free feedback notification to a Slack channel |
+| `AIRTABLE_PAT`, `AIRTABLE_BASE_ID` | Store consented feedback or upload metadata in configured Airtable tables |
+| `AIRTABLE_FEEDBACK_TABLE`, `AIRTABLE_UPLOAD_TABLE` | Table names (optional; defaults are in `.env.example`) |
+| `VAPI_PUBLIC_KEY`, `VAPI_ASSISTANT_ID` | Enable the optional browser voice guide |
+
+For Tally, point the form webhook to `https://learnmate-ai-fullstack.onrender.com/webhooks/tally` and copy its signing secret into Render. Slack receives only a notification label and internal record ID. Airtable feedback fields are shared only after the learner checks the external-sharing consent box; upload indexing sends metadata, not the uploaded file or extracted text. Use a narrowly scoped Airtable personal access token for the target base.
+
+Provider setup references: [Tally webhooks](https://tally.so/help/webhooks), [Airtable personal access tokens](https://support.airtable.com/articles/9934989703-creating-personal-access-tokens), and [Vapi web widget](https://docs.vapi.ai/chat/web-widget).
+
 ## Run locally
 
 Python 3.9 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
