@@ -97,18 +97,23 @@ This sample account is only seeded in development. Register a learner account to
 
 ## Deploy the full-stack version to Render
 
-The root [`render.yaml`](render.yaml) defines a Python Web Service. It serves the existing landing page and its assets, the authenticated workspace, and the API from the same origin.
+The root [`render.yaml`](render.yaml) defines a Docker **Web Service** that serves the landing page, the React workspace, and the Python API from one origin. Use **New → Blueprint** in Render and select this repository. Review the proposed service settings, then apply the Blueprint.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hironbiswas57-droid/LEARNINGBUDDY)
+Do not deploy this repository as a Render Static Site for the full app. The landing page at `/` is static, while `/workspace` and `/api/v1` are served by the Python application. A static-only service cannot run those routes.
 
-In Render, create a **Blueprint** from this repository, or create a Python **Web Service** with:
+### Build and deploy pipeline
 
-- **Build command:** `pip install --no-cache-dir -r requirements.txt && python -m compileall -q learnmate`
-- **Start command:** `python -m learnmate`
-- **Health check:** `/api/v1/health`
-- **Environment:** `HOST=0.0.0.0`, `LEARNMATE_ENV=production`, and a strong generated `JWT_SECRET`
+- GitHub Actions runs on pull requests to `main`, pushes to `main`, and manual workflow dispatch.
+- CI installs Python and Node dependencies, builds the React workspace, runs the Python test suite, and builds the Docker image.
+- Render is configured with `autoDeployTrigger: checksPass`. After a change is merged or pushed to `main`, Render deploys the same Dockerfile only after repository checks pass.
+- The Dockerfile uses Node 22 to compile `frontend/` into `static/react-build/`, then packages that output with the Python app. This keeps the deployed workspace bundle in sync with frontend source changes.
+- The Docker build is the Render build command; the image starts with `python -m learnmate`. The Blueprint sets the health check to `/api/v1/health`.
 
-Render free web services have an ephemeral filesystem and may spin down when idle. The SQLite database and demo user data can be lost when the service restarts or redeploys. Use a persistent datastore for data that must survive; this MVP currently uses SQLite and does not include a PostgreSQL adapter.
+You can also create a Web Service manually by choosing the **Docker** runtime, the repository root as its context, and `./Dockerfile` as its Dockerfile. Use `/api/v1/health` as the health check. Render uses the Dockerfile's `CMD`; no separate Python build or start command is needed.
+
+After deployment, the public landing page is `/` and the workspace is `/workspace`. Check `/api/v1/health` for the API.
+
+Render free web services use ephemeral storage and can spin down when idle. This version uses SQLite, so its data may be lost on restarts or redeploys. Use a persistent database before relying on learner records.
 
 The GitHub Actions workflow checks Python compilation and builds the React workspace for pull requests and pushes to `main`. Render can continue deploying merged changes from `main`.
 
