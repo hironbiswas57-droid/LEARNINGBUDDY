@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if method == "POST" and path == API_PREFIX + "/ai/tutor/messages":
             user = self._user(("LEARNER",))
-            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", ""))), 201)
+            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", "")), use_my_documents=body.get("use_my_documents") is True), 201)
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/messages/([A-Za-z0-9-]+)/subject-feedback", path)
         if method == "POST" and match:

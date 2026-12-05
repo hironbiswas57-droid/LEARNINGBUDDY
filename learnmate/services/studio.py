@@ -165,6 +165,60 @@ def _extract_pdf(data: bytes) -> tuple:
     return len(reader.pages), text
 
 
+def _document_chunks(text: str, chunk_words: int = 180, overlap_words: int = 32) -> List[str]:
+    words = re.findall(r"\S+", text or "")
+    if not words:
+        return []
+    chunks = []
+    step = max(1, chunk_words - overlap_words)
+    for start in range(0, len(words), step):
+        chunk = " ".join(words[start:start + chunk_words]).strip()
+        if chunk:
+            chunks.append(chunk)
+        if start + chunk_words >= len(words):
+            break
+    return chunks
+
+
+def retrieve_private_documents(user: Dict[str, Any], query: str, subject_hint: str = "", limit: int = 4) -> List[Dict[str, Any]]:
+    """Retrieve relevant excerpts from only the requesting learner's own PDF vault."""
+    stop = {"what", "when", "where", "which", "who", "why", "how", "can", "could", "would", "should", "does", "did", "is", "are", "was", "were", "the", "a", "an", "to", "me", "you", "please", "explain", "tell", "about", "it", "its", "this", "that", "these", "those", "and", "then", "from", "with", "for", "into", "your"}
+    terms = [term for term in re.findall(r"[a-z0-9]{3,}", query.casefold()) if term not in stop]
+    if not terms:
+        return []
+    query_terms = set(terms)
+    subject = subject_hint.strip().casefold()
+    with db() as connection:
+        documents = connection.execute("SELECT id,title,subject,tags,extracted_text FROM learning_documents WHERE user_id=? AND extraction_status='complete' AND extracted_text<>'' ORDER BY created_at DESC", (user["id"],)).fetchall()
+        candidates = []
+        for document in documents:
+            chunks = connection.execute("SELECT id,chunk_index,content FROM learning_document_chunks WHERE document_id=? AND user_id=? ORDER BY chunk_index", (document["id"], user["id"])).fetchall()
+            if not chunks:
+                created = _document_chunks(document["extracted_text"])
+                connection.executemany("INSERT OR IGNORE INTO learning_document_chunks(id,document_id,user_id,chunk_index,content) VALUES(?,?,?,?,?)", [(document["id"] + ":" + str(index), document["id"], user["id"], index, content) for index, content in enumerate(created)])
+                chunks = connection.execute("SELECT id,chunk_index,content FROM learning_document_chunks WHERE document_id=? AND user_id=? ORDER BY chunk_index", (document["id"], user["id"])).fetchall()
+            tags = " ".join(json.loads(document["tags"] or "[]")).casefold()
+            title = document["title"].casefold()
+            for chunk in chunks:
+                content = chunk["content"]
+                words = re.findall(r"[a-z0-9]{3,}", content.casefold())
+                word_counts = Counter(words)
+                hits = query_terms.intersection(word_counts)
+                if not hits:
+                    continue
+                coverage = len(hits) / len(query_terms)
+                frequency = sum(min(word_counts[t], 3) for t in hits) / max(1, len(words) ** 0.35)
+                title_boost = 0.15 if any(term in title for term in query_terms) else 0
+                tag_boost = 0.1 if any(term in tags for term in query_terms) else 0
+                subject_boost = 0.08 if subject and document["subject"].casefold() == subject else 0
+                phrase_boost = 0.2 if len(" ".join(terms)) > 8 and " ".join(terms) in content.casefold() else 0
+                score = min(1.0, coverage * 0.6 + min(frequency, 0.22) + title_boost + tag_boost + subject_boost + phrase_boost)
+                if score >= 0.18:
+                    candidates.append({"id": chunk["id"], "document_id": document["id"], "chunk_index": chunk["chunk_index"], "title": document["title"], "subject": document["subject"] or "Learner notes", "summary": content[:240], "explanation": content[:2400], "_retrieval_score": round(score, 4), "_private_document": True})
+        candidates.sort(key=lambda item: (-item["_retrieval_score"], item["title"], item["chunk_index"]))
+        return candidates[:max(1, min(limit, 6))]
+
+
 def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     title = str(data.get("title", "")).strip()[:180]
     encoded = data.get("content_base64")
@@ -196,6 +250,7 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     try:
         with db() as connection:
             connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), path.name, len(raw), pages, text, "complete"))
+            connection.executemany("INSERT OR IGNORE INTO learning_document_chunks(id,document_id,user_id,chunk_index,content) VALUES(?,?,?,?,?)", [(document_id + ":" + str(index), document_id, user["id"], index, chunk) for index, chunk in enumerate(_document_chunks(text))])
             connection.executemany("INSERT OR IGNORE INTO learning_document_topics(id,document_id,user_id,topic,frequency) VALUES(?,?,?,?,?)", [(str(uuid.uuid4()), document_id, user["id"], item["term"], item["count"]) for item in extracted_topics])
             if contribute:
                 connection.execute(
