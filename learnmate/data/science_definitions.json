@@ -1,75 +1,2169 @@
 [
-  {"id":"glossary-bio-cell","subject":"Biology","term":"Cell","topic":"Cell biology","subtopic":"Cell structure","level":"Middle & high school","definition":"A cell is the smallest unit that can carry out the basic processes of life.","explanation":"Some organisms consist of one cell, while plants and animals contain many specialized cells. A cell is like a tiny working space where structures do different jobs.","example":"A muscle cell is shaped and equipped to help produce movement.","key_terms":["living things","cell theory"]},
-  {"id":"glossary-bio-organelle","subject":"Biology","term":"Organelle","topic":"Cell biology","subtopic":"Cell structure","level":"Middle & high school","definition":"An organelle is a structure inside a cell that carries out a particular job.","explanation":"Different organelles help a cell make energy, store information, build molecules, or move materials. Their jobs work together to keep the cell functioning.","example":"Mitochondria help release usable energy from food molecules.","key_terms":["cell","cell structure"]},
-  {"id":"glossary-bio-cell-membrane","subject":"Biology","term":"Cell membrane","topic":"Cell biology","subtopic":"Transport","level":"Middle & high school","definition":"The cell membrane is a thin boundary that controls what enters and leaves a cell.","explanation":"It helps the cell maintain a suitable internal environment. Some substances cross easily, while others need transport proteins or energy.","example":"Oxygen can move across many cell membranes from an area where it is more concentrated to one where it is less concentrated.","key_terms":["selective permeability","transport"]},
-  {"id":"glossary-bio-diffusion","subject":"Biology","term":"Diffusion","topic":"Cell biology","subtopic":"Transport","level":"Middle & high school","definition":"Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration.","explanation":"Particles move randomly in all directions, but more leave the crowded region than enter it until they become more evenly spread.","example":"A drop of food colouring gradually spreads through still water.","key_terms":["concentration gradient","random motion"]},
-  {"id":"glossary-bio-osmosis","subject":"Biology","term":"Osmosis","topic":"Cell biology","subtopic":"Transport","level":"Middle & high school","definition":"Osmosis is the net movement of water through a selectively permeable membrane toward the side with more dissolved particles.","explanation":"The membrane lets water pass more readily than some dissolved substances. Water movement can change the size and firmness of cells.","example":"Plant cells often become firm when water enters them.","key_terms":["water","selectively permeable membrane"]},
-  {"id":"glossary-bio-active-transport","subject":"Biology","term":"Active transport","topic":"Cell biology","subtopic":"Transport","level":"High school","definition":"Active transport moves substances across a membrane using energy, often from a less concentrated side to a more concentrated side.","explanation":"Because this movement goes against the usual concentration-driven direction, cells use membrane proteins and energy to do it.","example":"Root cells can take up mineral ions from soil even when the ion concentration is lower outside the cell.","key_terms":["membrane protein","energy","concentration gradient"]},
-  {"id":"glossary-bio-enzyme","subject":"Biology","term":"Enzyme","topic":"Biochemistry","subtopic":"Reactions in living things","level":"Middle & high school","definition":"An enzyme is a biological catalyst that speeds up a chemical reaction without being used up by the reaction.","explanation":"Its shape helps particular reactants interact. Temperature and acidity can change the enzyme's shape and affect how well it works.","example":"Digestive enzymes help break large food molecules into smaller ones.","key_terms":["catalyst","active site","reaction"]},
-  {"id":"glossary-bio-photosynthesis","subject":"Biology","term":"Photosynthesis","topic":"Plant biology","subtopic":"Energy and matter","level":"Middle & high school","definition":"Photosynthesis is the process by which plants, algae, and some bacteria use light energy to build sugars from carbon dioxide and water.","explanation":"Light energy becomes stored chemical energy in the sugar molecules. Oxygen is released in the common form of photosynthesis used by plants.","example":"A leaf uses sunlight to make sugars that help the plant grow.","key_terms":["light energy","carbon dioxide","glucose","chloroplast"]},
-  {"id":"glossary-bio-cellular-respiration","subject":"Biology","term":"Cellular respiration","topic":"Cell biology","subtopic":"Energy and matter","level":"Middle & high school","definition":"Cellular respiration is a set of reactions that transfers energy from food molecules into a form cells can use.","explanation":"In aerobic respiration, cells use oxygen to release energy from glucose, producing carbon dioxide and water. It is not the same as breathing, though breathing supplies oxygen in many animals.","example":"Muscle cells increase respiration when they need more energy during exercise.","key_terms":["glucose","oxygen","ATP","mitochondria"]},
-  {"id":"glossary-bio-dna","subject":"Biology","term":"DNA","topic":"Genetics","subtopic":"Inheritance","level":"Middle & high school","definition":"DNA is a molecule that stores hereditary instructions used in the growth, functioning, and reproduction of living things.","explanation":"Sections of DNA can help cells make proteins or regulate when particular instructions are used. DNA is copied when cells divide.","example":"A cell copies its DNA before splitting into two daughter cells.","key_terms":["genetic information","nucleotide","chromosome"]},
-  {"id":"glossary-bio-gene","subject":"Biology","term":"Gene","topic":"Genetics","subtopic":"Inheritance","level":"Middle & high school","definition":"A gene is a stretch of DNA that contributes to a functional product or helps regulate a biological process.","explanation":"Some genes contain instructions for building proteins; others help control how and when genes are used. Many traits depend on multiple genes and the environment.","example":"Genes involved in pigment production can influence the range of colours seen in a flower.","key_terms":["DNA","protein","inheritance"]},
-  {"id":"glossary-bio-chromosome","subject":"Biology","term":"Chromosome","topic":"Genetics","subtopic":"Inheritance","level":"Middle & high school","definition":"A chromosome is a long DNA molecule packaged with proteins so genetic information can be organized and copied.","explanation":"The number and arrangement of chromosomes vary among species. Before many kinds of cell division, chromosomes are copied and separated.","example":"Human body cells usually contain 46 chromosomes arranged in 23 pairs.","key_terms":["DNA","gene","cell division"]},
-  {"id":"glossary-bio-allele","subject":"Biology","term":"Allele","topic":"Genetics","subtopic":"Variation","level":"High school","definition":"An allele is one version of a gene at a particular position in DNA.","explanation":"Different alleles can contribute to variation in a trait. The effect of an allele may depend on other genes and on the environment.","example":"A plant population can have different alleles that contribute to flower colour.","key_terms":["gene","variation","inheritance"]},
-  {"id":"glossary-bio-mitosis","subject":"Biology","term":"Mitosis","topic":"Cell biology","subtopic":"Cell division","level":"Middle & high school","definition":"Mitosis is the part of cell division in which copied chromosomes are separated into two matching sets.","explanation":"It helps organisms grow and replace or repair cells. The cell usually divides its cytoplasm afterward, producing two daughter cells with the same chromosome number as the original.","example":"Skin cells use mitosis to replace cells lost from the surface.","key_terms":["chromosome","daughter cell","growth"]},
-  {"id":"glossary-bio-meiosis","subject":"Biology","term":"Meiosis","topic":"Cell biology","subtopic":"Cell division","level":"High school","definition":"Meiosis is a type of cell division that produces reproductive cells with half the usual chromosome number.","explanation":"It involves two rounds of division and creates genetic variation through chromosome mixing and separation.","example":"In humans, meiosis produces eggs or sperm with 23 chromosomes each.","key_terms":["gamete","chromosome number","variation"]},
-  {"id":"glossary-bio-natural-selection","subject":"Biology","term":"Natural selection","topic":"Evolution","subtopic":"Population change","level":"Middle & high school","definition":"Natural selection occurs when inherited differences cause some individuals to leave more offspring than others in a particular environment.","explanation":"Over generations, traits linked to greater reproductive success can become more common in a population. Individuals do not evolve because they choose to change.","example":"If darker insects are less visible to predators on dark tree bark, they may leave more offspring over time.","key_terms":["variation","inheritance","reproduction","adaptation"]},
-  {"id":"glossary-bio-ecosystem","subject":"Biology","term":"Ecosystem","topic":"Ecology","subtopic":"Interactions","level":"Middle & high school","definition":"An ecosystem includes the living community in an area and the nonliving conditions with which it interacts.","explanation":"Organisms affect one another and depend on factors such as water, light, soil, and temperature. Energy flows through the system while matter is recycled.","example":"A pond ecosystem includes fish, plants, microbes, water, sunlight, and dissolved nutrients.","key_terms":["community","environment","interaction"]},
-  {"id":"glossary-bio-food-web","subject":"Biology","term":"Food web","topic":"Ecology","subtopic":"Energy flow","level":"Middle & high school","definition":"A food web is a set of connected feeding relationships showing how energy and nutrients move among organisms in an ecosystem.","explanation":"Most organisms feed on more than one kind of food and may be eaten by several predators, so real ecosystems form networks rather than simple chains.","example":"A grassland food web can connect grasses to insects, rodents, birds, and predators.","key_terms":["producer","consumer","decomposer","energy flow"]},
-  {"id":"glossary-bio-homeostasis","subject":"Biology","term":"Homeostasis","topic":"Human biology","subtopic":"Regulation","level":"High school","definition":"Homeostasis is the regulation of internal conditions so they stay within ranges that support normal body functions.","explanation":"Sensors detect change, control systems compare conditions with a target range, and effectors help correct the change. This is often done through negative feedback.","example":"Sweating helps cool the body when its temperature rises.","key_terms":["feedback","regulation","internal environment"]},
-  {"id":"glossary-bio-immune-response","subject":"Biology","term":"Immune response","topic":"Human biology","subtopic":"Defense","level":"Middle & high school","definition":"An immune response is the body's coordinated reaction to substances or organisms it recognizes as a potential threat.","explanation":"Different immune cells and molecules identify and respond to threats. Some responses are fast and general, while others are more targeted and can leave immune memory.","example":"After vaccination, immune memory can help the body respond faster to a later encounter with a particular pathogen.","key_terms":["pathogen","antibody","immune memory"]},
-  {"id":"glossary-chem-atom","subject":"Chemistry","term":"Atom","topic":"Atomic structure","subtopic":"Matter","level":"Middle & high school","definition":"An atom is the smallest unit of an element that retains that element's chemical identity.","explanation":"Atoms contain a nucleus of protons and usually neutrons, with electrons occupying regions around the nucleus. Chemical changes mainly rearrange electrons and bonds.","example":"A copper atom has the same number of protons as every other copper atom.","key_terms":["proton","neutron","electron","nucleus"]},
-  {"id":"glossary-chem-element","subject":"Chemistry","term":"Element","topic":"Matter","subtopic":"Substances","level":"Middle & high school","definition":"An element is a pure substance made of atoms that all have the same number of protons.","explanation":"The proton number identifies the element. Elements can exist as single atoms or as molecules made from atoms of the same element.","example":"Oxygen is an element because every oxygen atom has eight protons.","key_terms":["proton number","pure substance"]},
-  {"id":"glossary-chem-compound","subject":"Chemistry","term":"Compound","topic":"Matter","subtopic":"Substances","level":"Middle & high school","definition":"A compound is a substance whose atoms of two or more different elements are chemically bonded in a fixed ratio.","explanation":"A compound has properties that can differ greatly from those of the elements that form it. Chemical reactions can break compounds apart or form new ones.","example":"Water is a compound made from hydrogen and oxygen atoms in a fixed ratio.","key_terms":["element","chemical bond","fixed ratio"]},
-  {"id":"glossary-chem-molecule","subject":"Chemistry","term":"Molecule","topic":"Atomic structure","subtopic":"Bonding","level":"Middle & high school","definition":"A molecule is a group of two or more atoms held together by chemical bonds as a distinct unit.","explanation":"The atoms in a molecule can be the same element or different elements. Not every bonded substance forms separate molecules; many ionic solids form extended lattices.","example":"An oxygen molecule contains two oxygen atoms bonded together.","key_terms":["atom","chemical bond","covalent"]},
-  {"id":"glossary-chem-ion","subject":"Chemistry","term":"Ion","topic":"Atomic structure","subtopic":"Charge","level":"Middle & high school","definition":"An ion is an atom or group of atoms with an overall electric charge because it has gained or lost electrons.","explanation":"Losing electrons makes a positive ion; gaining electrons makes a negative ion. Oppositely charged ions attract one another.","example":"A sodium atom can lose one electron to form a positively charged sodium ion.","key_terms":["electron","charge","cation","anion"]},
-  {"id":"glossary-chem-isotope","subject":"Chemistry","term":"Isotope","topic":"Atomic structure","subtopic":"Nucleus","level":"High school","definition":"Isotopes are atoms of the same element with different numbers of neutrons.","explanation":"They have the same number of protons, so they are the same element, but their masses differ. Some isotopes are stable and others are radioactive.","example":"Carbon-12 and carbon-14 are both carbon, but carbon-14 has more neutrons.","key_terms":["proton","neutron","mass number"]},
-  {"id":"glossary-chem-periodic-table","subject":"Chemistry","term":"Periodic table","topic":"Matter","subtopic":"Elements","level":"Middle & high school","definition":"The periodic table arranges elements by proton number and repeating patterns in their properties.","explanation":"Rows are periods and columns are groups. Elements in a group often behave similarly because their outer-electron arrangements are related.","example":"Lithium, sodium, and potassium are in the same group and share several chemical patterns.","key_terms":["element","group","period","proton number"]},
-  {"id":"glossary-chem-valence-electron","subject":"Chemistry","term":"Valence electron","topic":"Atomic structure","subtopic":"Bonding","level":"High school","definition":"A valence electron is an electron in the outer part of an atom that can take part in chemical bonding.","explanation":"The number and arrangement of valence electrons help explain how atoms form bonds and react. The exact model used depends on the level of chemistry being studied.","example":"A sodium atom can transfer its outer electron when forming an ionic compound with chlorine.","key_terms":["electron shell","bonding","reactivity"]},
-  {"id":"glossary-chem-bond","subject":"Chemistry","term":"Chemical bond","topic":"Bonding","subtopic":"Interactions","level":"Middle & high school","definition":"A chemical bond is an interaction that holds atoms or ions together in a substance.","explanation":"Bonding arrangements form because they create a more stable overall distribution of energy and electrons. Different bonding models explain different materials.","example":"The atoms in a water molecule are held together by covalent bonds.","key_terms":["electron","ionic bond","covalent bond"]},
-  {"id":"glossary-chem-ionic-bond","subject":"Chemistry","term":"Ionic bond","topic":"Bonding","subtopic":"Interactions","level":"Middle & high school","definition":"An ionic bond is the electrostatic attraction between oppositely charged ions.","explanation":"Ions often form when electrons transfer from one atom to another. In an ionic solid, each ion is attracted to many oppositely charged neighbours in a lattice.","example":"Sodium and chloride ions attract in solid sodium chloride.","key_terms":["ion","charge","electrostatic attraction"]},
-  {"id":"glossary-chem-covalent-bond","subject":"Chemistry","term":"Covalent bond","topic":"Bonding","subtopic":"Interactions","level":"Middle & high school","definition":"A covalent bond forms when atoms share a pair or pairs of electrons.","explanation":"Sharing electrons helps hold atoms together in molecules or in large covalent structures. Bond strength and shape influence a substance's properties.","example":"Two hydrogen atoms share electrons to form a hydrogen molecule.","key_terms":["shared electrons","molecule","bond"]},
-  {"id":"glossary-chem-reaction","subject":"Chemistry","term":"Chemical reaction","topic":"Chemical change","subtopic":"Reactions","level":"Middle & high school","definition":"A chemical reaction rearranges atoms by breaking and forming bonds, producing different substances.","explanation":"Atoms are conserved in ordinary chemical reactions, although the substances and their properties change. Energy may be absorbed or released.","example":"When iron reacts with oxygen and water, new iron compounds form as rust.","key_terms":["reactant","product","bond","conservation of atoms"]},
-  {"id":"glossary-chem-conservation-mass","subject":"Chemistry","term":"Conservation of mass","topic":"Chemical change","subtopic":"Reactions","level":"Middle & high school","definition":"Conservation of mass means the total mass in a closed system remains the same during an ordinary chemical reaction.","explanation":"The atoms are rearranged into new substances rather than created or destroyed. The mass can appear to change if gases enter or escape an open container.","example":"In a sealed flask, the total mass stays the same when vinegar reacts with baking soda.","key_terms":["closed system","atoms","chemical equation"]},
-  {"id":"glossary-chem-mole","subject":"Chemistry","term":"Mole","topic":"Chemical quantities","subtopic":"Amount of substance","level":"High school","definition":"A mole is an amount of substance containing about 6.022 × 10^23 specified particles.","explanation":"The mole connects the microscopic world of atoms and molecules to measurable amounts in the laboratory. The particles must be identified, such as atoms, molecules, or ions.","example":"One mole of water contains about 6.022 × 10^23 water molecules.","key_terms":["Avogadro constant","particles","amount of substance"]},
-  {"id":"glossary-chem-concentration","subject":"Chemistry","term":"Concentration","topic":"Solutions","subtopic":"Quantities","level":"Middle & high school","definition":"Concentration describes how much of a substance is present in a given amount of mixture or solution.","explanation":"A solution becomes more concentrated when it contains more dissolved substance relative to the chosen amount of solution or solvent. Different units express concentration in different ways.","example":"Adding more sugar to the same volume of water increases the solution's sugar concentration.","key_terms":["solute","solution","volume"]},
-  {"id":"glossary-chem-solution","subject":"Chemistry","term":"Solution","topic":"Solutions","subtopic":"Mixtures","level":"Middle & high school","definition":"A solution is a uniform mixture in which one or more substances are dispersed in another at the particle level.","explanation":"The dissolved particles are spread throughout the mixture, so a small sample has a similar composition to the rest. Solutions can be gases, liquids, or solids.","example":"Salt water is a solution when the salt has dissolved evenly.","key_terms":["solute","solvent","mixture"]},
-  {"id":"glossary-chem-solute","subject":"Chemistry","term":"Solute","topic":"Solutions","subtopic":"Mixtures","level":"Middle & high school","definition":"A solute is a substance that is dissolved in a solvent to form a solution.","explanation":"A solution can contain more than one solute. The solute may be present in a smaller amount, but amount alone does not define it in every mixture.","example":"In salt water, dissolved salt is the solute.","key_terms":["solution","solvent","dissolving"]},
-  {"id":"glossary-chem-solvent","subject":"Chemistry","term":"Solvent","topic":"Solutions","subtopic":"Mixtures","level":"Middle & high school","definition":"A solvent is the substance that dissolves one or more solutes to form a solution.","explanation":"The solvent provides the medium in which dissolved particles spread. Water is a common solvent, but many other liquids can act as solvents.","example":"In salt water, water is the solvent.","key_terms":["solution","solute","dissolving"]},
-  {"id":"glossary-chem-acid","subject":"Chemistry","term":"Acid","topic":"Acids and bases","subtopic":"Properties","level":"Middle & high school","definition":"In the basic aqueous model, an acid increases the concentration of hydrogen ions in water.","explanation":"Acids have different strengths and concentrations. The word acid does not by itself say how concentrated a solution is or how dangerous it is.","example":"Hydrochloric acid in water forms hydrogen ions and chloride ions.","key_terms":["hydrogen ion","aqueous solution","pH"]},
-  {"id":"glossary-chem-base","subject":"Chemistry","term":"Base","topic":"Acids and bases","subtopic":"Properties","level":"Middle & high school","definition":"A base can accept hydrogen ions; in water, many bases increase the concentration of hydroxide ions.","explanation":"Bases vary in strength and concentration. Acids and bases can react with one another, often producing water and a dissolved salt.","example":"Sodium hydroxide is a base that produces hydroxide ions in water.","key_terms":["hydrogen ion","hydroxide ion","neutralization"]},
-  {"id":"glossary-chem-ph","subject":"Chemistry","term":"pH","topic":"Acids and bases","subtopic":"Measurement","level":"Middle & high school","definition":"pH is a logarithmic measure related to the hydrogen-ion concentration of an aqueous solution.","explanation":"On the common school scale, lower pH values indicate more acidic solutions and higher values indicate more basic solutions. A change of one pH unit represents a tenfold change in hydrogen-ion concentration.","example":"A solution at pH 3 is more acidic than one at pH 4.","key_terms":["hydrogen ion","logarithmic scale","acid","base"]},
-  {"id":"glossary-chem-catalyst","subject":"Chemistry","term":"Catalyst","topic":"Chemical change","subtopic":"Reaction rates","level":"Middle & high school","definition":"A catalyst increases the rate of a chemical reaction without being permanently consumed overall.","explanation":"A catalyst provides a reaction pathway with a lower activation-energy barrier. It changes how quickly a reaction proceeds, not the final equilibrium position by itself.","example":"Enzymes act as catalysts in many reactions inside living cells.","key_terms":["reaction rate","activation energy","enzyme"]},
-  {"id":"glossary-chem-redox","subject":"Chemistry","term":"Oxidation and reduction","topic":"Chemical change","subtopic":"Electron transfer","level":"High school","definition":"Oxidation is loss of electrons, while reduction is gain of electrons; the two processes occur together in a redox reaction.","explanation":"Electron transfer changes the charge or oxidation state of the reacting particles. Oxygen transfer is a useful shortcut in some reactions, but the electron definition is more general.","example":"When magnesium forms magnesium ions, magnesium atoms lose electrons and are oxidized.","key_terms":["electron","oxidation state","redox"]},
-  {"id":"glossary-chem-equilibrium","subject":"Chemistry","term":"Dynamic equilibrium","topic":"Chemical change","subtopic":"Reactions","level":"High school","definition":"Dynamic equilibrium occurs in a reversible reaction when forward and reverse reactions continue at equal rates.","explanation":"The amounts of reactants and products stay steady at equilibrium, even though particles keep reacting. Changing conditions can shift the balance.","example":"In a sealed container, water molecules can evaporate and condense at equal rates once equilibrium is reached.","key_terms":["reversible reaction","forward rate","reverse rate"]},
-  {"id":"glossary-physics-distance","subject":"Physics","term":"Distance and displacement","topic":"Motion","subtopic":"Position","level":"Middle & high school","definition":"Distance is the total path travelled; displacement is the straight-line change in position with a direction.","explanation":"Distance is a scalar, while displacement is a vector. A person who walks around a block and returns to the start has travelled a distance but has zero displacement.","example":"Walking 3 metres east and then 3 metres west gives 6 metres of distance and zero displacement.","key_terms":["scalar","vector","position"]},
-  {"id":"glossary-physics-speed","subject":"Physics","term":"Speed","topic":"Motion","subtopic":"Rate","level":"Middle & high school","definition":"Speed is the distance travelled per unit of time.","explanation":"Average speed describes an entire trip, while speed at an instant describes how fast something is moving at one moment. Speed has magnitude but no direction.","example":"A cyclist travelling 100 metres in 20 seconds has an average speed of 5 metres per second.","key_terms":["distance","time","metres per second"]},
-  {"id":"glossary-physics-velocity","subject":"Physics","term":"Velocity","topic":"Motion","subtopic":"Rate","level":"Middle & high school","definition":"Velocity is the rate of change of displacement and includes both speed and direction.","explanation":"An object can keep the same speed but change velocity if its direction changes. Velocity is a vector quantity.","example":"A car moving at 20 metres per second north has a velocity with magnitude and direction.","key_terms":["displacement","direction","vector"]},
-  {"id":"glossary-physics-acceleration","subject":"Physics","term":"Acceleration","topic":"Motion","subtopic":"Rate","level":"Middle & high school","definition":"Acceleration is the rate at which velocity changes with time.","explanation":"A change in speed, direction, or both is acceleration. Acceleration points in the direction of the change in velocity.","example":"A turning bicycle accelerates even if its speed stays constant because its direction changes.","key_terms":["velocity","time","metres per second squared"]},
-  {"id":"glossary-physics-force","subject":"Physics","term":"Force","topic":"Forces","subtopic":"Interactions","level":"Middle & high school","definition":"A force is a push or pull that can change an object's motion or shape.","explanation":"Forces arise from interactions between objects. The combined effect of all forces on an object is called the net force.","example":"A football speeds up when a player kicks it.","key_terms":["interaction","net force","newton"]},
-  {"id":"glossary-physics-inertia","subject":"Physics","term":"Inertia","topic":"Forces","subtopic":"Motion","level":"Middle & high school","definition":"Inertia is an object's tendency to resist changes to its motion.","explanation":"More massive objects have greater inertia. A net force is needed to change an object's velocity.","example":"A passenger leans forward when a moving bus stops suddenly because their body tends to keep moving.","key_terms":["mass","motion","Newton's first law"]},
-  {"id":"glossary-physics-newton-laws","subject":"Physics","term":"Newton's laws of motion","topic":"Forces","subtopic":"Motion","level":"Middle & high school","definition":"Newton's laws describe how net force relates to motion, including inertia, acceleration, and paired interaction forces.","explanation":"The second law connects net force, mass, and acceleration: for constant mass, net force equals mass times acceleration. The third law says interacting objects exert equal and opposite forces on each other.","example":"A shopping cart accelerates more when pushed harder, if its mass stays the same.","key_terms":["net force","mass","acceleration","interaction"]},
-  {"id":"glossary-physics-work","subject":"Physics","term":"Work","topic":"Energy","subtopic":"Transfer","level":"Middle & high school","definition":"In physics, work is energy transferred when a force causes displacement in its direction.","explanation":"A force can be applied without doing work on an object if the object does not move or if the force is perpendicular to its motion. Work is measured in joules.","example":"Lifting a book transfers energy to it because an upward force moves it upward.","key_terms":["force","displacement","joule"]},
-  {"id":"glossary-physics-energy","subject":"Physics","term":"Energy","topic":"Energy","subtopic":"Systems","level":"Middle & high school","definition":"Energy is a measurable property of a system that can be transferred and transformed in physical processes.","explanation":"Energy appears in forms such as motion, position, chemical stores, and thermal energy. In an isolated system, total energy is conserved even when its form changes.","example":"A battery transfers stored chemical energy into electrical energy in a circuit.","key_terms":["transfer","transformation","conservation"]},
-  {"id":"glossary-physics-kinetic-energy","subject":"Physics","term":"Kinetic energy","topic":"Energy","subtopic":"Motion","level":"Middle & high school","definition":"Kinetic energy is the energy associated with an object's motion.","explanation":"For an object moving much slower than light, kinetic energy depends on its mass and the square of its speed: KE = 1/2 mv².","example":"A faster-moving ball has more kinetic energy than the same ball moving slowly.","key_terms":["mass","speed","joule"]},
-  {"id":"glossary-physics-potential-energy","subject":"Physics","term":"Gravitational potential energy","topic":"Energy","subtopic":"Position","level":"Middle & high school","definition":"Gravitational potential energy is energy associated with the position of objects in a gravitational field.","explanation":"Near Earth's surface, a change in gravitational potential energy can be calculated as mass × gravitational field strength × change in height.","example":"A book on a high shelf has more gravitational potential energy than the same book on the floor.","key_terms":["gravity","mass","height","joule"]},
-  {"id":"glossary-physics-power","subject":"Physics","term":"Power","topic":"Energy","subtopic":"Rate","level":"Middle & high school","definition":"Power is the rate at which energy is transferred or work is done.","explanation":"Doing the same amount of work in less time requires greater power. Power is measured in watts.","example":"Two students may climb the same stairs, but the one who climbs faster produces more power.","key_terms":["energy","time","watt"]},
-  {"id":"glossary-physics-momentum","subject":"Physics","term":"Momentum","topic":"Motion","subtopic":"Interactions","level":"High school","definition":"Momentum is the product of an object's mass and velocity.","explanation":"Momentum has direction because velocity has direction. In an isolated system, total momentum is conserved during interactions.","example":"A heavy truck moving at the same speed as a small bicycle has greater momentum.","key_terms":["mass","velocity","conservation"]},
-  {"id":"glossary-physics-wave","subject":"Physics","term":"Wave","topic":"Waves","subtopic":"Energy transfer","level":"Middle & high school","definition":"A wave is a travelling disturbance that transfers energy and information without requiring a net transport of matter over long distances.","explanation":"In a mechanical wave, particles of a medium oscillate around their positions. Electromagnetic waves can travel through empty space.","example":"A water wave carries energy across a pool while the water mostly moves locally up and down.","key_terms":["energy transfer","oscillation","medium"]},
-  {"id":"glossary-physics-frequency","subject":"Physics","term":"Frequency","topic":"Waves","subtopic":"Measurement","level":"Middle & high school","definition":"Frequency is the number of repeating cycles or oscillations that occur each second.","explanation":"Frequency is measured in hertz. For a wave travelling at a given speed, frequency and wavelength are related by wave speed = frequency × wavelength.","example":"A source vibrating 10 times each second has a frequency of 10 hertz.","key_terms":["cycle","oscillation","hertz"]},
-  {"id":"glossary-physics-wavelength","subject":"Physics","term":"Wavelength","topic":"Waves","subtopic":"Measurement","level":"Middle & high school","definition":"Wavelength is the distance between matching points on neighbouring cycles of a wave.","explanation":"For example, it can be measured from crest to crest. At the same wave speed, a higher frequency means a shorter wavelength.","example":"The distance from one sound-wave compression to the next is one wavelength.","key_terms":["wave","frequency","wave speed"]},
-  {"id":"glossary-physics-amplitude","subject":"Physics","term":"Amplitude","topic":"Waves","subtopic":"Measurement","level":"Middle & high school","definition":"Amplitude is the greatest displacement of an oscillating quantity from its equilibrium position.","explanation":"In many wave settings, greater amplitude means more energy is carried, though the exact relationship depends on the kind of wave and model.","example":"A louder sound generally has a larger pressure-wave amplitude than a quieter sound of the same pitch.","key_terms":["oscillation","equilibrium","wave"]},
-  {"id":"glossary-physics-reflection","subject":"Physics","term":"Reflection","topic":"Light and waves","subtopic":"Interactions","level":"Middle & high school","definition":"Reflection occurs when a wave reaches a boundary and returns into the medium it came from.","explanation":"For a simple mirror-like reflection, the angle of reflection equals the angle of incidence, measured from the normal to the surface.","example":"You see your image because light reflects from a smooth mirror into your eyes.","key_terms":["incident wave","normal","angle"]},
-  {"id":"glossary-physics-refraction","subject":"Physics","term":"Refraction","topic":"Light and waves","subtopic":"Interactions","level":"Middle & high school","definition":"Refraction is a change in a wave's direction caused by a change in speed as it enters a different medium.","explanation":"The wave's frequency stays the same at the boundary while its wavelength changes. A ray bends only when it enters at an angle and its speed changes.","example":"A straw can look bent where it enters water because light changes direction at the water surface.","key_terms":["wave speed","medium","wavelength"]},
-  {"id":"glossary-physics-current","subject":"Physics","term":"Electric current","topic":"Electricity","subtopic":"Circuits","level":"Middle & high school","definition":"Electric current is the rate at which electric charge passes a point in a circuit.","explanation":"Current is measured in amperes. In a metal wire, moving electrons carry charge, while conventional current is defined in the direction positive charge would move.","example":"A lamp lights when a complete circuit allows charge to flow through it.","key_terms":["charge","circuit","ampere"]},
-  {"id":"glossary-physics-voltage","subject":"Physics","term":"Voltage","topic":"Electricity","subtopic":"Circuits","level":"Middle & high school","definition":"Voltage is the difference in electric potential energy per unit charge between two points.","explanation":"A voltage source can transfer energy to charges in a circuit. Voltage is measured in volts.","example":"A battery provides a potential difference that can drive current around a connected circuit.","key_terms":["electric potential","energy","charge","volt"]},
-  {"id":"glossary-physics-resistance","subject":"Physics","term":"Electrical resistance","topic":"Electricity","subtopic":"Circuits","level":"Middle & high school","definition":"Electrical resistance describes how strongly a component opposes current for a given voltage.","explanation":"For an ohmic component at constant physical conditions, resistance is voltage divided by current. Resistance is measured in ohms.","example":"A resistor can limit current in a simple circuit.","key_terms":["current","voltage","ohm"]},
-  {"id":"glossary-physics-circuit","subject":"Physics","term":"Electric circuit","topic":"Electricity","subtopic":"Circuits","level":"Middle & high school","definition":"An electric circuit is a connected path that allows charge to move through components and return to its source.","explanation":"A complete conducting path is needed for steady current in a simple battery circuit. Components transfer electrical energy into other forms.","example":"In a torch, a switch closes the circuit so current can flow through the bulb.","key_terms":["current","component","closed path"]},
-  {"id":"glossary-physics-magnetism","subject":"Physics","term":"Magnetic field","topic":"Magnetism","subtopic":"Fields","level":"Middle & high school","definition":"A magnetic field describes the magnetic influence in the region around magnets, moving charges, and some changing electric fields.","explanation":"A magnetic field can exert forces on moving charges and magnetic materials. Field lines are a visual model; closer lines represent a stronger field.","example":"A compass needle turns because it experiences a torque in Earth's magnetic field.","key_terms":["field","magnet","moving charge"]},
-  {"id":"glossary-physics-temperature","subject":"Physics","term":"Temperature","topic":"Thermal physics","subtopic":"Particles","level":"Middle & high school","definition":"Temperature indicates how hot or cold a system is and is related to the distribution of microscopic particle energies.","explanation":"Temperature helps predict the direction of thermal energy transfer between objects in contact. It is different from total thermal energy, which also depends on the amount and type of material.","example":"A small cup and a large bath can have the same temperature but different total thermal energy.","key_terms":["thermal energy","particles","heat transfer"]},
-  {"id":"glossary-physics-heat","subject":"Physics","term":"Heat","topic":"Thermal physics","subtopic":"Energy transfer","level":"Middle & high school","definition":"Heat is energy transferred between systems because of a temperature difference.","explanation":"Energy flows spontaneously from the warmer system toward the cooler one until they reach thermal equilibrium. Heat is a transfer, not a substance stored inside an object.","example":"A warm mug transfers energy to cooler air around it.","key_terms":["temperature difference","energy transfer","thermal equilibrium"]},
-  {"id":"glossary-physics-density","subject":"Physics","term":"Density","topic":"Matter and materials","subtopic":"Properties","level":"Middle & high school","definition":"Density is mass per unit volume.","explanation":"Density describes how much mass is packed into a certain space. An object's average density helps explain whether it floats in a particular fluid.","example":"A small metal block can have more mass than a larger piece of foam because the metal has greater density.","key_terms":["mass","volume","kilogram per cubic metre"]},
-  {"id":"glossary-physics-pressure","subject":"Physics","term":"Pressure","topic":"Forces","subtopic":"Fluids and surfaces","level":"Middle & high school","definition":"Pressure is force acting per unit area, when the force is distributed over a surface.","explanation":"For the same force, a smaller contact area produces greater pressure. In fluids, pressure also changes with depth and density.","example":"A sharp pin makes greater pressure than a blunt object with the same push because its tip has a smaller area.","key_terms":["force","area","pascal"]},
-  {"id":"glossary-physics-gravity","subject":"Physics","term":"Gravity","topic":"Forces","subtopic":"Interactions","level":"Middle & high school","definition":"Gravity is the attractive interaction associated with mass and energy; near Earth it gives objects weight and causes free-falling objects to accelerate.","explanation":"Newton's model describes gravitational attraction between masses. Einstein's general relativity gives a deeper description in terms of spacetime curvature.","example":"A dropped ball accelerates toward Earth because of gravitational interaction.","key_terms":["mass","weight","acceleration"]}
+  {
+    "id": "glossary-bio-cell",
+    "subject": "Biology",
+    "term": "Cell",
+    "topic": "Cell biology",
+    "subtopic": "Cell structure",
+    "level": "Middle & high school",
+    "definition": "A cell is the smallest unit that can carry out the basic processes of life.",
+    "explanation": "Some organisms consist of one cell, while plants and animals contain many specialized cells. A cell is like a tiny working space where structures do different jobs.",
+    "example": "A muscle cell is shaped and equipped to help produce movement.",
+    "key_terms": [
+      "living things",
+      "cell theory"
+    ],
+    "curriculum_keywords": [
+      "Cell",
+      "Cell biology",
+      "Cell structure",
+      "living things",
+      "cell theory",
+      "basic unit of life",
+      "unicellular",
+      "multicellular",
+      "prokaryotic",
+      "eukaryotic"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-organelle",
+    "subject": "Biology",
+    "term": "Organelle",
+    "topic": "Cell biology",
+    "subtopic": "Cell structure",
+    "level": "Middle & high school",
+    "definition": "An organelle is a structure inside a cell that carries out a particular job.",
+    "explanation": "Different organelles help a cell make energy, store information, build molecules, or move materials. Their jobs work together to keep the cell functioning.",
+    "example": "Mitochondria help release usable energy from food molecules.",
+    "key_terms": [
+      "cell",
+      "cell structure"
+    ],
+    "curriculum_keywords": [
+      "Organelle",
+      "Cell biology",
+      "Cell structure",
+      "cell",
+      "cell structure"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-cell-membrane",
+    "subject": "Biology",
+    "term": "Cell membrane",
+    "topic": "Cell biology",
+    "subtopic": "Transport",
+    "level": "Middle & high school",
+    "definition": "The cell membrane is a thin boundary that controls what enters and leaves a cell.",
+    "explanation": "It helps the cell maintain a suitable internal environment. Some substances cross easily, while others need transport proteins or energy.",
+    "example": "Oxygen can move across many cell membranes from an area where it is more concentrated to one where it is less concentrated.",
+    "key_terms": [
+      "selective permeability",
+      "transport"
+    ],
+    "curriculum_keywords": [
+      "Cell membrane",
+      "Cell biology",
+      "Transport",
+      "selective permeability",
+      "transport",
+      "selectively permeable",
+      "phospholipid bilayer",
+      "membrane transport",
+      "cell boundary"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-diffusion",
+    "subject": "Biology",
+    "term": "Diffusion",
+    "topic": "Cell biology",
+    "subtopic": "Transport",
+    "level": "Middle & high school",
+    "definition": "Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration.",
+    "explanation": "Particles move randomly in all directions, but more leave the crowded region than enter it until they become more evenly spread.",
+    "example": "A drop of food colouring gradually spreads through still water.",
+    "key_terms": [
+      "concentration gradient",
+      "random motion"
+    ],
+    "curriculum_keywords": [
+      "Diffusion",
+      "Cell biology",
+      "Transport",
+      "concentration gradient",
+      "random motion",
+      "net movement",
+      "random particle motion",
+      "passive transport"
+    ],
+    "equations": [],
+    "common_concept_check": "Diffusion is the net movement of particles down a concentration gradient; it does not require a membrane."
+  },
+  {
+    "id": "glossary-bio-osmosis",
+    "subject": "Biology",
+    "term": "Osmosis",
+    "topic": "Cell biology",
+    "subtopic": "Transport",
+    "level": "Middle & high school",
+    "definition": "Osmosis is the net movement of water through a selectively permeable membrane toward the side with more dissolved particles.",
+    "explanation": "The membrane lets water pass more readily than some dissolved substances. Water movement can change the size and firmness of cells.",
+    "example": "Plant cells often become firm when water enters them.",
+    "key_terms": [
+      "water",
+      "selectively permeable membrane"
+    ],
+    "curriculum_keywords": [
+      "Osmosis",
+      "Cell biology",
+      "Transport",
+      "water",
+      "selectively permeable membrane",
+      "water diffusion",
+      "water movement across membrane",
+      "water potential"
+    ],
+    "equations": [],
+    "common_concept_check": "Osmosis specifically describes water crossing a selectively permeable membrane; it is not the movement of any solute."
+  },
+  {
+    "id": "glossary-bio-active-transport",
+    "subject": "Biology",
+    "term": "Active transport",
+    "topic": "Cell biology",
+    "subtopic": "Transport",
+    "level": "High school",
+    "definition": "Active transport moves substances across a membrane using energy, often from a less concentrated side to a more concentrated side.",
+    "explanation": "Because this movement goes against the usual concentration-driven direction, cells use membrane proteins and energy to do it.",
+    "example": "Root cells can take up mineral ions from soil even when the ion concentration is lower outside the cell.",
+    "key_terms": [
+      "membrane protein",
+      "energy",
+      "concentration gradient"
+    ],
+    "curriculum_keywords": [
+      "Active transport",
+      "Cell biology",
+      "Transport",
+      "membrane protein",
+      "energy",
+      "concentration gradient",
+      "against concentration gradient",
+      "carrier protein",
+      "energy-dependent transport"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-enzyme",
+    "subject": "Biology",
+    "term": "Enzyme",
+    "topic": "Biochemistry",
+    "subtopic": "Reactions in living things",
+    "level": "Middle & high school",
+    "definition": "An enzyme is a biological catalyst that speeds up a chemical reaction without being used up by the reaction.",
+    "explanation": "Its shape helps particular reactants interact. Temperature and acidity can change the enzyme's shape and affect how well it works.",
+    "example": "Digestive enzymes help break large food molecules into smaller ones.",
+    "key_terms": [
+      "catalyst",
+      "active site",
+      "reaction"
+    ],
+    "curriculum_keywords": [
+      "Enzyme",
+      "Biochemistry",
+      "Reactions in living things",
+      "catalyst",
+      "active site",
+      "reaction",
+      "substrate",
+      "activation energy",
+      "denaturation",
+      "biological catalyst"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-photosynthesis",
+    "subject": "Biology",
+    "term": "Photosynthesis",
+    "topic": "Plant biology",
+    "subtopic": "Energy and matter",
+    "level": "Middle & high school",
+    "definition": "Photosynthesis is the process by which plants, algae, and some bacteria use light energy to build sugars from carbon dioxide and water.",
+    "explanation": "Light energy becomes stored chemical energy in the sugar molecules. Oxygen is released in the common form of photosynthesis used by plants.",
+    "example": "A leaf uses sunlight to make sugars that help the plant grow.",
+    "key_terms": [
+      "light energy",
+      "carbon dioxide",
+      "glucose",
+      "chloroplast"
+    ],
+    "curriculum_keywords": [
+      "Photosynthesis",
+      "Plant biology",
+      "Energy and matter",
+      "light energy",
+      "carbon dioxide",
+      "glucose",
+      "chloroplast",
+      "chlorophyll",
+      "light-dependent",
+      "carbon fixation",
+      "carbon dioxide and water to glucose and oxygen"
+    ],
+    "equations": [
+      "6CO2 + 6H2O + light energy → C6H12O6 + 6O2 (simplified)"
+    ],
+    "common_concept_check": "Photosynthesis stores light energy in chemical bonds; respiration releases usable energy from molecules."
+  },
+  {
+    "id": "glossary-bio-cellular-respiration",
+    "subject": "Biology",
+    "term": "Cellular respiration",
+    "topic": "Cell biology",
+    "subtopic": "Energy and matter",
+    "level": "Middle & high school",
+    "definition": "Cellular respiration is a set of reactions that transfers energy from food molecules into a form cells can use.",
+    "explanation": "In aerobic respiration, cells use oxygen to release energy from glucose, producing carbon dioxide and water. It is not the same as breathing, though breathing supplies oxygen in many animals.",
+    "example": "Muscle cells increase respiration when they need more energy during exercise.",
+    "key_terms": [
+      "glucose",
+      "oxygen",
+      "ATP",
+      "mitochondria"
+    ],
+    "curriculum_keywords": [
+      "Cellular respiration",
+      "Cell biology",
+      "Energy and matter",
+      "glucose",
+      "oxygen",
+      "ATP",
+      "mitochondria",
+      "aerobic respiration",
+      "glucose oxidation",
+      "mitochondrion",
+      "energy release"
+    ],
+    "equations": [
+      "C6H12O6 + 6O2 → 6CO2 + 6H2O + usable energy (simplified aerobic equation)"
+    ],
+    "common_concept_check": "Cellular respiration is not the same as breathing; breathing moves air, while respiration is a set of cellular reactions."
+  },
+  {
+    "id": "glossary-bio-dna",
+    "subject": "Biology",
+    "term": "DNA",
+    "topic": "Genetics",
+    "subtopic": "Inheritance",
+    "level": "Middle & high school",
+    "definition": "DNA is a molecule that stores hereditary instructions used in the growth, functioning, and reproduction of living things.",
+    "explanation": "Sections of DNA can help cells make proteins or regulate when particular instructions are used. DNA is copied when cells divide.",
+    "example": "A cell copies its DNA before splitting into two daughter cells.",
+    "key_terms": [
+      "genetic information",
+      "nucleotide",
+      "chromosome"
+    ],
+    "curriculum_keywords": [
+      "DNA",
+      "Genetics",
+      "Inheritance",
+      "genetic information",
+      "nucleotide",
+      "chromosome",
+      "double helix",
+      "base pairing",
+      "A T C G",
+      "hereditary material"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-gene",
+    "subject": "Biology",
+    "term": "Gene",
+    "topic": "Genetics",
+    "subtopic": "Inheritance",
+    "level": "Middle & high school",
+    "definition": "A gene is a stretch of DNA that contributes to a functional product or helps regulate a biological process.",
+    "explanation": "Some genes contain instructions for building proteins; others help control how and when genes are used. Many traits depend on multiple genes and the environment.",
+    "example": "Genes involved in pigment production can influence the range of colours seen in a flower.",
+    "key_terms": [
+      "DNA",
+      "protein",
+      "inheritance"
+    ],
+    "curriculum_keywords": [
+      "Gene",
+      "Genetics",
+      "Inheritance",
+      "DNA",
+      "protein",
+      "inheritance",
+      "DNA sequence",
+      "protein coding",
+      "gene expression",
+      "regulatory sequence"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-chromosome",
+    "subject": "Biology",
+    "term": "Chromosome",
+    "topic": "Genetics",
+    "subtopic": "Inheritance",
+    "level": "Middle & high school",
+    "definition": "A chromosome is a long DNA molecule packaged with proteins so genetic information can be organized and copied.",
+    "explanation": "The number and arrangement of chromosomes vary among species. Before many kinds of cell division, chromosomes are copied and separated.",
+    "example": "Human body cells usually contain 46 chromosomes arranged in 23 pairs.",
+    "key_terms": [
+      "DNA",
+      "gene",
+      "cell division"
+    ],
+    "curriculum_keywords": [
+      "Chromosome",
+      "Genetics",
+      "Inheritance",
+      "DNA",
+      "gene",
+      "cell division",
+      "chromatin",
+      "DNA packaging",
+      "locus",
+      "homologous pair"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-allele",
+    "subject": "Biology",
+    "term": "Allele",
+    "topic": "Genetics",
+    "subtopic": "Variation",
+    "level": "High school",
+    "definition": "An allele is one version of a gene at a particular position in DNA.",
+    "explanation": "Different alleles can contribute to variation in a trait. The effect of an allele may depend on other genes and on the environment.",
+    "example": "A plant population can have different alleles that contribute to flower colour.",
+    "key_terms": [
+      "gene",
+      "variation",
+      "inheritance"
+    ],
+    "curriculum_keywords": [
+      "Allele",
+      "Genetics",
+      "Variation",
+      "gene",
+      "variation",
+      "inheritance",
+      "gene variant",
+      "genetic variation",
+      "genotype",
+      "phenotype",
+      "locus"
+    ],
+    "equations": [],
+    "common_concept_check": "An allele is a version of a gene; a trait is an observable feature influenced by genes and environment."
+  },
+  {
+    "id": "glossary-bio-mitosis",
+    "subject": "Biology",
+    "term": "Mitosis",
+    "topic": "Cell biology",
+    "subtopic": "Cell division",
+    "level": "Middle & high school",
+    "definition": "Mitosis is the part of cell division in which copied chromosomes are separated into two matching sets.",
+    "explanation": "It helps organisms grow and replace or repair cells. The cell usually divides its cytoplasm afterward, producing two daughter cells with the same chromosome number as the original.",
+    "example": "Skin cells use mitosis to replace cells lost from the surface.",
+    "key_terms": [
+      "chromosome",
+      "daughter cell",
+      "growth"
+    ],
+    "curriculum_keywords": [
+      "Mitosis",
+      "Cell biology",
+      "Cell division",
+      "chromosome",
+      "daughter cell",
+      "growth",
+      "chromosome separation",
+      "two genetically similar daughter cells",
+      "growth and repair"
+    ],
+    "equations": [],
+    "common_concept_check": "Mitosis supports growth and repair; meiosis produces cells with half the chromosome number for sexual reproduction."
+  },
+  {
+    "id": "glossary-bio-meiosis",
+    "subject": "Biology",
+    "term": "Meiosis",
+    "topic": "Cell biology",
+    "subtopic": "Cell division",
+    "level": "High school",
+    "definition": "Meiosis is a type of cell division that produces reproductive cells with half the usual chromosome number.",
+    "explanation": "It involves two rounds of division and creates genetic variation through chromosome mixing and separation.",
+    "example": "In humans, meiosis produces eggs or sperm with 23 chromosomes each.",
+    "key_terms": [
+      "gamete",
+      "chromosome number",
+      "variation"
+    ],
+    "curriculum_keywords": [
+      "Meiosis",
+      "Cell biology",
+      "Cell division",
+      "gamete",
+      "chromosome number",
+      "variation",
+      "reduction division",
+      "haploid gamete",
+      "crossing over",
+      "genetic variation"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-natural-selection",
+    "subject": "Biology",
+    "term": "Natural selection",
+    "topic": "Evolution",
+    "subtopic": "Population change",
+    "level": "Middle & high school",
+    "definition": "Natural selection occurs when inherited differences cause some individuals to leave more offspring than others in a particular environment.",
+    "explanation": "Over generations, traits linked to greater reproductive success can become more common in a population. Individuals do not evolve because they choose to change.",
+    "example": "If darker insects are less visible to predators on dark tree bark, they may leave more offspring over time.",
+    "key_terms": [
+      "variation",
+      "inheritance",
+      "reproduction",
+      "adaptation"
+    ],
+    "curriculum_keywords": [
+      "Natural selection",
+      "Evolution",
+      "Population change",
+      "variation",
+      "inheritance",
+      "reproduction",
+      "adaptation",
+      "heritable variation",
+      "differential reproductive success",
+      "population adaptation",
+      "selection pressure"
+    ],
+    "equations": [],
+    "common_concept_check": "Individuals do not evolve by choosing to adapt; populations change in inherited trait frequencies over generations."
+  },
+  {
+    "id": "glossary-bio-ecosystem",
+    "subject": "Biology",
+    "term": "Ecosystem",
+    "topic": "Ecology",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "An ecosystem includes the living community in an area and the nonliving conditions with which it interacts.",
+    "explanation": "Organisms affect one another and depend on factors such as water, light, soil, and temperature. Energy flows through the system while matter is recycled.",
+    "example": "A pond ecosystem includes fish, plants, microbes, water, sunlight, and dissolved nutrients.",
+    "key_terms": [
+      "community",
+      "environment",
+      "interaction"
+    ],
+    "curriculum_keywords": [
+      "Ecosystem",
+      "Ecology",
+      "Interactions",
+      "community",
+      "environment",
+      "interaction"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-food-web",
+    "subject": "Biology",
+    "term": "Food web",
+    "topic": "Ecology",
+    "subtopic": "Energy flow",
+    "level": "Middle & high school",
+    "definition": "A food web is a set of connected feeding relationships showing how energy and nutrients move among organisms in an ecosystem.",
+    "explanation": "Most organisms feed on more than one kind of food and may be eaten by several predators, so real ecosystems form networks rather than simple chains.",
+    "example": "A grassland food web can connect grasses to insects, rodents, birds, and predators.",
+    "key_terms": [
+      "producer",
+      "consumer",
+      "decomposer",
+      "energy flow"
+    ],
+    "curriculum_keywords": [
+      "Food web",
+      "Ecology",
+      "Energy flow",
+      "producer",
+      "consumer",
+      "decomposer",
+      "energy flow"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-homeostasis",
+    "subject": "Biology",
+    "term": "Homeostasis",
+    "topic": "Human biology",
+    "subtopic": "Regulation",
+    "level": "High school",
+    "definition": "Homeostasis is the regulation of internal conditions so they stay within ranges that support normal body functions.",
+    "explanation": "Sensors detect change, control systems compare conditions with a target range, and effectors help correct the change. This is often done through negative feedback.",
+    "example": "Sweating helps cool the body when its temperature rises.",
+    "key_terms": [
+      "feedback",
+      "regulation",
+      "internal environment"
+    ],
+    "curriculum_keywords": [
+      "Homeostasis",
+      "Human biology",
+      "Regulation",
+      "feedback",
+      "regulation",
+      "internal environment",
+      "negative feedback",
+      "receptor",
+      "control centre",
+      "effector"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-bio-immune-response",
+    "subject": "Biology",
+    "term": "Immune response",
+    "topic": "Human biology",
+    "subtopic": "Defense",
+    "level": "Middle & high school",
+    "definition": "An immune response is the body's coordinated reaction to substances or organisms it recognizes as a potential threat.",
+    "explanation": "Different immune cells and molecules identify and respond to threats. Some responses are fast and general, while others are more targeted and can leave immune memory.",
+    "example": "After vaccination, immune memory can help the body respond faster to a later encounter with a particular pathogen.",
+    "key_terms": [
+      "pathogen",
+      "antibody",
+      "immune memory"
+    ],
+    "curriculum_keywords": [
+      "Immune response",
+      "Human biology",
+      "Defense",
+      "pathogen",
+      "antibody",
+      "immune memory",
+      "antigen",
+      "innate immunity",
+      "adaptive immunity"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-atom",
+    "subject": "Chemistry",
+    "term": "Atom",
+    "topic": "Atomic structure",
+    "subtopic": "Matter",
+    "level": "Middle & high school",
+    "definition": "An atom is the smallest unit of an element that retains that element's chemical identity.",
+    "explanation": "Atoms contain a nucleus of protons and usually neutrons, with electrons occupying regions around the nucleus. Chemical changes mainly rearrange electrons and bonds.",
+    "example": "A copper atom has the same number of protons as every other copper atom.",
+    "key_terms": [
+      "proton",
+      "neutron",
+      "electron",
+      "nucleus"
+    ],
+    "curriculum_keywords": [
+      "Atom",
+      "Atomic structure",
+      "Matter",
+      "proton",
+      "neutron",
+      "electron",
+      "nucleus",
+      "atomic number",
+      "proton number",
+      "electron cloud",
+      "subatomic particle"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-element",
+    "subject": "Chemistry",
+    "term": "Element",
+    "topic": "Matter",
+    "subtopic": "Substances",
+    "level": "Middle & high school",
+    "definition": "An element is a pure substance made of atoms that all have the same number of protons.",
+    "explanation": "The proton number identifies the element. Elements can exist as single atoms or as molecules made from atoms of the same element.",
+    "example": "Oxygen is an element because every oxygen atom has eight protons.",
+    "key_terms": [
+      "proton number",
+      "pure substance"
+    ],
+    "curriculum_keywords": [
+      "Element",
+      "Matter",
+      "Substances",
+      "proton number",
+      "pure substance",
+      "atomic number",
+      "periodic table"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-compound",
+    "subject": "Chemistry",
+    "term": "Compound",
+    "topic": "Matter",
+    "subtopic": "Substances",
+    "level": "Middle & high school",
+    "definition": "A compound is a substance whose atoms of two or more different elements are chemically bonded in a fixed ratio.",
+    "explanation": "A compound has properties that can differ greatly from those of the elements that form it. Chemical reactions can break compounds apart or form new ones.",
+    "example": "Water is a compound made from hydrogen and oxygen atoms in a fixed ratio.",
+    "key_terms": [
+      "element",
+      "chemical bond",
+      "fixed ratio"
+    ],
+    "curriculum_keywords": [
+      "Compound",
+      "Matter",
+      "Substances",
+      "element",
+      "chemical bond",
+      "fixed ratio",
+      "chemically combined elements",
+      "chemical formula",
+      "pure substance"
+    ],
+    "equations": [],
+    "common_concept_check": "A compound contains different elements chemically bonded in a fixed ratio; a mixture contains substances physically combined."
+  },
+  {
+    "id": "glossary-chem-molecule",
+    "subject": "Chemistry",
+    "term": "Molecule",
+    "topic": "Atomic structure",
+    "subtopic": "Bonding",
+    "level": "Middle & high school",
+    "definition": "A molecule is a group of two or more atoms held together by chemical bonds as a distinct unit.",
+    "explanation": "The atoms in a molecule can be the same element or different elements. Not every bonded substance forms separate molecules; many ionic solids form extended lattices.",
+    "example": "An oxygen molecule contains two oxygen atoms bonded together.",
+    "key_terms": [
+      "atom",
+      "chemical bond",
+      "covalent"
+    ],
+    "curriculum_keywords": [
+      "Molecule",
+      "Atomic structure",
+      "Bonding",
+      "atom",
+      "chemical bond",
+      "covalent",
+      "discrete particle",
+      "covalent bonding",
+      "molecular substance"
+    ],
+    "equations": [],
+    "common_concept_check": "A molecule is a discrete bonded group of atoms; ionic solids form lattices rather than separate molecules."
+  },
+  {
+    "id": "glossary-chem-ion",
+    "subject": "Chemistry",
+    "term": "Ion",
+    "topic": "Atomic structure",
+    "subtopic": "Charge",
+    "level": "Middle & high school",
+    "definition": "An ion is an atom or group of atoms with an overall electric charge because it has gained or lost electrons.",
+    "explanation": "Losing electrons makes a positive ion; gaining electrons makes a negative ion. Oppositely charged ions attract one another.",
+    "example": "A sodium atom can lose one electron to form a positively charged sodium ion.",
+    "key_terms": [
+      "electron",
+      "charge",
+      "cation",
+      "anion"
+    ],
+    "curriculum_keywords": [
+      "Ion",
+      "Atomic structure",
+      "Charge",
+      "electron",
+      "charge",
+      "cation",
+      "anion",
+      "electron transfer",
+      "electric charge"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-isotope",
+    "subject": "Chemistry",
+    "term": "Isotope",
+    "topic": "Atomic structure",
+    "subtopic": "Nucleus",
+    "level": "High school",
+    "definition": "Isotopes are atoms of the same element with different numbers of neutrons.",
+    "explanation": "They have the same number of protons, so they are the same element, but their masses differ. Some isotopes are stable and others are radioactive.",
+    "example": "Carbon-12 and carbon-14 are both carbon, but carbon-14 has more neutrons.",
+    "key_terms": [
+      "proton",
+      "neutron",
+      "mass number"
+    ],
+    "curriculum_keywords": [
+      "Isotope",
+      "Atomic structure",
+      "Nucleus",
+      "proton",
+      "neutron",
+      "mass number",
+      "same proton number",
+      "different neutron number",
+      "radioisotope"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-periodic-table",
+    "subject": "Chemistry",
+    "term": "Periodic table",
+    "topic": "Matter",
+    "subtopic": "Elements",
+    "level": "Middle & high school",
+    "definition": "The periodic table arranges elements by proton number and repeating patterns in their properties.",
+    "explanation": "Rows are periods and columns are groups. Elements in a group often behave similarly because their outer-electron arrangements are related.",
+    "example": "Lithium, sodium, and potassium are in the same group and share several chemical patterns.",
+    "key_terms": [
+      "element",
+      "group",
+      "period",
+      "proton number"
+    ],
+    "curriculum_keywords": [
+      "Periodic table",
+      "Matter",
+      "Elements",
+      "element",
+      "group",
+      "period",
+      "proton number",
+      "groups",
+      "periods",
+      "atomic number",
+      "periodic trends",
+      "valence electrons"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-valence-electron",
+    "subject": "Chemistry",
+    "term": "Valence electron",
+    "topic": "Atomic structure",
+    "subtopic": "Bonding",
+    "level": "High school",
+    "definition": "A valence electron is an electron in the outer part of an atom that can take part in chemical bonding.",
+    "explanation": "The number and arrangement of valence electrons help explain how atoms form bonds and react. The exact model used depends on the level of chemistry being studied.",
+    "example": "A sodium atom can transfer its outer electron when forming an ionic compound with chlorine.",
+    "key_terms": [
+      "electron shell",
+      "bonding",
+      "reactivity"
+    ],
+    "curriculum_keywords": [
+      "Valence electron",
+      "Atomic structure",
+      "Bonding",
+      "electron shell",
+      "bonding",
+      "reactivity",
+      "outer shell",
+      "outermost electron",
+      "bonding electron"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-bond",
+    "subject": "Chemistry",
+    "term": "Chemical bond",
+    "topic": "Bonding",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "A chemical bond is an interaction that holds atoms or ions together in a substance.",
+    "explanation": "Bonding arrangements form because they create a more stable overall distribution of energy and electrons. Different bonding models explain different materials.",
+    "example": "The atoms in a water molecule are held together by covalent bonds.",
+    "key_terms": [
+      "electron",
+      "ionic bond",
+      "covalent bond"
+    ],
+    "curriculum_keywords": [
+      "Chemical bond",
+      "Bonding",
+      "Interactions",
+      "electron",
+      "ionic bond",
+      "covalent bond"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-ionic-bond",
+    "subject": "Chemistry",
+    "term": "Ionic bond",
+    "topic": "Bonding",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "An ionic bond is the electrostatic attraction between oppositely charged ions.",
+    "explanation": "Ions often form when electrons transfer from one atom to another. In an ionic solid, each ion is attracted to many oppositely charged neighbours in a lattice.",
+    "example": "Sodium and chloride ions attract in solid sodium chloride.",
+    "key_terms": [
+      "ion",
+      "charge",
+      "electrostatic attraction"
+    ],
+    "curriculum_keywords": [
+      "Ionic bond",
+      "Bonding",
+      "Interactions",
+      "ion",
+      "charge",
+      "electrostatic attraction",
+      "opposite charges",
+      "ionic lattice",
+      "electron transfer"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-covalent-bond",
+    "subject": "Chemistry",
+    "term": "Covalent bond",
+    "topic": "Bonding",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "A covalent bond forms when atoms share a pair or pairs of electrons.",
+    "explanation": "Sharing electrons helps hold atoms together in molecules or in large covalent structures. Bond strength and shape influence a substance's properties.",
+    "example": "Two hydrogen atoms share electrons to form a hydrogen molecule.",
+    "key_terms": [
+      "shared electrons",
+      "molecule",
+      "bond"
+    ],
+    "curriculum_keywords": [
+      "Covalent bond",
+      "Bonding",
+      "Interactions",
+      "shared electrons",
+      "molecule",
+      "bond",
+      "shared electron pair",
+      "bond pair",
+      "molecular bonding"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-reaction",
+    "subject": "Chemistry",
+    "term": "Chemical reaction",
+    "topic": "Chemical change",
+    "subtopic": "Reactions",
+    "level": "Middle & high school",
+    "definition": "A chemical reaction rearranges atoms by breaking and forming bonds, producing different substances.",
+    "explanation": "Atoms are conserved in ordinary chemical reactions, although the substances and their properties change. Energy may be absorbed or released.",
+    "example": "When iron reacts with oxygen and water, new iron compounds form as rust.",
+    "key_terms": [
+      "reactant",
+      "product",
+      "bond",
+      "conservation of atoms"
+    ],
+    "curriculum_keywords": [
+      "Chemical reaction",
+      "Chemical change",
+      "Reactions",
+      "reactant",
+      "product",
+      "bond",
+      "conservation of atoms",
+      "reactants",
+      "products",
+      "bond breaking",
+      "bond formation",
+      "atom rearrangement"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-conservation-mass",
+    "subject": "Chemistry",
+    "term": "Conservation of mass",
+    "topic": "Chemical change",
+    "subtopic": "Reactions",
+    "level": "Middle & high school",
+    "definition": "Conservation of mass means the total mass in a closed system remains the same during an ordinary chemical reaction.",
+    "explanation": "The atoms are rearranged into new substances rather than created or destroyed. The mass can appear to change if gases enter or escape an open container.",
+    "example": "In a sealed flask, the total mass stays the same when vinegar reacts with baking soda.",
+    "key_terms": [
+      "closed system",
+      "atoms",
+      "chemical equation"
+    ],
+    "curriculum_keywords": [
+      "Conservation of mass",
+      "Chemical change",
+      "Reactions",
+      "closed system",
+      "atoms",
+      "chemical equation",
+      "balanced equation",
+      "atoms conserved",
+      "reactants and products"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-mole",
+    "subject": "Chemistry",
+    "term": "Mole",
+    "topic": "Chemical quantities",
+    "subtopic": "Amount of substance",
+    "level": "High school",
+    "definition": "A mole is an amount of substance containing about 6.022 × 10^23 specified particles.",
+    "explanation": "The mole connects the microscopic world of atoms and molecules to measurable amounts in the laboratory. The particles must be identified, such as atoms, molecules, or ions.",
+    "example": "One mole of water contains about 6.022 × 10^23 water molecules.",
+    "key_terms": [
+      "Avogadro constant",
+      "particles",
+      "amount of substance"
+    ],
+    "curriculum_keywords": [
+      "Mole",
+      "Chemical quantities",
+      "Amount of substance",
+      "Avogadro constant",
+      "particles",
+      "amount of substance",
+      "6.022 × 10^23",
+      "particle count"
+    ],
+    "equations": [
+      "n = N / NA"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-concentration",
+    "subject": "Chemistry",
+    "term": "Concentration",
+    "topic": "Solutions",
+    "subtopic": "Quantities",
+    "level": "Middle & high school",
+    "definition": "Concentration describes how much of a substance is present in a given amount of mixture or solution.",
+    "explanation": "A solution becomes more concentrated when it contains more dissolved substance relative to the chosen amount of solution or solvent. Different units express concentration in different ways.",
+    "example": "Adding more sugar to the same volume of water increases the solution's sugar concentration.",
+    "key_terms": [
+      "solute",
+      "solution",
+      "volume"
+    ],
+    "curriculum_keywords": [
+      "Concentration",
+      "Solutions",
+      "Quantities",
+      "solute",
+      "solution",
+      "volume",
+      "amount per volume",
+      "molarity",
+      "dilute",
+      "concentrated",
+      "solution composition"
+    ],
+    "equations": [
+      "c = n / V (molar concentration, with V in litres)"
+    ],
+    "common_concept_check": "Concentration describes amount per chosen quantity; it is not the same as the total amount present."
+  },
+  {
+    "id": "glossary-chem-solution",
+    "subject": "Chemistry",
+    "term": "Solution",
+    "topic": "Solutions",
+    "subtopic": "Mixtures",
+    "level": "Middle & high school",
+    "definition": "A solution is a uniform mixture in which one or more substances are dispersed in another at the particle level.",
+    "explanation": "The dissolved particles are spread throughout the mixture, so a small sample has a similar composition to the rest. Solutions can be gases, liquids, or solids.",
+    "example": "Salt water is a solution when the salt has dissolved evenly.",
+    "key_terms": [
+      "solute",
+      "solvent",
+      "mixture"
+    ],
+    "curriculum_keywords": [
+      "Solution",
+      "Solutions",
+      "Mixtures",
+      "solute",
+      "solvent",
+      "mixture",
+      "homogeneous mixture",
+      "dissolved particles"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-solute",
+    "subject": "Chemistry",
+    "term": "Solute",
+    "topic": "Solutions",
+    "subtopic": "Mixtures",
+    "level": "Middle & high school",
+    "definition": "A solute is a substance that is dissolved in a solvent to form a solution.",
+    "explanation": "A solution can contain more than one solute. The solute may be present in a smaller amount, but amount alone does not define it in every mixture.",
+    "example": "In salt water, dissolved salt is the solute.",
+    "key_terms": [
+      "solution",
+      "solvent",
+      "dissolving"
+    ],
+    "curriculum_keywords": [
+      "Solute",
+      "Solutions",
+      "Mixtures",
+      "solution",
+      "solvent",
+      "dissolving"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-solvent",
+    "subject": "Chemistry",
+    "term": "Solvent",
+    "topic": "Solutions",
+    "subtopic": "Mixtures",
+    "level": "Middle & high school",
+    "definition": "A solvent is the substance that dissolves one or more solutes to form a solution.",
+    "explanation": "The solvent provides the medium in which dissolved particles spread. Water is a common solvent, but many other liquids can act as solvents.",
+    "example": "In salt water, water is the solvent.",
+    "key_terms": [
+      "solution",
+      "solute",
+      "dissolving"
+    ],
+    "curriculum_keywords": [
+      "Solvent",
+      "Solutions",
+      "Mixtures",
+      "solution",
+      "solute",
+      "dissolving"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-acid",
+    "subject": "Chemistry",
+    "term": "Acid",
+    "topic": "Acids and bases",
+    "subtopic": "Properties",
+    "level": "Middle & high school",
+    "definition": "In the basic aqueous model, an acid increases the concentration of hydrogen ions in water.",
+    "explanation": "Acids have different strengths and concentrations. The word acid does not by itself say how concentrated a solution is or how dangerous it is.",
+    "example": "Hydrochloric acid in water forms hydrogen ions and chloride ions.",
+    "key_terms": [
+      "hydrogen ion",
+      "aqueous solution",
+      "pH"
+    ],
+    "curriculum_keywords": [
+      "Acid",
+      "Acids and bases",
+      "Properties",
+      "hydrogen ion",
+      "aqueous solution",
+      "pH",
+      "proton donor",
+      "acid strength"
+    ],
+    "equations": [],
+    "common_concept_check": "Acid strength and acid concentration are different properties."
+  },
+  {
+    "id": "glossary-chem-base",
+    "subject": "Chemistry",
+    "term": "Base",
+    "topic": "Acids and bases",
+    "subtopic": "Properties",
+    "level": "Middle & high school",
+    "definition": "A base can accept hydrogen ions; in water, many bases increase the concentration of hydroxide ions.",
+    "explanation": "Bases vary in strength and concentration. Acids and bases can react with one another, often producing water and a dissolved salt.",
+    "example": "Sodium hydroxide is a base that produces hydroxide ions in water.",
+    "key_terms": [
+      "hydrogen ion",
+      "hydroxide ion",
+      "neutralization"
+    ],
+    "curriculum_keywords": [
+      "Base",
+      "Acids and bases",
+      "Properties",
+      "hydrogen ion",
+      "hydroxide ion",
+      "neutralization",
+      "proton acceptor",
+      "alkali"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-ph",
+    "subject": "Chemistry",
+    "term": "pH",
+    "topic": "Acids and bases",
+    "subtopic": "Measurement",
+    "level": "Middle & high school",
+    "definition": "pH is a logarithmic measure related to the hydrogen-ion concentration of an aqueous solution.",
+    "explanation": "On the common school scale, lower pH values indicate more acidic solutions and higher values indicate more basic solutions. A change of one pH unit represents a tenfold change in hydrogen-ion concentration.",
+    "example": "A solution at pH 3 is more acidic than one at pH 4.",
+    "key_terms": [
+      "hydrogen ion",
+      "logarithmic scale",
+      "acid",
+      "base"
+    ],
+    "curriculum_keywords": [
+      "pH",
+      "Acids and bases",
+      "Measurement",
+      "hydrogen ion",
+      "logarithmic scale",
+      "acid",
+      "base",
+      "hydrogen ion concentration",
+      "acidic",
+      "neutral",
+      "alkaline"
+    ],
+    "equations": [
+      "pH = -log10[H+] (dilute aqueous solution approximation)"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-catalyst",
+    "subject": "Chemistry",
+    "term": "Catalyst",
+    "topic": "Chemical change",
+    "subtopic": "Reaction rates",
+    "level": "Middle & high school",
+    "definition": "A catalyst increases the rate of a chemical reaction without being permanently consumed overall.",
+    "explanation": "A catalyst provides a reaction pathway with a lower activation-energy barrier. It changes how quickly a reaction proceeds, not the final equilibrium position by itself.",
+    "example": "Enzymes act as catalysts in many reactions inside living cells.",
+    "key_terms": [
+      "reaction rate",
+      "activation energy",
+      "enzyme"
+    ],
+    "curriculum_keywords": [
+      "Catalyst",
+      "Chemical change",
+      "Reaction rates",
+      "reaction rate",
+      "activation energy",
+      "enzyme",
+      "alternative pathway",
+      "not consumed overall"
+    ],
+    "equations": [],
+    "common_concept_check": "A catalyst speeds the approach to equilibrium but does not change the equilibrium position by itself."
+  },
+  {
+    "id": "glossary-chem-redox",
+    "subject": "Chemistry",
+    "term": "Oxidation and reduction",
+    "topic": "Chemical change",
+    "subtopic": "Electron transfer",
+    "level": "High school",
+    "definition": "Oxidation is loss of electrons, while reduction is gain of electrons; the two processes occur together in a redox reaction.",
+    "explanation": "Electron transfer changes the charge or oxidation state of the reacting particles. Oxygen transfer is a useful shortcut in some reactions, but the electron definition is more general.",
+    "example": "When magnesium forms magnesium ions, magnesium atoms lose electrons and are oxidized.",
+    "key_terms": [
+      "electron",
+      "oxidation state",
+      "redox"
+    ],
+    "curriculum_keywords": [
+      "Oxidation and reduction",
+      "Chemical change",
+      "Electron transfer",
+      "electron",
+      "oxidation state",
+      "redox",
+      "electron loss",
+      "electron gain"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-chem-equilibrium",
+    "subject": "Chemistry",
+    "term": "Dynamic equilibrium",
+    "topic": "Chemical change",
+    "subtopic": "Reactions",
+    "level": "High school",
+    "definition": "Dynamic equilibrium occurs in a reversible reaction when forward and reverse reactions continue at equal rates.",
+    "explanation": "The amounts of reactants and products stay steady at equilibrium, even though particles keep reacting. Changing conditions can shift the balance.",
+    "example": "In a sealed container, water molecules can evaporate and condense at equal rates once equilibrium is reached.",
+    "key_terms": [
+      "reversible reaction",
+      "forward rate",
+      "reverse rate"
+    ],
+    "curriculum_keywords": [
+      "Dynamic equilibrium",
+      "Chemical change",
+      "Reactions",
+      "reversible reaction",
+      "forward rate",
+      "reverse rate",
+      "equal forward and reverse rates",
+      "closed system",
+      "constant concentrations"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-distance",
+    "subject": "Physics",
+    "term": "Distance and displacement",
+    "topic": "Motion",
+    "subtopic": "Position",
+    "level": "Middle & high school",
+    "definition": "Distance is the total path travelled; displacement is the straight-line change in position with a direction.",
+    "explanation": "Distance is a scalar, while displacement is a vector. A person who walks around a block and returns to the start has travelled a distance but has zero displacement.",
+    "example": "Walking 3 metres east and then 3 metres west gives 6 metres of distance and zero displacement.",
+    "key_terms": [
+      "scalar",
+      "vector",
+      "position"
+    ],
+    "curriculum_keywords": [
+      "Distance and displacement",
+      "Motion",
+      "Position",
+      "scalar",
+      "vector",
+      "position",
+      "scalar distance",
+      "vector displacement",
+      "path length",
+      "change in position"
+    ],
+    "equations": [],
+    "common_concept_check": "Distance depends on the path; displacement depends only on start and end positions and includes direction."
+  },
+  {
+    "id": "glossary-physics-speed",
+    "subject": "Physics",
+    "term": "Speed",
+    "topic": "Motion",
+    "subtopic": "Rate",
+    "level": "Middle & high school",
+    "definition": "Speed is the distance travelled per unit of time.",
+    "explanation": "Average speed describes an entire trip, while speed at an instant describes how fast something is moving at one moment. Speed has magnitude but no direction.",
+    "example": "A cyclist travelling 100 metres in 20 seconds has an average speed of 5 metres per second.",
+    "key_terms": [
+      "distance",
+      "time",
+      "metres per second"
+    ],
+    "curriculum_keywords": [
+      "Speed",
+      "Motion",
+      "Rate",
+      "distance",
+      "time",
+      "metres per second",
+      "distance divided by time",
+      "scalar",
+      "average speed",
+      "instantaneous speed"
+    ],
+    "equations": [
+      "average speed = distance / time"
+    ],
+    "common_concept_check": "Speed has no direction; velocity includes direction."
+  },
+  {
+    "id": "glossary-physics-velocity",
+    "subject": "Physics",
+    "term": "Velocity",
+    "topic": "Motion",
+    "subtopic": "Rate",
+    "level": "Middle & high school",
+    "definition": "Velocity is the rate of change of displacement and includes both speed and direction.",
+    "explanation": "An object can keep the same speed but change velocity if its direction changes. Velocity is a vector quantity.",
+    "example": "A car moving at 20 metres per second north has a velocity with magnitude and direction.",
+    "key_terms": [
+      "displacement",
+      "direction",
+      "vector"
+    ],
+    "curriculum_keywords": [
+      "Velocity",
+      "Motion",
+      "Rate",
+      "displacement",
+      "direction",
+      "vector",
+      "displacement divided by time",
+      "speed and direction"
+    ],
+    "equations": [
+      "average velocity = displacement / time"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-acceleration",
+    "subject": "Physics",
+    "term": "Acceleration",
+    "topic": "Motion",
+    "subtopic": "Rate",
+    "level": "Middle & high school",
+    "definition": "Acceleration is the rate at which velocity changes with time.",
+    "explanation": "A change in speed, direction, or both is acceleration. Acceleration points in the direction of the change in velocity.",
+    "example": "A turning bicycle accelerates even if its speed stays constant because its direction changes.",
+    "key_terms": [
+      "velocity",
+      "time",
+      "metres per second squared"
+    ],
+    "curriculum_keywords": [
+      "Acceleration",
+      "Motion",
+      "Rate",
+      "velocity",
+      "time",
+      "metres per second squared",
+      "change in velocity per time",
+      "vector",
+      "deceleration"
+    ],
+    "equations": [
+      "a = (v - u) / t"
+    ],
+    "common_concept_check": "Acceleration means a change in velocity, so turning at constant speed is still acceleration."
+  },
+  {
+    "id": "glossary-physics-force",
+    "subject": "Physics",
+    "term": "Force",
+    "topic": "Forces",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "A force is a push or pull that can change an object's motion or shape.",
+    "explanation": "Forces arise from interactions between objects. The combined effect of all forces on an object is called the net force.",
+    "example": "A football speeds up when a player kicks it.",
+    "key_terms": [
+      "interaction",
+      "net force",
+      "newton"
+    ],
+    "curriculum_keywords": [
+      "Force",
+      "Forces",
+      "Interactions",
+      "interaction",
+      "net force",
+      "newton",
+      "push or pull"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-inertia",
+    "subject": "Physics",
+    "term": "Inertia",
+    "topic": "Forces",
+    "subtopic": "Motion",
+    "level": "Middle & high school",
+    "definition": "Inertia is an object's tendency to resist changes to its motion.",
+    "explanation": "More massive objects have greater inertia. A net force is needed to change an object's velocity.",
+    "example": "A passenger leans forward when a moving bus stops suddenly because their body tends to keep moving.",
+    "key_terms": [
+      "mass",
+      "motion",
+      "Newton's first law"
+    ],
+    "curriculum_keywords": [
+      "Inertia",
+      "Forces",
+      "Motion",
+      "mass",
+      "motion",
+      "Newton's first law",
+      "Newton first law",
+      "resistance to change in motion"
+    ],
+    "equations": [],
+    "common_concept_check": "Inertia is not a force; it describes resistance to changing motion."
+  },
+  {
+    "id": "glossary-physics-newton-laws",
+    "subject": "Physics",
+    "term": "Newton's laws of motion",
+    "topic": "Forces",
+    "subtopic": "Motion",
+    "level": "Middle & high school",
+    "definition": "Newton's laws describe how net force relates to motion, including inertia, acceleration, and paired interaction forces.",
+    "explanation": "The second law connects net force, mass, and acceleration: for constant mass, net force equals mass times acceleration. The third law says interacting objects exert equal and opposite forces on each other.",
+    "example": "A shopping cart accelerates more when pushed harder, if its mass stays the same.",
+    "key_terms": [
+      "net force",
+      "mass",
+      "acceleration",
+      "interaction"
+    ],
+    "curriculum_keywords": [
+      "Newton's laws of motion",
+      "Forces",
+      "Motion",
+      "net force",
+      "mass",
+      "acceleration",
+      "interaction",
+      "Newton first law",
+      "Newton second law",
+      "Newton third law",
+      "F = ma",
+      "action reaction"
+    ],
+    "equations": [
+      "F_net = m a (constant mass)"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-work",
+    "subject": "Physics",
+    "term": "Work",
+    "topic": "Energy",
+    "subtopic": "Transfer",
+    "level": "Middle & high school",
+    "definition": "In physics, work is energy transferred when a force causes displacement in its direction.",
+    "explanation": "A force can be applied without doing work on an object if the object does not move or if the force is perpendicular to its motion. Work is measured in joules.",
+    "example": "Lifting a book transfers energy to it because an upward force moves it upward.",
+    "key_terms": [
+      "force",
+      "displacement",
+      "joule"
+    ],
+    "curriculum_keywords": [
+      "Work",
+      "Energy",
+      "Transfer",
+      "force",
+      "displacement",
+      "joule",
+      "force times displacement",
+      "energy transfer",
+      "force component along displacement"
+    ],
+    "equations": [
+      "W = F d cos(theta)"
+    ],
+    "common_concept_check": "In physics, effort without displacement in the force direction is not mechanical work on the object."
+  },
+  {
+    "id": "glossary-physics-energy",
+    "subject": "Physics",
+    "term": "Energy",
+    "topic": "Energy",
+    "subtopic": "Systems",
+    "level": "Middle & high school",
+    "definition": "Energy is a measurable property of a system that can be transferred and transformed in physical processes.",
+    "explanation": "Energy appears in forms such as motion, position, chemical stores, and thermal energy. In an isolated system, total energy is conserved even when its form changes.",
+    "example": "A battery transfers stored chemical energy into electrical energy in a circuit.",
+    "key_terms": [
+      "transfer",
+      "transformation",
+      "conservation"
+    ],
+    "curriculum_keywords": [
+      "Energy",
+      "Systems",
+      "transfer",
+      "transformation",
+      "conservation",
+      "conservation of energy",
+      "kinetic",
+      "potential"
+    ],
+    "equations": [],
+    "common_concept_check": "Energy is not a material substance; it is a quantity transferred or transformed in physical processes."
+  },
+  {
+    "id": "glossary-physics-kinetic-energy",
+    "subject": "Physics",
+    "term": "Kinetic energy",
+    "topic": "Energy",
+    "subtopic": "Motion",
+    "level": "Middle & high school",
+    "definition": "Kinetic energy is the energy associated with an object's motion.",
+    "explanation": "For an object moving much slower than light, kinetic energy depends on its mass and the square of its speed: KE = 1/2 mv².",
+    "example": "A faster-moving ball has more kinetic energy than the same ball moving slowly.",
+    "key_terms": [
+      "mass",
+      "speed",
+      "joule"
+    ],
+    "curriculum_keywords": [
+      "Kinetic energy",
+      "Energy",
+      "Motion",
+      "mass",
+      "speed",
+      "joule",
+      "KE = 1/2 mv^2",
+      "mass and speed",
+      "motion energy"
+    ],
+    "equations": [
+      "KE = 1/2 m v^2"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-potential-energy",
+    "subject": "Physics",
+    "term": "Gravitational potential energy",
+    "topic": "Energy",
+    "subtopic": "Position",
+    "level": "Middle & high school",
+    "definition": "Gravitational potential energy is energy associated with the position of objects in a gravitational field.",
+    "explanation": "Near Earth's surface, a change in gravitational potential energy can be calculated as mass × gravitational field strength × change in height.",
+    "example": "A book on a high shelf has more gravitational potential energy than the same book on the floor.",
+    "key_terms": [
+      "gravity",
+      "mass",
+      "height",
+      "joule"
+    ],
+    "curriculum_keywords": [
+      "Gravitational potential energy",
+      "Energy",
+      "Position",
+      "gravity",
+      "mass",
+      "height",
+      "joule",
+      "GPE = mgh",
+      "gravitational field strength"
+    ],
+    "equations": [
+      "change in GPE = m g change-in-height (near Earth)"
+    ],
+    "common_concept_check": "Near Earth, mgh is a change in gravitational potential energy; the zero level is chosen by convention."
+  },
+  {
+    "id": "glossary-physics-power",
+    "subject": "Physics",
+    "term": "Power",
+    "topic": "Energy",
+    "subtopic": "Rate",
+    "level": "Middle & high school",
+    "definition": "Power is the rate at which energy is transferred or work is done.",
+    "explanation": "Doing the same amount of work in less time requires greater power. Power is measured in watts.",
+    "example": "Two students may climb the same stairs, but the one who climbs faster produces more power.",
+    "key_terms": [
+      "energy",
+      "time",
+      "watt"
+    ],
+    "curriculum_keywords": [
+      "Power",
+      "Energy",
+      "Rate",
+      "energy",
+      "time",
+      "watt",
+      "energy per unit time",
+      "work per unit time"
+    ],
+    "equations": [
+      "P = energy transferred / time"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-momentum",
+    "subject": "Physics",
+    "term": "Momentum",
+    "topic": "Motion",
+    "subtopic": "Interactions",
+    "level": "High school",
+    "definition": "Momentum is the product of an object's mass and velocity.",
+    "explanation": "Momentum has direction because velocity has direction. In an isolated system, total momentum is conserved during interactions.",
+    "example": "A heavy truck moving at the same speed as a small bicycle has greater momentum.",
+    "key_terms": [
+      "mass",
+      "velocity",
+      "conservation"
+    ],
+    "curriculum_keywords": [
+      "Momentum",
+      "Motion",
+      "Interactions",
+      "mass",
+      "velocity",
+      "conservation",
+      "p = mv",
+      "mass times velocity",
+      "vector quantity",
+      "conservation of momentum"
+    ],
+    "equations": [
+      "p = m v"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-wave",
+    "subject": "Physics",
+    "term": "Wave",
+    "topic": "Waves",
+    "subtopic": "Energy transfer",
+    "level": "Middle & high school",
+    "definition": "A wave is a travelling disturbance that transfers energy and information without requiring a net transport of matter over long distances.",
+    "explanation": "In a mechanical wave, particles of a medium oscillate around their positions. Electromagnetic waves can travel through empty space.",
+    "example": "A water wave carries energy across a pool while the water mostly moves locally up and down.",
+    "key_terms": [
+      "energy transfer",
+      "oscillation",
+      "medium"
+    ],
+    "curriculum_keywords": [
+      "Wave",
+      "Waves",
+      "Energy transfer",
+      "energy transfer",
+      "oscillation",
+      "medium",
+      "mechanical wave",
+      "electromagnetic wave"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-frequency",
+    "subject": "Physics",
+    "term": "Frequency",
+    "topic": "Waves",
+    "subtopic": "Measurement",
+    "level": "Middle & high school",
+    "definition": "Frequency is the number of repeating cycles or oscillations that occur each second.",
+    "explanation": "Frequency is measured in hertz. For a wave travelling at a given speed, frequency and wavelength are related by wave speed = frequency × wavelength.",
+    "example": "A source vibrating 10 times each second has a frequency of 10 hertz.",
+    "key_terms": [
+      "cycle",
+      "oscillation",
+      "hertz"
+    ],
+    "curriculum_keywords": [
+      "Frequency",
+      "Waves",
+      "Measurement",
+      "cycle",
+      "oscillation",
+      "hertz",
+      "cycles per second",
+      "period",
+      "f = 1/T"
+    ],
+    "equations": [
+      "f = 1 / T"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-wavelength",
+    "subject": "Physics",
+    "term": "Wavelength",
+    "topic": "Waves",
+    "subtopic": "Measurement",
+    "level": "Middle & high school",
+    "definition": "Wavelength is the distance between matching points on neighbouring cycles of a wave.",
+    "explanation": "For example, it can be measured from crest to crest. At the same wave speed, a higher frequency means a shorter wavelength.",
+    "example": "The distance from one sound-wave compression to the next is one wavelength.",
+    "key_terms": [
+      "wave",
+      "frequency",
+      "wave speed"
+    ],
+    "curriculum_keywords": [
+      "Wavelength",
+      "Waves",
+      "Measurement",
+      "wave",
+      "frequency",
+      "wave speed",
+      "crest to crest",
+      "trough to trough",
+      "lambda"
+    ],
+    "equations": [
+      "wave speed = frequency × wavelength"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-amplitude",
+    "subject": "Physics",
+    "term": "Amplitude",
+    "topic": "Waves",
+    "subtopic": "Measurement",
+    "level": "Middle & high school",
+    "definition": "Amplitude is the greatest displacement of an oscillating quantity from its equilibrium position.",
+    "explanation": "In many wave settings, greater amplitude means more energy is carried, though the exact relationship depends on the kind of wave and model.",
+    "example": "A louder sound generally has a larger pressure-wave amplitude than a quieter sound of the same pitch.",
+    "key_terms": [
+      "oscillation",
+      "equilibrium",
+      "wave"
+    ],
+    "curriculum_keywords": [
+      "Amplitude",
+      "Waves",
+      "Measurement",
+      "oscillation",
+      "equilibrium",
+      "wave",
+      "maximum displacement",
+      "equilibrium position",
+      "wave energy"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-reflection",
+    "subject": "Physics",
+    "term": "Reflection",
+    "topic": "Light and waves",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "Reflection occurs when a wave reaches a boundary and returns into the medium it came from.",
+    "explanation": "For a simple mirror-like reflection, the angle of reflection equals the angle of incidence, measured from the normal to the surface.",
+    "example": "You see your image because light reflects from a smooth mirror into your eyes.",
+    "key_terms": [
+      "incident wave",
+      "normal",
+      "angle"
+    ],
+    "curriculum_keywords": [
+      "Reflection",
+      "Light and waves",
+      "Interactions",
+      "incident wave",
+      "normal",
+      "angle",
+      "angle of incidence",
+      "angle of reflection",
+      "specular reflection"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-refraction",
+    "subject": "Physics",
+    "term": "Refraction",
+    "topic": "Light and waves",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "Refraction is a change in a wave's direction caused by a change in speed as it enters a different medium.",
+    "explanation": "The wave's frequency stays the same at the boundary while its wavelength changes. A ray bends only when it enters at an angle and its speed changes.",
+    "example": "A straw can look bent where it enters water because light changes direction at the water surface.",
+    "key_terms": [
+      "wave speed",
+      "medium",
+      "wavelength"
+    ],
+    "curriculum_keywords": [
+      "Refraction",
+      "Light and waves",
+      "Interactions",
+      "wave speed",
+      "medium",
+      "wavelength",
+      "change in wave speed",
+      "medium boundary",
+      "Snell law",
+      "frequency unchanged"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-current",
+    "subject": "Physics",
+    "term": "Electric current",
+    "topic": "Electricity",
+    "subtopic": "Circuits",
+    "level": "Middle & high school",
+    "definition": "Electric current is the rate at which electric charge passes a point in a circuit.",
+    "explanation": "Current is measured in amperes. In a metal wire, moving electrons carry charge, while conventional current is defined in the direction positive charge would move.",
+    "example": "A lamp lights when a complete circuit allows charge to flow through it.",
+    "key_terms": [
+      "charge",
+      "circuit",
+      "ampere"
+    ],
+    "curriculum_keywords": [
+      "Electric current",
+      "Electricity",
+      "Circuits",
+      "charge",
+      "circuit",
+      "ampere",
+      "charge per second",
+      "I = Q/t",
+      "conventional current"
+    ],
+    "equations": [
+      "I = Q / t"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-voltage",
+    "subject": "Physics",
+    "term": "Voltage",
+    "topic": "Electricity",
+    "subtopic": "Circuits",
+    "level": "Middle & high school",
+    "definition": "Voltage is the difference in electric potential energy per unit charge between two points.",
+    "explanation": "A voltage source can transfer energy to charges in a circuit. Voltage is measured in volts.",
+    "example": "A battery provides a potential difference that can drive current around a connected circuit.",
+    "key_terms": [
+      "electric potential",
+      "energy",
+      "charge",
+      "volt"
+    ],
+    "curriculum_keywords": [
+      "Voltage",
+      "Electricity",
+      "Circuits",
+      "electric potential",
+      "energy",
+      "charge",
+      "volt",
+      "potential difference",
+      "energy per charge",
+      "V = E/Q"
+    ],
+    "equations": [
+      "V = energy transferred / charge"
+    ],
+    "common_concept_check": "Voltage is energy transferred per charge; current is charge flow per time."
+  },
+  {
+    "id": "glossary-physics-resistance",
+    "subject": "Physics",
+    "term": "Electrical resistance",
+    "topic": "Electricity",
+    "subtopic": "Circuits",
+    "level": "Middle & high school",
+    "definition": "Electrical resistance describes how strongly a component opposes current for a given voltage.",
+    "explanation": "For an ohmic component at constant physical conditions, resistance is voltage divided by current. Resistance is measured in ohms.",
+    "example": "A resistor can limit current in a simple circuit.",
+    "key_terms": [
+      "current",
+      "voltage",
+      "ohm"
+    ],
+    "curriculum_keywords": [
+      "Electrical resistance",
+      "Electricity",
+      "Circuits",
+      "current",
+      "voltage",
+      "ohm",
+      "R = V/I",
+      "opposition to current",
+      "Ohm law"
+    ],
+    "equations": [
+      "R = V / I (ohmic component at constant conditions)"
+    ],
+    "common_concept_check": "R = V/I defines resistance for an ohmic component under fixed conditions; not every component has constant resistance."
+  },
+  {
+    "id": "glossary-physics-circuit",
+    "subject": "Physics",
+    "term": "Electric circuit",
+    "topic": "Electricity",
+    "subtopic": "Circuits",
+    "level": "Middle & high school",
+    "definition": "An electric circuit is a connected path that allows charge to move through components and return to its source.",
+    "explanation": "A complete conducting path is needed for steady current in a simple battery circuit. Components transfer electrical energy into other forms.",
+    "example": "In a torch, a switch closes the circuit so current can flow through the bulb.",
+    "key_terms": [
+      "current",
+      "component",
+      "closed path"
+    ],
+    "curriculum_keywords": [
+      "Electric circuit",
+      "Electricity",
+      "Circuits",
+      "current",
+      "component",
+      "closed path",
+      "closed conducting path",
+      "series circuit",
+      "parallel circuit",
+      "energy source"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-magnetism",
+    "subject": "Physics",
+    "term": "Magnetic field",
+    "topic": "Magnetism",
+    "subtopic": "Fields",
+    "level": "Middle & high school",
+    "definition": "A magnetic field describes the magnetic influence in the region around magnets, moving charges, and some changing electric fields.",
+    "explanation": "A magnetic field can exert forces on moving charges and magnetic materials. Field lines are a visual model; closer lines represent a stronger field.",
+    "example": "A compass needle turns because it experiences a torque in Earth's magnetic field.",
+    "key_terms": [
+      "field",
+      "magnet",
+      "moving charge"
+    ],
+    "curriculum_keywords": [
+      "Magnetic field",
+      "Magnetism",
+      "Fields",
+      "field",
+      "magnet",
+      "moving charge",
+      "field lines",
+      "magnetic force",
+      "compass"
+    ],
+    "equations": [],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-temperature",
+    "subject": "Physics",
+    "term": "Temperature",
+    "topic": "Thermal physics",
+    "subtopic": "Particles",
+    "level": "Middle & high school",
+    "definition": "Temperature indicates how hot or cold a system is and is related to the distribution of microscopic particle energies.",
+    "explanation": "Temperature helps predict the direction of thermal energy transfer between objects in contact. It is different from total thermal energy, which also depends on the amount and type of material.",
+    "example": "A small cup and a large bath can have the same temperature but different total thermal energy.",
+    "key_terms": [
+      "thermal energy",
+      "particles",
+      "heat transfer"
+    ],
+    "curriculum_keywords": [
+      "Temperature",
+      "Thermal physics",
+      "Particles",
+      "thermal energy",
+      "particles",
+      "heat transfer",
+      "thermal state",
+      "particle motion",
+      "kelvin",
+      "degrees Celsius"
+    ],
+    "equations": [],
+    "common_concept_check": "Temperature is not the total thermal energy; total energy also depends on the amount and type of material."
+  },
+  {
+    "id": "glossary-physics-heat",
+    "subject": "Physics",
+    "term": "Heat",
+    "topic": "Thermal physics",
+    "subtopic": "Energy transfer",
+    "level": "Middle & high school",
+    "definition": "Heat is energy transferred between systems because of a temperature difference.",
+    "explanation": "Energy flows spontaneously from the warmer system toward the cooler one until they reach thermal equilibrium. Heat is a transfer, not a substance stored inside an object.",
+    "example": "A warm mug transfers energy to cooler air around it.",
+    "key_terms": [
+      "temperature difference",
+      "energy transfer",
+      "thermal equilibrium"
+    ],
+    "curriculum_keywords": [
+      "Heat",
+      "Thermal physics",
+      "Energy transfer",
+      "temperature difference",
+      "energy transfer",
+      "thermal equilibrium",
+      "thermal energy transfer",
+      "conduction",
+      "convection",
+      "radiation"
+    ],
+    "equations": [],
+    "common_concept_check": "Heat is energy in transfer due to a temperature difference; temperature is a property describing thermal state."
+  },
+  {
+    "id": "glossary-physics-density",
+    "subject": "Physics",
+    "term": "Density",
+    "topic": "Matter and materials",
+    "subtopic": "Properties",
+    "level": "Middle & high school",
+    "definition": "Density is mass per unit volume.",
+    "explanation": "Density describes how much mass is packed into a certain space. An object's average density helps explain whether it floats in a particular fluid.",
+    "example": "A small metal block can have more mass than a larger piece of foam because the metal has greater density.",
+    "key_terms": [
+      "mass",
+      "volume",
+      "kilogram per cubic metre"
+    ],
+    "curriculum_keywords": [
+      "Density",
+      "Matter and materials",
+      "Properties",
+      "mass",
+      "volume",
+      "kilogram per cubic metre",
+      "rho = m/V",
+      "mass per volume"
+    ],
+    "equations": [
+      "rho = m / V"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-pressure",
+    "subject": "Physics",
+    "term": "Pressure",
+    "topic": "Forces",
+    "subtopic": "Fluids and surfaces",
+    "level": "Middle & high school",
+    "definition": "Pressure is force acting per unit area, when the force is distributed over a surface.",
+    "explanation": "For the same force, a smaller contact area produces greater pressure. In fluids, pressure also changes with depth and density.",
+    "example": "A sharp pin makes greater pressure than a blunt object with the same push because its tip has a smaller area.",
+    "key_terms": [
+      "force",
+      "area",
+      "pascal"
+    ],
+    "curriculum_keywords": [
+      "Pressure",
+      "Forces",
+      "Fluids and surfaces",
+      "force",
+      "area",
+      "pascal",
+      "p = F/A",
+      "force per area",
+      "fluid pressure"
+    ],
+    "equations": [
+      "p = F / A"
+    ],
+    "common_concept_check": ""
+  },
+  {
+    "id": "glossary-physics-gravity",
+    "subject": "Physics",
+    "term": "Gravity",
+    "topic": "Forces",
+    "subtopic": "Interactions",
+    "level": "Middle & high school",
+    "definition": "Gravity is the attractive interaction associated with mass and energy; near Earth it gives objects weight and causes free-falling objects to accelerate.",
+    "explanation": "Newton's model describes gravitational attraction between masses. Einstein's general relativity gives a deeper description in terms of spacetime curvature.",
+    "example": "A dropped ball accelerates toward Earth because of gravitational interaction.",
+    "key_terms": [
+      "mass",
+      "weight",
+      "acceleration"
+    ],
+    "curriculum_keywords": [
+      "Gravity",
+      "Forces",
+      "Interactions",
+      "mass",
+      "weight",
+      "acceleration",
+      "gravitational field strength",
+      "mass attraction",
+      "free fall"
+    ],
+    "equations": [],
+    "common_concept_check": "Mass measures inertia; weight is the gravitational force on an object."
+  }
 ]

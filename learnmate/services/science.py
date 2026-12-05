@@ -112,7 +112,13 @@ def seed_library() -> None:
                  "dataset_unverified"),
             )
         for index, item in enumerate(definitions, 1):
-            structured = {"definition": item["definition"], "example": item["example"], "key_terms": item.get("key_terms", [])}
+            structured = {
+                "definition": item["definition"], "example": item["example"],
+                "key_terms": item.get("key_terms", []),
+                "curriculum_keywords": item.get("curriculum_keywords", []),
+                "equations": item.get("equations", []),
+                "common_misconceptions": [item["common_concept_check"]] if item.get("common_concept_check") else [],
+            }
             connection.execute(
                 """INSERT INTO learning_materials
                 (id,subject,title,topic,subtopic,level,summary,explanation,structured_content,
@@ -226,8 +232,9 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
         item = dict(row)
         structured = json.loads(item.pop("structured_content") or "{}")
         fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold(),
-                  " ".join(str(structured.get(key, "")) for key in ("key_terms", "equations", "check_for_understanding")).casefold()]
-        score = sum((6 if term in fields[0] else 0) + (4 if term in fields[1] else 0) + (3 if term in fields[2] else 0) + (2 if term in fields[3] else 0) + (1 if term in fields[4] else 0) for term in set(terms))
+                  " ".join(str(structured.get(key, "")) for key in ("key_terms", "curriculum_keywords", "equations", "check_for_understanding", "common_misconceptions")).casefold(),
+                  item["explanation"].casefold()]
+        score = sum((7 if term in fields[0] else 0) + (4 if term in fields[1] else 0) + (3 if term in fields[2] else 0) + (2 if term in fields[3] else 0) + (3 if term in fields[4] else 0) + (1 if term in fields[5] else 0) for term in set(terms))
         if question.casefold() in fields[0] or item["title"].casefold() in question.casefold():
             score += 8
         if score:
