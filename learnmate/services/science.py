@@ -2,6 +2,7 @@
 
 import json
 import re
+import sqlite3
 import time
 import urllib.parse
 import urllib.request
@@ -212,8 +213,9 @@ def resource(material_id: str) -> Dict[str, Any]:
 
 
 def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict[str, Any]]:
-    terms = [word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", question.casefold())
-             if word not in {"what", "when", "where", "which", "would", "could", "should", "about", "explain", "help", "please", "that", "this", "with", "from", "does", "your", "have", "make", "more"}]
+    stop_words = {"what", "when", "where", "which", "would", "could", "should", "about", "explain", "help", "please", "that", "this", "with", "from", "does", "your", "have", "make", "more", "the", "and", "for", "how", "why", "can", "you", "are", "was", "were", "into", "its", "their", "them", "then", "give", "tell", "describe"}
+    terms = list(dict.fromkeys(word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{1,}", question.casefold())
+                               if word not in stop_words and (len(word) >= 3 or word in {"ph", "co2", "o2", "h2"})))
     if not terms:
         return []
     subject = subject_hint.strip().title()
@@ -226,10 +228,29 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
         if subject:
             clauses.append("subject=?")
             values.append(subject)
-        rows = connection.execute("SELECT id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials WHERE " + " AND ".join(clauses), values).fetchall()
+        rows = connection.execute("SELECT rowid,id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials WHERE " + " AND ".join(clauses), values).fetchall()
+        fts_ranks = {}
+        # Quote every user token so punctuation and FTS operators stay data, not query syntax.
+        fts_query = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms[:24])
+        try:
+            fts_sql = ("SELECT m.rowid, bm25(learning_materials_fts,12.0,5.0,4.0,8.0,1.0,3.0) AS rank "
+                       "FROM learning_materials_fts JOIN learning_materials m ON m.rowid=learning_materials_fts.rowid "
+                       "WHERE learning_materials_fts MATCH ? AND m.is_active=1")
+            fts_values: List[Any] = [fts_query]
+            if subject:
+                fts_sql += " AND m.subject=?"
+                fts_values.append(subject)
+            fts_sql += " ORDER BY rank LIMIT 60"
+            fts_ranks = {row["rowid"]: index + 1 for index, row in enumerate(connection.execute(fts_sql, fts_values).fetchall())}
+        except sqlite3.OperationalError:
+            # Keep the tutor available if FTS indexing is unavailable on a custom SQLite build.
+            fts_ranks = {}
     ranked = []
+    lexical_scores = {}
+    row_items = {}
     for row in rows:
         item = dict(row)
+        rowid = item.pop("rowid")
         structured = json.loads(item.pop("structured_content") or "{}")
         item["structured_content"] = structured
         fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold(),
@@ -239,8 +260,17 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
         if question.casefold() in fields[0] or item["title"].casefold() in question.casefold():
             score += 8
         if score:
-            item["_retrieval_score"] = score
-            ranked.append((score, item))
+            lexical_scores[rowid] = score
+        row_items[rowid] = item
+    lexical_order = sorted(lexical_scores, key=lambda rowid: (-lexical_scores[rowid], row_items[rowid]["title"]))
+    lexical_ranks = {rowid: index + 1 for index, rowid in enumerate(lexical_order)}
+    candidates = set(fts_ranks) | set(lexical_ranks)
+    for rowid in candidates:
+        # Reciprocal-rank fusion balances field-weighted exact matches with FTS5 BM25.
+        fused = (1.0 / (60 + fts_ranks[rowid]) if rowid in fts_ranks else 0.0)
+        fused += (1.0 / (60 + lexical_ranks[rowid]) if rowid in lexical_ranks else 0.0)
+        row_items[rowid]["_retrieval_score"] = round(fused * 1000, 4)
+        ranked.append((fused, row_items[rowid]))
     ranked.sort(key=lambda pair: (-pair[0], pair[1]["title"]))
     return [item for _, item in ranked[:max(1, min(limit, 8))]]
 
@@ -371,3 +401,4 @@ def illustration(user: Optional[Dict[str, Any]], title: str, notes: str, materia
             connection.execute("INSERT INTO generated_artifacts(id,user_id,artifact_type,title,source_kind,source_id,content,verification_status) VALUES(?,?,'tool',?,'science_dataset',?,?,?)",
                                (artifact_id, user["id"], "Illustration: " + title, material_id or None, json.dumps(content, ensure_ascii=False), status))
     return {"id": artifact_id if user else None, "title": title, "content": content, "verification_status": status, "saved": bool(user)}
+

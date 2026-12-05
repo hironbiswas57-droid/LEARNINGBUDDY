@@ -64,9 +64,11 @@ class TutorService:
     def _tutor_draft(self, question: str, retry_note: str = "", history: Optional[list] = None, age_bracket: str = "adult", materials: Optional[list] = None, plan: Optional[Dict[str, Any]] = None, reading_links: Optional[list] = None, private_materials: Optional[list] = None, mode: str = "tutor") -> str:
         available_refs = {link["ref"] for link in (reading_links or [])}
         context = "\n\n".join(
-            "%s %s (%s). Summary: %s\nExplanation: %s" % (
+            "%s %s (%s, %s). Summary: %s\nExplanation: %s\nStructured study details: %s" % (
                 ("[R%d]" % (index + 1)) if ("R%d" % (index + 1)) in available_refs else "Reference",
-                item["title"], item.get("subject", "Science"), item.get("summary", ""), item.get("explanation", "")[:1500]
+                item["title"], item.get("subject", "Science"), item.get("level", "unspecified level"),
+                item.get("summary", ""), item.get("explanation", "")[:1500],
+                json.dumps(item.get("structured_content") or {}, ensure_ascii=False)[:1400]
             ) for index, item in enumerate(materials or [])
         )
         link_context = "\n".join("[%s] %s" % (link["ref"], link["label"]) for link in (reading_links or []))
@@ -173,7 +175,7 @@ class TutorService:
             connection.execute("INSERT INTO ai_verification_logs(id,message_id,status,reviewer,notes) VALUES(?,?,?,?,?)", (str(uuid.uuid4()), message_id, review["status"], settings.reviewer_model or "unconfigured", review["reason"]))
             connection.execute("""INSERT INTO ai_retrieval_queries
                 (id,conversation_id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,subject_plan)
-                VALUES(?,?,?,?,?,?,?,'hierarchical_lexical_private_v3',?,?)""",
+                VALUES(?,?,?,?,?,?,?,'hybrid_fts5_rrf_private_v4',?,?)""",
                 (retrieval_id, thread_id, user_message_id, message_id, question, search_question, plan["primary_subject"], len(source_materials), json.dumps(plan)))
             connection.executemany("INSERT INTO ai_retrieval_sources(retrieval_id,material_id,rank,relevance) VALUES(?,?,?,?)",
                                    [(retrieval_id, item["id"], index + 1, item["_retrieval_score"]) for index, item in enumerate(source_materials)])
@@ -183,3 +185,4 @@ class TutorService:
                     "retrieval_id": retrieval_id, "reading_links": links, "subject_plan": plan,
                     "private_sources": [{"ref": "P%d" % (index + 1), "title": item["title"], "chunk_index": item["chunk_index"]} for index, item in enumerate(private_materials)],
                     "verification": {"status": answer_status, "reviewer_status": review["status"], "reason": review["reason"]}}
+

@@ -58,7 +58,7 @@ The public landing page at `/` is retained. The React workspace and Python API a
 - A dedicated Curiosity tab in the signed-in workspace, with a research shelf, saved question history, solution deck, and teen study-circle chat connected to the API and SQLite records.
 - The Curiosity “Untangle it” box uses `POST /api/v1/curiosity/untangle`, separate from the general tutor endpoint. It returns a focused solution deck and reading links, and it can carry only clear short follow-ups forward.
 - Teen room posts, reports, contact-detail holds, and opt-in learner-scoped topic suggestions use the same backend; conversation content is not used to train a shared model.
-- The tutor retrieves relevant entries from the science library and presents explanations as a short answer with vivid bullets, steps, and a takeaway. Answers are marked **unverified** unless a configured reviewer approves them. Page visits do not train the model; this avoids silently using guest traffic or private learner data as training material.
+- The tutor uses retrieval-augmented generation (RAG): SQLite FTS5 BM25 retrieval and field-weighted keyword ranking are fused to find relevant source records, then the top passages and structured study details are supplied to the answer model. Subject hierarchy is applied before retrieval, and source IDs remain attached to the retrieval trace. Answers stay **unverified** unless a configured reviewer approves them. Page visits do not train the model; this avoids silently using guest traffic or private learner data as training material.
 - `learnmate/data/science_definitions.json` contains 73 concise, originally authored middle/high-school definitions across Biology, Chemistry, and Physics. Entries include standard curriculum keywords, applicable equations, and common concept checks. Startup seeds them into the existing SQLite science catalog, where retrieval searches titles, keywords, definitions, and explanations. They are marked for editorial review and were not extracted from the supplied textbooks.
 - Cross-subject intent planning ranks a primary significance and relevant supporting subjects. Biology-first processes lead with why they matter to living things; physics-led questions stay physics-led, and unrelated subjects are left out. Learners can rate whether the subject order helped; that feedback is saved for curator review, not automatic retraining.
 - PDF owners can explicitly opt in to share extracted notes for LearnMate refinement. They remain private until an admin reviewer approves them for shared retrieval. With consent, later question-and-response notes can become pending supervised examples; only separately approved examples appear in the admin JSONL export. Contributors can withdraw, which disables shared retrieval and removes pending/exportable examples from the database.
@@ -118,8 +118,7 @@ The build writes to `static/react-build/`; include the generated files when depl
 
 Open <http://127.0.0.1:8000/>. Use `/workspace` for the account-based dashboard. In development, the seeded sample learner is:
 
-- Email: `demo@learnmate.ai`
-- Password: `LearnMate123!`
+- Use the account registration form to create a local learner account. Never reuse production credentials in documentation.
 
 This sample account is only seeded in development. Register a learner account to use the production deployment.
 
@@ -208,3 +207,4 @@ docker run --rm -p 8000:8000 -e HOST=0.0.0.0 -e LEARNMATE_ENV=production -e JWT_
 ## License
 
 LearnMate's original source code and documentation are available under the [MIT License](LICENSE). Bundled datasets, artwork, fonts, and other third-party materials may have separate terms; check their source and attribution before reusing them.
+
