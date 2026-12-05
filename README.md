@@ -143,6 +143,15 @@ The GitHub Actions workflow checks Python compilation and builds the React works
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, pull request, review, and collaborator-access workflow. Add people to the GitHub repository through **Settings → Collaborators**; repository access cannot be granted from a code change. Protect `main` and require the **Validate LearnMate / validate** check before merging.
 
+### Contributors
+
+Names verified from the repository's Git commit history:
+
+- [hironbiswas57-droid](https://github.com/hironbiswas57-droid)
+- Shreya Nandan
+
+This list reflects commit authors, not the live GitHub access roster. Repository owners can view the current collaborators under **Settings → Collaborators**; GitHub does not expose that private access list in this repository's public files.
+
 ## Hugging Face tutor configuration
 
 The tutor uses Hugging Face Inference Providers through their OpenAI-compatible chat endpoint. Create a fine-grained token at [Hugging Face token settings](https://huggingface.co/settings/tokens) and grant it **Make calls to Inference Providers**. In Render, open the LearnMate service's **Environment** page and set:
