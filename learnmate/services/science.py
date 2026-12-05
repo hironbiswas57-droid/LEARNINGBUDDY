@@ -93,6 +93,8 @@ def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
 def seed_library() -> None:
     path = DATA_DIR / "science_library.json"
     materials = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    glossary_path = DATA_DIR / "science_definitions.json"
+    definitions = json.loads(glossary_path.read_text(encoding="utf-8")) if glossary_path.exists() else []
     with db() as connection:
         for item in materials:
             structured = {key: item.get(key) for key in (
@@ -108,6 +110,35 @@ def seed_library() -> None:
                  item["level"], item["summary"], item["explanation"], json.dumps(structured, ensure_ascii=False),
                  item["source_title"], item["source_url"], item["source_dataset"], item["source_record"],
                  "dataset_unverified"),
+            )
+        for index, item in enumerate(definitions, 1):
+            structured = {"definition": item["definition"], "example": item["example"], "key_terms": item.get("key_terms", [])}
+            connection.execute(
+                """INSERT INTO learning_materials
+                (id,subject,title,topic,subtopic,level,summary,explanation,structured_content,
+                 source_title,source_url,source_dataset,source_record,verification_status)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'original_glossary_unverified')
+                ON CONFLICT(id) DO UPDATE SET subject=excluded.subject,title=excluded.title,
+                  topic=excluded.topic,subtopic=excluded.subtopic,level=excluded.level,
+                  summary=excluded.summary,explanation=excluded.explanation,
+                  structured_content=excluded.structured_content,source_title=excluded.source_title,
+                  source_url=excluded.source_url,source_dataset=excluded.source_dataset,
+                  source_record=excluded.source_record,verification_status=excluded.verification_status""",
+                (item["id"], item["subject"], item["term"], item["topic"], item["subtopic"], item["level"],
+                 item["definition"], item["explanation"] + " Example: " + item["example"], json.dumps(structured, ensure_ascii=False),
+                 "LearnMate original science glossary", "", "science_definitions.json", index),
+            )
+        for subject in ("Biology", "Chemistry", "Physics"):
+            count = sum(1 for item in definitions if item["subject"] == subject)
+            dataset = "learnmate_original_glossary_%s_v1" % subject.casefold()
+            connection.execute(
+                """INSERT INTO science_dataset_imports
+                (source_dataset,subject,received_records,imported_records,excluded_records,import_status,review_note)
+                VALUES(?,?,?,?,?,'needs_review',?) ON CONFLICT(source_dataset) DO UPDATE SET
+                received_records=excluded.received_records,imported_records=excluded.imported_records,
+                excluded_records=excluded.excluded_records,import_status=excluded.import_status,
+                review_note=excluded.review_note,updated_at=CURRENT_TIMESTAMP""",
+                (dataset, subject, count, count, 0, "Original LearnMate definitions; editorial fact-check recommended. No textbook passages were imported."),
             )
         for subject, filename in (("Physics", "physics_edu_instructions.json"), ("Chemistry", "chemistry_educational_qa.json")):
             imported = sum(1 for item in materials if item["source_dataset"] == filename)
