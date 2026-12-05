@@ -27,6 +27,40 @@ class TutorService:
     def __init__(self, client: Optional[OpenAICompatibleClient] = None):
         self.client = client or OpenAICompatibleClient()
 
+    @staticmethod
+    def _preview_answer(question: str, materials: Optional[list], private_materials: Optional[list], plan: Optional[Dict[str, Any]]) -> str:
+        items = materials or private_materials or []
+        if not items:
+            return ("### Definition\nShare the concept or question you want to explore, and we’ll start with a clear definition.\n\n"
+                    "### Connectors\nWe’ll begin with the subject closest to your idea and add related science where it helps explain the meaning.\n\n"
+                    "### Conclusions\nAdd a topic or a line from your notes to build an example-led explanation.")
+        item = items[0]
+        title = str(item.get("title", "This idea"))
+        definition = str(item.get("summary", "")).strip()
+        explanation = str(item.get("explanation", "")).strip()
+        structured = item.get("structured_content") or {}
+        subject_order = (plan or {}).get("subject_order") or [item.get("subject", "Science")]
+        connector_copy = {
+            "Biology": "how the idea functions in cells, organisms, or populations",
+            "Chemistry": "the atoms, molecules, and reactions involved",
+            "Physics": "the measurable roles of motion, forces, energy, waves, or fields",
+        }
+        connectors = []
+        for subject in subject_order[:3]:
+            connectors.append("**%s:** This connects the idea to %s." % (subject, connector_copy.get(subject, "the key ideas in this subject")))
+        if explanation and len(subject_order) == 1:
+            connectors.append(explanation.split(" Example:", 1)[0][:360])
+        wants_equation = any(term in question.casefold() for term in ("equation", "formula", "calculate", "symbol"))
+        equations = structured.get("equations") or []
+        if wants_equation and equations:
+            connectors.append("**Useful relationship:** " + str(equations[0]))
+        example = str(structured.get("example", "")).strip()
+        if not example:
+            example = next((part.strip() for part in re.split(r"(?<=[.!?])\s+", explanation) if part.strip()), "")
+        conclusion = ("Try this example: " + example) if example else "Keep the main idea in view: " + title + "."
+        return ("### Definition\n**%s:** %s\n\n### Connectors\n%s\n\n### Conclusions\n%s" % (
+            title, definition or "A useful idea to explore.", "\n".join(connectors), conclusion))
+
     def _tutor_draft(self, question: str, retry_note: str = "", history: Optional[list] = None, age_bracket: str = "adult", materials: Optional[list] = None, plan: Optional[Dict[str, Any]] = None, reading_links: Optional[list] = None, private_materials: Optional[list] = None, mode: str = "tutor") -> str:
         available_refs = {link["ref"] for link in (reading_links or [])}
         context = "\n\n".join(
@@ -39,22 +73,13 @@ class TutorService:
         private_context = "\n\n".join("[P%d] %s (%s, excerpt %d): %s" % (index + 1, item["title"], item.get("subject", "Learner notes"), item["chunk_index"] + 1, item["explanation"][:2400]) for index, item in enumerate(private_materials or []))
         private_labels = "\n".join("[P%d] %s, excerpt %d" % (index + 1, item["title"], item["chunk_index"] + 1) for index, item in enumerate(private_materials or []))
         if settings.llm_provider == "mock":
-            if materials:
-                item = materials[0]
-                return ("### Core idea\nI can’t yet generate a complete answer to **%s** in preview mode. A related starting point is *%s*: %s\n\n"
-                        "### Why it matters\nThis gives you a relevant concept to compare with your question, but it may not answer every part.\n\n"
-                        "### How to continue\nConnect the terms in your question to the explanation above, or try again once the AI provider is available.\n\n"
-                        "### Takeaway\nThis is a related study note, not a generated answer to the full question."
-                        % (question[:240], item["title"], item.get("summary", "")))
-            return ("### Core idea\nI can’t generate a question-specific answer while the tutor is in preview mode.\n\n"
-                    "### How to continue\nCheck that the AI provider is configured, then ask again. I don’t want to guess at an answer to your question.\n\n"
-                    "### Takeaway\nYour question has been saved; try again when the tutor connection is ready.")
+            return self._preview_answer(question, materials, private_materials, plan)
         system = ("You are LearnMate, tutoring a " + age_bracket + " learner. Give a warm, clear, age-appropriate mini-lesson. Answer the learner's latest question directly in the opening, and do not answer an earlier topic unless the latest message clearly depends on it. "
-                  "Use concise Markdown and this order: 'Core idea' (a plain-language definition), 'Why it matters' (brief theory or significance), 'How it works' (ordered reasoning), 'Equation' only when it genuinely helps (write it in readable plain text and explain every symbol/term simply), 'Small example' (concrete and familiar), and 'Takeaway' (one memorable point and an optional gentle check-in). "
-                  "Skip sections that do not fit, especially equations for non-mathematical questions. Spend a little time on the concept before equations. Keep jargon light, define necessary terms, and make reasoning vivid without overloading the learner. "
-                  "Never mention datasets, libraries, retrieval, extraction, internal sources, source status, or model providers. Do not invent facts, citations, or URLs. If unsure or the evidence is thin, say so in natural learner-facing language.")
+                  "Use exactly these three Markdown headers, in this order: 'Definition', 'Connectors', 'Conclusions'. Under Definition, give a direct plain-language definition and a brief theory point. Under Connectors, order subject significance from primary to supporting subjects; explain only connections that help, with a familiar example or equation when useful. Under Conclusions, give a concise takeaway. "
+                  "Keep jargon light, define necessary terms, and explain equations and symbols simply. Avoid self-referential capability disclaimers and negatively framed dead ends. When evidence is limited, state the useful established point and offer one constructive next question without overstating certainty. "
+                  "Never mention datasets, libraries, retrieval, extraction, internal sources, source status, or model providers. Do not invent facts, citations, or URLs.")
         if mode == "curiosity":
-            system += " This is a curiosity question: answer the learner's exact question first, then unpack the interesting idea. Do not substitute a nearby topic just because a reference excerpt mentions it. If the supplied material does not directly support the asked detail, say what is uncertain and give a useful way to investigate it. Keep the explanation focused and inviting."
+            system += " This is a curiosity question: answer the learner's exact question first, then unpack the interesting idea. Keep the explanation focused and inviting, and use evidence to shape a constructive path for exploring any open details."
         plan = plan or {}
         subject_order = plan.get("subject_order") or []
         if subject_order:

@@ -231,6 +231,7 @@ def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict
     for row in rows:
         item = dict(row)
         structured = json.loads(item.pop("structured_content") or "{}")
+        item["structured_content"] = structured
         fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold(),
                   " ".join(str(structured.get(key, "")) for key in ("key_terms", "curriculum_keywords", "equations", "check_for_understanding", "common_misconceptions")).casefold(),
                   item["explanation"].casefold()]
