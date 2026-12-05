@@ -194,3 +194,7 @@ The supplied Dockerfile runs the same combined frontend and API:
 docker build -t learnmate-ai .
 docker run --rm -p 8000:8000 -e HOST=0.0.0.0 -e LEARNMATE_ENV=production -e JWT_SECRET='replace-with-a-long-random-secret' -v learnmate-data:/app/data learnmate-ai
 ```
+
+## License
+
+LearnMate's original source code and documentation are available under the [MIT License](LICENSE). Bundled datasets, artwork, fonts, and other third-party materials may have separate terms; check their source and attribution before reusing them.
