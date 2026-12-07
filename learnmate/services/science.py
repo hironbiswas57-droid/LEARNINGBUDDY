@@ -285,7 +285,8 @@ def reading_links(materials: List[Dict[str, Any]], limit: int = 5) -> List[Dict[
         if parsed.scheme != "https" or not host or "example" in host or url in seen:
             continue
         seen.add(url)
-        topic = str(item.get("topic") or item.get("subtopic") or item.get("subject") or "the concept").strip()
+        topic = str(item.get("topic") or item.get("subtopic") or item.get("subject") or "the concept").s
+trip()
         result.append({"ref": "R%d" % (materials.index(item) + 1), "label": "Explore " + topic[:100], "subject": str(item.get("subject") or "Science"), "url": url})
         if len(result) >= max(1, min(limit, 8)):
             break

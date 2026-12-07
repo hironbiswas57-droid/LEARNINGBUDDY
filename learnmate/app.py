@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, feedback, integrations, learning, science, studio, training
+from .services import auth, career, curiosity, feedback, integrations, learning, science, studio, training
 from .services.tutor import TutorService
 
 
@@ -191,6 +191,23 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == API_PREFIX + "/integrations/public-config":
             self._data(integrations.public_config())
             return
+        if method == "GET" and path == API_PREFIX + "/career/simulations":
+            user = self._optional_user()
+            self._data(career.simulations(user["id"] if user else None))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/career/simulations/([A-Za-z0-9-]+)/attempts", path)
+        if method == "POST" and match:
+            self._data(career.submit(self._optional_user(), match.group(1), body), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/career/portfolio":
+            user = self._user(("LEARNER",))
+            self._data(career.portfolio(user["id"]))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/career/credentials/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(career.credential(user["id"], match.group(1)))
+            return
         if method == "POST" and path == API_PREFIX + "/feedback":
             user = self._optional_user()
             self._data(feedback.submit(user, body), 201)
@@ -343,7 +360,8 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/conversations/([A-Za-z0-9-]+)/retrievals", path)
         if method == "GET" and match:
             user = self._user(("LEARNER",))
-            self._data(science.retrieval_history(user, match.group(1)))
+            self._data(science.retrieval_history(user, match.group(1)
+))
             return
         if method == "GET" and path == API_PREFIX + "/learning/resources":
             params = parse_qs(query)
@@ -660,7 +678,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise APIError(400, "invalid_request", "limit must be a number.") from exc
                 self._data(curiosity.messages(user, match.group(1), limit))
             elif method == "POST":
-                self._data(curiosity.post_message(user, match.group(1), str(body.get("body", ""))), 201)
+                self.
+_data(curiosity.post_message(user, match.group(1), str(body.get("body", ""))), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for room messages.")
             return
@@ -688,3 +707,4 @@ def serve() -> None:
     print("LearnMate AI listening on http://%s:%s" % (settings.host, settings.port))
     print("API documentation: http://%s:%s/docs" % (settings.host, settings.port))
     server.serve_forever()
+
