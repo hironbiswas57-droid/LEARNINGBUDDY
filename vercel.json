@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "installCommand": "npm ci --prefix frontend",
+  "installCommand": "npm install --prefix frontend",
   "buildCommand": "npm run build --prefix frontend && node scripts/build-vercel.mjs",
   "outputDirectory": "vercel-output",
   "rewrites": [
