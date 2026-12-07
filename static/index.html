@@ -5,11 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f6fb" />
     <meta name="description" content="LearnMate is your personal space to learn, practice, and make progress." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/assets/learnmate-app-icon.svg" />
+    <link rel="apple-touch-icon" href="/assets/learnmate-app-icon.svg" />
     <title>LearnMate — Your learning, in rhythm</title>
     <link rel="stylesheet" href="/react-build/learnmate.css" />
     <script type="module" src="/react-build/learnmate.js"></script>
   </head>
   <body>
     <div id="root"><div class="loading-screen">Getting your learning space ready…</div></div>
+    <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/learnmate-sw.js').catch(() => {}));</script>
   </body>
 </html>

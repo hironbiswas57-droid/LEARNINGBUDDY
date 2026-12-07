@@ -4,6 +4,9 @@ __pycache__/
 *.py[cod]
 data/
 frontend/node_modules/
+/build/
+/dist/
+/desktop/__pycache__/
 .DS_Store
 
 /ESD/

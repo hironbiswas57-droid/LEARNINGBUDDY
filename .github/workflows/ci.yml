@@ -44,3 +44,10 @@ jobs:
 
       - name: Build React workspace
         run: npm run build --prefix frontend
+
+      - name: Validate Android and Windows install metadata
+        run: python -c "import json; json.load(open('static/manifest.webmanifest', encoding='utf-8'))" && node --check static/learnmate-sw.js
+
+      - name: Confirm Windows installer source files
+        shell: bash
+        run: test -f desktop/LearnMate.iss && test -f desktop/launcher.py && test -f desktop/start-learnmate.ps1

@@ -177,7 +177,12 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", "File not found.")
         content = target.read_bytes()
         self.send_response(200)
-        content_type = "text/markdown; charset=utf-8" if target.suffix == ".md" else (mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+        if target.suffix == ".md":
+            content_type = "text/markdown; charset=utf-8"
+        elif target.suffix == ".webmanifest":
+            content_type = "application/manifest+json; charset=utf-8"
+        else:
+            content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("X-Content-Type-Options", "nosniff")

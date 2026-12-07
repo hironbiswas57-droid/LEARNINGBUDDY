@@ -102,7 +102,7 @@ Provider setup references: [Tally webhooks](https://tally.so/help/webhooks), [Ai
 
 ## Run locally
 
-Python 3.9 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
+Python 3.11 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
 
 ```sh
 python -m learnmate
@@ -120,6 +120,16 @@ The build writes to `static/react-build/`; include the generated files when depl
 Open <http://127.0.0.1:8000/>. Use `/workspace` for the account-based dashboard. In development, the seeded sample learner is:
 
 - Use the account registration form to create a local learner account. Never reuse production credentials in documentation.
+
+### Install on Android
+
+LearnMate's responsive workspace is an installable Progressive Web App (PWA), so Android users can install it without a separate app-store build or an Android SDK. Open the [LearnMate workspace](https://learnmate-ai-fullstack.onrender.com/workspace) in Chrome, open the browser menu, and choose **Install app** or **Add to Home screen**. The app icon and standalone display are configured by `static/manifest.webmanifest`. The service worker saves the workspace shell for quick reopen; learning data, AI, accounts, and other API features need an internet connection. The PWA includes no API keys.
+
+### Install the Windows desktop app
+
+Tagged releases build a signed-in-user Windows setup executable and a portable ZIP in GitHub Actions. Open [LearnMate releases](https://github.com/hironbiswas57-droid/LEARNINGBUDDY/releases) and download `LearnMate-Setup-<version>.exe`. The desktop package includes the Python API and bundled React UI; it does not require Python or Node on the learner's computer. Setup stores the local SQLite database under `%LOCALAPPDATA%\LearnMate`, launches the local app in the default browser, and adds Start menu shortcuts. The **Stop LearnMate** shortcut closes its local server. This Windows build is x64 and stores data on that computer.
+
+To make a tagged release, push a version tag such as `v1.0.0`; the **Build LearnMate installers** workflow produces the installer and attaches it to the GitHub release. A manual workflow run publishes downloadable build artifacts. To build from a Windows developer checkout, run `scripts\build-windows.ps1` with Python 3.11+, Node.js 20+, and Inno Setup 6 installed. Build tooling is pinned in `requirements-build.txt`. `scripts\install.ps1` and `scripts/install.sh` install dependencies for running LearnMate from source during development.
 
 This sample account is only seeded in development. Register a learner account to use the production deployment.
 
