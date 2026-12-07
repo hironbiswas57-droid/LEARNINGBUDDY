@@ -18,5 +18,6 @@ await cp(resolve(root, 'static/react-build'), resolve(output, 'react-build'), { 
 await cp(resolve(root, 'static/manifest.webmanifest'), resolve(output, 'manifest.webmanifest'));
 await cp(resolve(root, 'static/learnmate-sw.js'), resolve(output, 'learnmate-sw.js'));
 await cp(resolve(root, 'static/robots.txt'), resolve(output, 'robots.txt'));
+await cp(resolve(root, 'static/sitemap.xml'), resolve(output, 'sitemap.xml'));
 
 console.log(`Vercel static output prepared at ${output}`);

@@ -1,2 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /workspace
+Disallow: /docs
+
+Sitemap: https://learningbuddy-sof-hiron.vercel.app/sitemap.xml
