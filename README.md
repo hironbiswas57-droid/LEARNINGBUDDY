@@ -31,7 +31,8 @@ These are the product direction: some building blocks, including quizzes, practi
 
 ## Open the app
 
-- **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
+- **Render deployment (backend + app):** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
+- **Vercel deployment (global frontend):** [learningbuddy-sof-hiron.vercel.app](https://learningbuddy-sof-hiron.vercel.app/)
 - **Public landing page:** `/`
 - **Learner workspace:** `/workspace`
 - **API reference:** `/docs`
