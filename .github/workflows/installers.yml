@@ -47,7 +47,14 @@ jobs:
         run: python -m compileall -q learnmate
 
       - name: Install Inno Setup
-        run: choco install innosetup --version=6.7.3 --no-progress -y
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $installer
+          $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { throw 'The Inno Setup installer did not match its published SHA-256 digest.' }
+          $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Inno Setup returned exit code $($process.ExitCode)." }
 
       - name: Bundle LearnMate and create installer
         shell: pwsh
@@ -80,3 +87,4 @@ jobs:
             dist/windows/LearnMate-Setup-*.exe
             dist/windows/LearnMate-Portable.zip
           if-no-files-found: error
+
