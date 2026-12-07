@@ -185,4 +185,3 @@ class TutorService:
                     "retrieval_id": retrieval_id, "reading_links": links, "subject_plan": plan,
                     "private_sources": [{"ref": "P%d" % (index + 1), "title": item["title"], "chunk_index": item["chunk_index"]} for index, item in enumerate(private_materials)],
                     "verification": {"status": answer_status, "reviewer_status": review["status"], "reason": review["reason"]}}
-

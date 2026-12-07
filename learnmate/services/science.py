@@ -285,8 +285,7 @@ def reading_links(materials: List[Dict[str, Any]], limit: int = 5) -> List[Dict[
         if parsed.scheme != "https" or not host or "example" in host or url in seen:
             continue
         seen.add(url)
-        topic = str(item.get("topic") or item.get("subtopic") or item.get("subject") or "the concept").s
-trip()
+        topic = str(item.get("topic") or item.get("subtopic") or item.get("subject") or "the concept").strip()
         result.append({"ref": "R%d" % (materials.index(item) + 1), "label": "Explore " + topic[:100], "subject": str(item.get("subject") or "Science"), "url": url})
         if len(result) >= max(1, min(limit, 8)):
             break
@@ -402,4 +401,3 @@ def illustration(user: Optional[Dict[str, Any]], title: str, notes: str, materia
             connection.execute("INSERT INTO generated_artifacts(id,user_id,artifact_type,title,source_kind,source_id,content,verification_status) VALUES(?,?,'tool',?,'science_dataset',?,?,?)",
                                (artifact_id, user["id"], "Illustration: " + title, material_id or None, json.dumps(content, ensure_ascii=False), status))
     return {"id": artifact_id if user else None, "title": title, "content": content, "verification_status": status, "saved": bool(user)}
-

@@ -166,8 +166,7 @@ The tutor uses Hugging Face Inference Providers through their OpenAI-compatible 
 
 Find compatible models in the [Hugging Face model catalog](https://huggingface.co/models?inference_provider=all); model availability, provider, and price vary. The token authenticates requests but does not itself provide free inference: current Hugging Face documentation says free accounts have no included Inference Provider credits. Check the [current pricing and credits](https://huggingface.co/docs/inference-providers/pricing) before enabling usage. Render Blueprint `sync: false` placeholders are not applied to an already-created service, so add these variables manually in the dashboard. Then save the environment changes to restart the service. Do not commit the token or put it in chat.
 
-`REVIEWER_MODEL` is optional. Until a revi
-ewer model is configured and approves an answer, the API labels the answer unverified.
+`REVIEWER_MODEL` is optional. Until a reviewer model is configured and approves an answer, the API labels the answer unverified.
 
 Curiosity questions and generated replies are retained in the learner's account. When an external compatible model is configured, the question is sent to that provider to generate a response. Reading and answer-feedback suggestions are off by default and can be enabled in the Curiosity section; the resulting topic summaries use only that learner's own article activity and do not update model weights or train a shared model. Curiosity rooms are restricted to teen accounts and posts are visible to signed-in teens. Avoid sharing identifying or sensitive information.
 
@@ -209,4 +208,3 @@ docker run --rm -p 8000:8000 -e HOST=0.0.0.0 -e LEARNMATE_ENV=production -e JWT_
 ## License
 
 LearnMate's original source code and documentation are available under the [MIT License](LICENSE). Bundled datasets, artwork, fonts, and other third-party materials may have separate terms; check their source and attribution before reusing them.
-

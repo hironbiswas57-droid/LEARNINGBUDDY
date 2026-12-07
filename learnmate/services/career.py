@@ -128,4 +128,3 @@ def _credential(row) -> Optional[Dict[str, Any]]:
     result = dict(row)
     result["evidence"] = json.loads(result["evidence"] or "{}")
     return result
-

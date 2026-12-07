@@ -360,8 +360,7 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/conversations/([A-Za-z0-9-]+)/retrievals", path)
         if method == "GET" and match:
             user = self._user(("LEARNER",))
-            self._data(science.retrieval_history(user, match.group(1)
-))
+            self._data(science.retrieval_history(user, match.group(1)))
             return
         if method == "GET" and path == API_PREFIX + "/learning/resources":
             params = parse_qs(query)
@@ -678,8 +677,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise APIError(400, "invalid_request", "limit must be a number.") from exc
                 self._data(curiosity.messages(user, match.group(1), limit))
             elif method == "POST":
-                self.
-_data(curiosity.post_message(user, match.group(1), str(body.get("body", ""))), 201)
+                self._data(curiosity.post_message(user, match.group(1), str(body.get("body", ""))), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for room messages.")
             return
@@ -707,4 +705,3 @@ def serve() -> None:
     print("LearnMate AI listening on http://%s:%s" % (settings.host, settings.port))
     print("API documentation: http://%s:%s/docs" % (settings.host, settings.port))
     server.serve_forever()
-
