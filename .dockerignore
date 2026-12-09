@@ -5,7 +5,8 @@ __pycache__
 *.py[cod]
 data
 tests
+frontend/node_modules
+static/react-build
 
 ESD/
 ESD .zip
-
