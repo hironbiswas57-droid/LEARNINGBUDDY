@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, curiosity, learning, science, studio
+from .services import auth, career, curiosity, feedback, integrations, learning, science, studio, training
 from .services.tutor import TutorService
 
 
@@ -106,6 +106,19 @@ class Handler(BaseHTTPRequestHandler):
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
             self._rate_limit(path)
+            if method == "POST" and path == "/webhooks/tally":
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 1_000_000:
+                    raise APIError(413, "payload_too_large", "Tally webhook payload must be under 1 MB.")
+                raw = self.rfile.read(length)
+                try:
+                    payload = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise APIError(400, "invalid_json", "Tally webhook body must be valid JSON.") from exc
+                if not integrations.verify_tally_signature(raw, self.headers.get("Tally-Signature", ""), payload):
+                    raise APIError(401, "invalid_signature", "Tally signature could not be verified.")
+                self._data(feedback.ingest_tally(payload), 201)
+                return
             if not path.startswith(API_PREFIX):
                 if method == "GET":
                     self._static(path)
@@ -164,17 +177,55 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", "File not found.")
         content = target.read_bytes()
         self.send_response(200)
-        content_type = "text/markdown; charset=utf-8" if target.suffix == ".md" else (mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+        if target.suffix == ".md":
+            content_type = "text/markdown; charset=utf-8"
+        elif target.suffix == ".webmanifest":
+            content_type = "application/manifest+json; charset=utf-8"
+        else:
+            content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self' https://*.vapi.ai wss://*.vapi.ai; font-src 'self' data: https://fonts.gstatic.com")
         self.end_headers()
         self.wfile.write(content)
 
     def _route(self, method: str, path: str, query: str, body: Dict[str, Any]) -> None:
+        if method == "GET" and path == API_PREFIX + "/integrations/public-config":
+            self._data(integrations.public_config())
+            return
+        if method == "GET" and path == API_PREFIX + "/career/simulations":
+            user = self._optional_user()
+            self._data(career.simulations(user["id"] if user else None))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/career/simulations/([A-Za-z0-9-]+)/attempts", path)
+        if method == "POST" and match:
+            self._data(career.submit(self._optional_user(), match.group(1), body), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/career/portfolio":
+            user = self._user(("LEARNER",))
+            self._data(career.portfolio(user["id"]))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/career/credentials/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(career.credential(user["id"], match.group(1)))
+            return
+        if method == "POST" and path == API_PREFIX + "/feedback":
+            user = self._optional_user()
+            self._data(feedback.submit(user, body), 201)
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/feedback":
+            self._user(("ADMIN",))
+            self._data(feedback.queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/feedback/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            self._user(("ADMIN",))
+            self._data(feedback.update_status(match.group(1), str(body.get("status", ""))))
+            return
         if method == "GET" and path == API_PREFIX + "/health":
             self._data({"status": "ok", "version": __version__})
             return
@@ -226,6 +277,11 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(learning.lessons_for(match.group(1), user["id"]))
             return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/courses/([A-Za-z0-9-]+)/certificate", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(learning.course_certificate(user["id"], match.group(1)))
+            return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/lessons/([A-Za-z0-9-]+)/complete", path)
         if method == "POST" and match:
             user = self._user(("LEARNER",))
@@ -258,7 +314,53 @@ class Handler(BaseHTTPRequestHandler):
             return
         if method == "POST" and path == API_PREFIX + "/ai/tutor/messages":
             user = self._user(("LEARNER",))
-            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", ""))), 201)
+            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", "")), use_my_documents=body.get("use_my_documents") is True), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/messages/([A-Za-z0-9-]+)/subject-feedback", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(training.record_plan_feedback(user, match.group(1), body.get("helpful"), str(body.get("note", ""))))
+            return
+        if path == API_PREFIX + "/ai/training/contributions":
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(training.own_contributions(user))
+            else:
+                raise APIError(405, "method_not_allowed", "Use GET to list your own refinement contributions.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/training/contributions/([A-Za-z0-9-]+)", path)
+        if method == "DELETE" and match:
+            user = self._user(("LEARNER",))
+            self._data(training.revoke(user, match.group(1)))
+            return
+        if path == API_PREFIX + "/admin/ai-training/contributions" and method == "GET":
+            self._user(("ADMIN",))
+            self._data(training.review_queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/ai-training/contributions/([A-Za-z0-9-]+)", path)
+        if match and method in ("GET", "PATCH"):
+            reviewer = self._user(("ADMIN",))
+            if method == "GET":
+                self._data(training.review_detail(match.group(1)))
+            else:
+                self._data(training.review_contribution(reviewer, match.group(1), str(body.get("decision", "")), str(body.get("note", ""))))
+            return
+        if path == API_PREFIX + "/admin/ai-training/examples" and method == "GET":
+            self._user(("ADMIN",))
+            self._data(training.example_queue())
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/admin/ai-training/examples/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            reviewer = self._user(("ADMIN",))
+            self._data(training.review_example(reviewer, match.group(1), str(body.get("decision", "")), str(body.get("note", ""))))
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/ai-training/export":
+            self._user(("ADMIN",))
+            self._data(training.export_approved_examples())
+            return
+        if method == "GET" and path == API_PREFIX + "/admin/ai-training/subject-feedback":
+            self._user(("ADMIN",))
+            self._data(training.subject_feedback_queue())
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/conversations/([A-Za-z0-9-]+)/retrievals", path)
         if method == "GET" and match:
@@ -358,6 +460,75 @@ class Handler(BaseHTTPRequestHandler):
             user = self._optional_user()
             self._data(studio.communities(user))
             return
+        if method == "GET" and path == API_PREFIX + "/community/devices":
+            user = self._user(("LEARNER",))
+            self._data(studio.community_devices(user))
+            return
+        if method == "POST" and path == API_PREFIX + "/community/devices":
+            user = self._user(("LEARNER",))
+            self._data(studio.register_community_device(user, body), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/devices/([A-Za-z0-9-]+)", path)
+        if method == "DELETE" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.revoke_community_device(user, match.group(1)))
+            return
+        if path == API_PREFIX + "/community/profile" and method in ("GET", "PATCH"):
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.community_profile(user, user["id"]))
+            else:
+                self._data(studio.update_community_profile(user, str(body.get("bio", ""))))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/profiles/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_profile(user, match.group(1)))
+            return
+        if method == "POST" and path == API_PREFIX + "/community/files":
+            user = self._user(("LEARNER",))
+            self._data(studio.upload_community_file(user, body), 201)
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/files/([A-Za-z0-9-]+)", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_file(user, match.group(1)))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/members", path)
+        if method == "GET" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.community_members(user, match.group(1)))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/members/([A-Za-z0-9-]+)/follow", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            follow = body.get("follow", True)
+            if not isinstance(follow, bool):
+                raise APIError(400, "invalid_request", "follow must be true or false.")
+            self._data(studio.follow_community_member(user, match.group(1), match.group(2), follow))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/chat", path)
+        if match:
+            user = self._user(("LEARNER",))
+            if method == "GET":
+                self._data(studio.community_chat(user, match.group(1)))
+            elif method == "POST":
+                self._data(studio.community_chat(user, match.group(1), body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for community chat.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/direct-messages/([A-Za-z0-9-]+)", path)
+        if match:
+            user = self._user(("LEARNER",))
+            community_id, peer_id = match.groups()
+            community_id = parse_qs(query).get("community_id", [community_id])[0]
+            if method == "GET":
+                self._data(studio.direct_messages(user, peer_id, community_id))
+            elif method == "POST":
+                self._data(studio.direct_messages(user, peer_id, community_id, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for direct messages.")
+            return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/join", path)
         if method == "POST" and match:
             user = self._user(("LEARNER",))
@@ -372,6 +543,32 @@ class Handler(BaseHTTPRequestHandler):
                 self._data(studio.create_discussion(user, match.group(1), body), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for discussions.")
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/communities/([A-Za-z0-9-]+)/discussions/([A-Za-z0-9-]+)", path)
+        if method == "PATCH" and match:
+            user = self._user(("LEARNER",))
+            self._data(studio.edit_discussion(user, match.group(2), body))
+            return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/community/posts/([A-Za-z0-9-]+)/(comments|likes|reposts)", path)
+        if match:
+            user = self._user(("LEARNER",))
+            post_id, action = match.groups()
+            if action == "comments":
+                if method == "GET":
+                    self._data(studio.community_post_comments(user, post_id))
+                elif method == "POST":
+                    self._data(studio.community_post_comments(user, post_id, body), 201)
+                else:
+                    raise APIError(405, "method_not_allowed", "This method is not supported for post comments.")
+            elif action == "likes" and method == "POST":
+                liked = body.get("liked", True)
+                if not isinstance(liked, bool):
+                    raise APIError(400, "invalid_request", "liked must be true or false.")
+                self._data(studio.react_to_community_post(user, post_id, liked))
+            elif action == "reposts" and method == "POST":
+                self._data(studio.repost_community_post(user, post_id, body), 201)
+            else:
+                raise APIError(405, "method_not_allowed", "This method is not supported for this post action.")
             return
         if path == API_PREFIX + "/live-sessions":
             user = self._user(("LEARNER",)) if method == "POST" else self._optional_user()
@@ -447,6 +644,10 @@ class Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == API_PREFIX + "/curiosity/questions":
             user = self._user(("LEARNER",))
             self._data(curiosity.ask(user, body, _TUTOR), 201)
+            return
+        if method == "POST" and path == API_PREFIX + "/curiosity/untangle":
+            user = self._user(("LEARNER",))
+            self._data(curiosity.untangle(user, body, _TUTOR), 201)
             return
         if method == "GET" and path == API_PREFIX + "/curiosity/questions":
             user = self._user(("LEARNER",))

@@ -1,0 +1,17 @@
+{
+  "id": "/workspace",
+  "name": "LearnMate Learning Studio",
+  "short_name": "LearnMate",
+  "description": "Learn, practise, and build real-world skills with LearnMate.",
+  "start_url": "/workspace",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f6fb",
+  "theme_color": "#f5f6fb",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/assets/learnmate-app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/learnmate-app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -43,6 +43,15 @@ class Settings:
     request_rate_per_minute: int = int(os.getenv("REQUEST_RATE_PER_MINUTE", "120"))
     webrtc_turn_url: str = os.getenv("WEBRTC_TURN_URL", "")
     webrtc_turn_shared_secret: str = os.getenv("WEBRTC_TURN_SHARED_SECRET", "")
+    tally_form_url: str = os.getenv("TALLY_FORM_URL", "")
+    tally_signing_secret: str = os.getenv("TALLY_SIGNING_SECRET", "")
+    slack_feedback_webhook: str = os.getenv("SLACK_FEEDBACK_WEBHOOK", "")
+    airtable_pat: str = os.getenv("AIRTABLE_PAT", "")
+    airtable_base_id: str = os.getenv("AIRTABLE_BASE_ID", "")
+    airtable_feedback_table: str = os.getenv("AIRTABLE_FEEDBACK_TABLE", "LearnMate Feedback")
+    airtable_upload_table: str = os.getenv("AIRTABLE_UPLOAD_TABLE", "Learning Upload Index")
+    vapi_public_key: str = os.getenv("VAPI_PUBLIC_KEY", "")
+    vapi_assistant_id: str = os.getenv("VAPI_ASSISTANT_ID", "")
 
 
 settings = Settings()

@@ -13,7 +13,9 @@ This implementation picks a small local stack because the supplied prompt left a
 | AI | Mock provider by default; OpenAI-compatible adapter | Provider interface for LLM and reviewer |
 | Jobs, cache, vectors, files | Interfaces and relational records only | Queue, cache, vector store, and object storage adapters |
 
-The local server is intentionally single-node. SQLite, in-memory rate limits, and a threaded HTTP server are not presented as a horizontally scalable production topology.
+The local server is intentionally single-node. SQLite, in-memory rate limits, and a threaded HTTP server are not presented as a horizontally scalable production topology. Shared science retrieval uses the `learning_materials_fts` FTS5 index with BM25 ranking, combined through reciprocal-rank fusion with field-weighted lexical matches. Subject intent filters candidates before ranking. The selected records' summaries, explanations, and structured equations/examples are passed to the answer model as untrusted evidence, and the query-to-record ranks are logged. Migration `013_science_full_text_search.sql` builds and maintains the index as materials are inserted, updated, or withdrawn. This is sparse hybrid RAG; it does not require an embedding API or fine-tune model weights. The tutor can optionally search relevant excerpts from the signed-in learner's own PDF vault. That owner-scoped chunk retrieval is disabled unless the learner turns on “Search my PDF vault”; relevant excerpts are sent with that question to the configured AI provider and are logged by chunk ID. Private uploads are never added to the shared science library by this path. The tutor can also fall back to Wikipedia's public API when local science retrieval is weak and no relevant private PDF excerpt is available. It caches only short article extracts in `training_temp` for 24 hours, deletes expired rows during lookups, and can reuse matching extracts. Learner questions are sent to Wikipedia for this lookup; excerpts are untrusted, marked unverified, and are never used to fine-tune model weights.
+
+`learnmate/data/science_definitions.json` is a separate, originally authored glossary for middle/high-school Biology, Chemistry, and Physics. Each entry carries standard subject keywords, equations where useful, and common concept checks. Startup seeds its entries into the existing `learning_materials` catalog with `original_glossary_unverified` status. The FTS5 and field-weighted ranks use its terms, definitions, structured content, and explanations. This glossary is not copied from the local textbook folder and should receive editorial fact-checking before its status is upgraded. The RAG evaluation set is a benchmark, not a source corpus, and the Biology SQL-generation prompts are held out until normalized and fact-checked.
 
 ## 2. Component diagram
 
@@ -68,7 +70,7 @@ sequenceDiagram
   end
 ```
 
-The mock tutor is deliberately not an answer verifier. The browser and API preserve `unverified` status unless a configured reviewer model explicitly approves the response. The API currently supplies no trusted course excerpts to the reviewer; course-aware RAG is a later step.
+The mock tutor is deliberately not an answer verifier. The browser and API preserve `unverified` status unless a configured reviewer model explicitly approves the response. Retrieved science excerpts are included in generation and reviewer context; private PDF excerpts are only included when the learner explicitly enables their private search.
 
 ## 4. Data model and ER diagram
 
@@ -117,7 +119,7 @@ erDiagram
   USERS ||--o{ AUDIT_LOGS : acts
 ```
 
-`migrations/001_initial.sql` and `migrations/002_curiosity.sql` define foreign keys, cascade behavior for user-owned records, uniqueness constraints, role/state checks, and indexes for sessions, goals, conversations, reading events, curiosity history, room messages, and audit lookup. Curiosity question text and generated answers are retained against the learner account. Data retention and deletion workflows are not yet implemented; define them before production use.
+Numbered migrations define foreign keys, cascade behavior for user-owned records, uniqueness constraints, role/state checks, and indexes for sessions, goals, conversations, reading events, curiosity history, room messages, audit lookup, and the expiring `training_temp` web-reference cache. Curiosity question text and generated answers are retained against the learner account. Temporary web extracts expire after 24 hours; the local database still needs a persistent-store and broader user-data deletion policy before production use.
 
 ## 5. Authentication and permission matrix
 
@@ -161,7 +163,12 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | POST | `/focus/sessions` | Learner | Implemented |
 | PATCH | `/focus/sessions/{session_id}` | Session owner | Implemented |
 | POST | `/ai/tutor/messages` | Learner | Implemented; verification status included |
+| POST | `/ai/tutor/messages/{message_id}/subject-feedback` | Assistant-answer owner | Stores a curator signal about significance ordering; does not automatically train the model |
 | GET | `/ai/tutor/conversations/{conversation_id}/retrievals` | Conversation owner | Implemented; exact query-to-source provenance |
+| GET, DELETE | `/ai/training/contributions[/{id}]` | Learner | Own opt-in contribution status and withdrawal |
+| GET, PATCH | `/admin/ai-training/contributions[/{id}]` | Admin | Review queue, source inspection, approve for shared retrieval, or reject |
+| GET, PATCH | `/admin/ai-training/examples[/{id}]` | Admin | Review contributed prompt/response pairs |
+| GET | `/admin/ai-training/export`, `/admin/ai-training/subject-feedback` | Admin | Export only approved JSONL candidates and inspect hierarchy feedback |
 | GET | `/learning/resources`, `/learning/resources/{material_id}` | Public catalog | Implemented; subject/topic-filtered dataset library |
 | GET | `/learning/dataset-status` | Public catalog | Implemented; reports imported and held-for-review records |
 | GET | `/learning/illustrations` | Public catalog | Implemented; source-linked diagram board listing |
@@ -170,11 +177,25 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | POST | `/curiosity/articles/{article_id}/events` | Learner | Implemented; view/save/unsave |
 | GET, PATCH | `/curiosity/preferences` | Learner | Implemented; personal recommendations default off |
 | GET, POST | `/curiosity/questions` | Learner | Implemented; asks, history, and solution deck |
+| POST | `/curiosity/untangle` | Learner | Dedicated Curiosity answer API; direct-question tutoring and relevant follow-up context |
 | POST | `/curiosity/questions/{question_id}/feedback` | Question owner | Implemented |
+| GET | `/communities` | Public; age-filtered when signed in | General and subject servers |
+| POST | `/communities/{community_id}/join` | Learner | Join an age-eligible server |
+| GET, POST | `/communities/{community_id}/discussions` | Server member | Group posts with @mentions and signed attachments |
+| GET | `/communities/{community_id}/members` | Server member | Age-compartmented list with public profiles |
+| GET, POST | `/communities/{community_id}/chat` | Server member | Group chat, refreshed by the browser every 3 seconds |
+| GET, POST | `/communities/{community_id}/direct-messages/{user_id}` | Same age-group members | Private one-to-one messages within a shared server |
+| GET, PATCH | `/community/profile` | Learner | Own public community handle and bio |
+| GET | `/community/profiles/{user_id}` | Learner sharing a server | Public profile without email or login data |
+| GET, POST | `/community/devices` | Learner | Register a browser device's P-256 signing key |
+| DELETE | `/community/devices/{device_id}` | Device owner | Revoke a device signing key |
+| POST | `/community/files` | Server member | HTTPS upload with signature, type, size, and hash checks |
+| GET | `/community/files/{file_id}` | Eligible server member or DM participant | Verify content hash, then return attachment data |
 | GET | `/communities/rooms` | Public; age-filtered when signed in | Implemented |
 | GET, POST | `/communities/rooms/{room_id}/messages` | Age-eligible learner | Implemented; persisted room conversation |
 | POST | `/communities/messages/{message_id}/report` | Signed-in learner | Implemented; hides post pending review |
-| `/guardians`, `/educators`, `/subjects`, `/assessments`, `/quizzes`, `/challenges`, `/live-sessions`, `/transcripts`, `/certificates`, `/career`, `/marketplace`, `/notifications` | Role/resource policies | Planned |
+| `/career/simulations`, `/career/simulations/{id}/attempts`, `/career/portfolio`, `/career/credentials/{id}` | Public scenario catalog; optional guest practice; signed-in attempts, XP, skill portfolio, and learner-owned practice badges | Implemented in SQLite migration 014 |
+| `/guardians`, `/educators`, `/subjects`, `/assessments`, `/quizzes`, `/challenges`, `/live-sessions`, `/transcripts`, `/certificates`, `/marketplace`, `/notifications` | Role/resource policies | Planned |
 
 Validation, request size limits, JSON envelopes, and per-client rate limiting are in the HTTP adapter. Cursor pagination, filtering/sorting conventions, idempotency keys for payment-like actions, OpenAPI generation, and granular resource policy middleware remain to be added before a larger catalog or multi-service deployment.
 
@@ -287,7 +308,7 @@ Subject guides should have a stable template: how to preview a topic, prerequisi
 
 ## 13. Communities, educator services, and sessions
 
-Communities use age compartments, explicit membership, and discussion records. Curiosity chat rooms are a separate, already implemented teen-only feature with message reporting and a basic contact-detail hold. A production community should add reply records, block/mute controls, moderator queue and response SLAs, rate limits per member, and clear content retention controls. Never use community answers to train a shared model without a separate, revocable opt-in and a privacy review.
+Social communities use age compartments, explicit membership, group posts, server chat, public handles, profiles, @mentions, and one-to-one DMs. Community files stay outside the public web root and use authenticated HTTPS. Each upload includes an ECDSA P-256 device signature over its metadata and SHA-256 hash; the API verifies it at upload and rechecks the file hash when it is read. This establishes integrity and browser-key continuity, not hardware-backed device identity or malware scanning. Unattached uploads expire after one hour. Render's filesystem is ephemeral; use durable private object storage and malware scanning before treating this as production file storage. Plain FTP/FTPS is not exposed because it would require a separately managed file-transfer service; the same HTTPS API enforces account and server membership. Chat currently polls instead of using WebSockets. Curiosity chat rooms are a separate teen-only feature with message reporting and a basic contact-detail hold. A production community should add block/mute controls, staffed moderation, member rate limits, and deletion controls. Never use community content to train a shared model without separate, revocable consent and a privacy review.
 
 Teacher/tutor discovery should be a verified directory: educator credentials and subjects, learner level, availability, language, price if applicable, guardian visibility for minors, booking request, cancellation, and post-session feedback. The present schema has role and marketplace groundwork but no tutor directory, verification workflow, booking, payment, or tutor messaging product. Keep those views feature-gated until those services exist.
 
@@ -335,6 +356,12 @@ The deployed reference catalog is generated from `dataset/chemistry_educational_
 
 The supplied `k12_biology_sql_dataset.json` contains 1,000 prompt/completion examples, mostly schema-generation instructions and generated SQL/database blueprints rather than consistent biology lesson records. Its import status is exposed by the API as `needs_review`, and those examples are excluded from tutor retrieval, resources, and quiz sources until they can be normalized and reviewed. The older curated Biology answer and existing guide/lab catalog remain available separately.
 
+### Cross-subject intent and contribution refinement
+
+Tutor queries run through a versioned significance planner before retrieval. It ranks Biology, Chemistry, and Physics from explicit cues and a learner's optional subject selection, retrieves in that order, and asks the tutor to explain the primary subject first in plain language. A biological process can lead with biological purpose and then its relevant chemical or physical mechanism. Physics questions such as quantum mechanics remain physics-led; the planner omits a domain that the question marks as unrelated. The ranked plan and retrieval method are stored with the tutor trace. Learners can rate the order; these ratings are a curator signal and do not change model weights or automatically rewrite the classifier.
+
+PDFs stay private by default. An owner may opt in to a specific PDF and future response notes; the API records that consent in `ai_training_contributions`. Until an admin reviewer approves a contribution, it is not part of shared retrieval. Approval adds a reviewed, source-attributed record to `learning_materials`; withdrawal disables that record and scrubs its pending fine-tuning candidates. Consented question-and-response notes are stored as pending rows in `ai_training_examples` and need separate admin review before appearing in the JSONL export. These are candidate supervised examples, not automatic model training. Admin-only review/export endpoints and the **AI review** workspace tab use the `ADMIN` role; public registration cannot assign this role. Learner status and withdrawal endpoints are user-scoped.
+
 `learning_materials` stores normalized subject/topic, explanation, key terms, equations, worked examples, misconceptions, comprehension checks, safety notes, and source metadata. Tutor retrieval ranks topic/title/summary matches and returns the matching references with an unverified label. Dataset-backed quiz preparation loads the selected resource into the existing source-note quiz flow; generated choices are still drafts. `POST /learning/illustrations/generate` creates a stored, declarative concept map from a selected resource or learner notes and does not generate or validate new scientific claims. Resources and dataset import status are exposed through `GET /learning/resources`, `GET /learning/resources/{id}`, and `GET /learning/dataset-status`.
 
 Tutor retrieval is linked to the learner’s exact question and assistant message by `ai_retrieval_queries`, with ranked `learning_materials` in `ai_retrieval_sources`. `GET /ai/tutor/conversations/{id}/retrievals` is user-scoped and returns this history, including the original question, retrieval text, rank, relevance score, method version, and source status. This keeps answer provenance durable even if the UI is refreshed. The diagram board is served by `GET /learning/illustrations` and presents source-linked cards in the existing Study Studio.
@@ -363,6 +390,9 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 | `lab_runs` | One learner and one lab | Prediction, observation, explanation journal |
 | `learning_documents` | One learner | PDF metadata, private storage key and extracted text/status |
 | `document_responses` | One learner and owned document | Page/prompt context, response, lexical insight payload |
+| `ai_training_contributions` | One learner and owned document | Explicit consent, review state, and optional shared-retrieval pointer |
+| `ai_training_examples` | One consented contribution and response | Pending/approved prompt-completion examples for future supervised fine-tuning |
+| `ai_tutor_plan_feedback` | One learner and assistant message | Learner's significance-order feedback for curator review |
 | `generated_artifacts` | One learner | Five saved learning-view types and verification state |
 | `assessments`, `questions` | Shared assessment catalog | Quiz definitions and server-side answer keys |
 | `quiz_attempts`, `quiz_responses` | One learner attempt | Score and submitted response history |
@@ -378,3 +408,11 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 Keep the HTTP request path small. Upload/API handlers validate and write a job record, then a worker scans/extracts, chunks by page, attaches owner/course ACL metadata, stores embeddings and source offsets, and marks extraction status. Tutor generation retrieves only ACL-filtered chunks, returns citations with each claim, and sends the draft plus retrieved excerpts to an independent reviewer. Store prompt/model version, source IDs, reviewer outcome, and answer revision; do not store hidden chain-of-thought. Return a transparent status and citations to the client. Quiz/artifact jobs follow the same draft → deterministic validation → reviewer → learner preview flow. Community verification remains a separate human/community signal.
 
 Recommended production services: React static hosting or CDN; Python ASGI API; PostgreSQL; private object storage; Redis-backed rate limiting/cache; background queue and workers; managed secrets; observability and audit log; optional WebSocket gateway; vector search behind row-level/ACL filters. Migrate in that order only when traffic and product ownership justify the operational cost. Local SQLite is appropriate for the current single-instance prototype.
+
+## 18. Installation and release pipeline
+
+The Android path is an installable same-origin PWA at `/workspace`. `static/manifest.webmanifest` sets the standalone launch surface and feature shortcuts. The service worker caches the app shell and static bundles only; all `/api/` calls remain network-only so private learner and account data are not silently cached on shared devices. PWA install and icons are served by the existing Python static handler.
+
+The Windows path packages `desktop/launcher.py` and the Python API into a self-contained x64 PyInstaller directory, then builds a per-user Inno Setup executable. The PowerShell launcher provisions a random local JWT secret and stores SQLite under `%LOCALAPPDATA%\LearnMate`; application source and user data remain separate. Windows releases are built from tags by `.github/workflows/installers.yml`; `scripts/build-windows.ps1` is the local equivalent and `scripts/install.ps1` / `scripts/install.sh` are source checkout setup helpers. The portable ZIP accompanies each installer. Signed code-signing credentials are not configured, so Windows SmartScreen may show the standard publisher warning until the owner adds a signing certificate to CI.
+
+GitHub Actions validates the React build, Python syntax, PWA manifest/service worker, and installer source. Tagged Windows release builds run on Windows with pinned major language runtimes and publish their artifacts to GitHub Releases. Render continues deploying the hosted web application from `main`; local Windows installs use a bundled server instead. The PWA, local desktop package, and Render service share the same React workspace and Python route handlers.

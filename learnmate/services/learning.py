@@ -130,7 +130,22 @@ def complete_lesson(user_id: str, lesson_id: str) -> Dict[str, Any]:
         connection.execute("UPDATE course_enrollments SET progress=? WHERE user_id=? AND course_id=?", (progress, user_id, lesson["course_id"]))
         if inserted:
             connection.execute("UPDATE learner_profiles SET xp=xp+25 WHERE user_id=?", (user_id,))
-        return {"lesson_id": lesson_id, "completed": True, "course_progress": progress, "xp_awarded": 25 if inserted else 0}
+            connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", (str(uuid.uuid4()), user_id, "first_lesson"))
+        certificate = connection.execute("SELECT id FROM certificates WHERE user_id=? AND course_id=?", (user_id, lesson["course_id"])).fetchone()
+        if total > 0 and done == total:
+            if not certificate:
+                connection.execute("INSERT OR IGNORE INTO certificates(id,user_id,course_id) VALUES(?,?,?)", ("cert-" + uuid.uuid4().hex, user_id, lesson["course_id"]))
+                certificate = connection.execute("SELECT id FROM certificates WHERE user_id=? AND course_id=?", (user_id, lesson["course_id"])).fetchone()
+            connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", (str(uuid.uuid4()), user_id, "course_complete"))
+        return {"lesson_id": lesson_id, "completed": True, "course_progress": progress, "xp_awarded": 25 if inserted else 0, "certificate_id": certificate["id"] if certificate else None}
+
+
+def course_certificate(user_id: str, course_id: str) -> Dict[str, Any]:
+    with db() as connection:
+        row = connection.execute("SELECT c.id,c.issued_at,course.title AS course_title,u.display_name FROM certificates c JOIN courses course ON course.id=c.course_id JOIN users u ON u.id=c.user_id WHERE c.user_id=? AND c.course_id=?", (user_id, course_id)).fetchone()
+        if not row:
+            raise LookupError("Complete every course lesson to earn its certificate.")
+        return dict(row)
 
 
 def enroll(user_id: str, course_id: str) -> Dict[str, Any]:
@@ -179,4 +194,8 @@ def finish_focus(user_id: str, session_id: str, state: str) -> Dict[str, Any]:
                 streak += 1
                 day -= timedelta(days=1)
             connection.execute("UPDATE learner_profiles SET streak_days=? WHERE user_id=?", (streak, user_id))
+            if streak >= 3:
+                connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", (str(uuid.uuid4()), user_id, "three_day_streak"))
+            if streak >= 7:
+                connection.execute("INSERT OR IGNORE INTO achievements(id,user_id,badge_key) VALUES(?,?,?)", (str(uuid.uuid4()), user_id, "seven_day_streak"))
         return dict(row)

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "installCommand": "npm install --prefix frontend",
+  "buildCommand": "npm run build --prefix frontend && node scripts/build-vercel.mjs",
+  "outputDirectory": "vercel-output",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://learnmate-ai-fullstack.onrender.com/api/:path*"
+    }
+  ]
+}

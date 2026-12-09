@@ -8,7 +8,7 @@ from .security import password_hash
 
 def seed() -> None:
     with db() as connection:
-        subjects = [("design", "Product design", "#7067f0"), ("science", "Data science", "#55b6a4"), ("writing", "Writing", "#e4a75b")]
+        subjects = [("design", "Product design", "#7067f0"), ("science", "Data science", "#55b6a4"), ("writing", "Writing", "#e4a75b"), ("biology", "Biology", "#72ad8d"), ("physics", "Physics", "#6489c5"), ("chemistry", "Chemistry", "#d77770")]
         connection.executemany("INSERT OR IGNORE INTO subjects(id,name,color) VALUES(?,?,?)", subjects)
         courses = [
             ("course-design", "design", "Designing for people", "Learn to turn a messy problem into a thoughtful product experience.", "Intermediate", 155, 13, 99),

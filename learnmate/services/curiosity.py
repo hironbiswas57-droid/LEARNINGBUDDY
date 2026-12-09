@@ -87,7 +87,7 @@ def preferences(user: Dict[str, Any], enabled: Optional[bool] = None) -> Dict[st
         return {"recommendations_enabled": bool(row[0]), "scope": "Only this learner's own reading, saves, and article-specific answer feedback."}
 
 
-def ask(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict[str, Any]:
+def _untangle(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict[str, Any]:
     question = str(data.get("question", "")).strip()
     if not question or len(question) > 2000:
         raise ValueError("Ask a question of 1 to 2000 characters.")
@@ -96,7 +96,7 @@ def ask(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict
         with db() as connection:
             if not connection.execute("SELECT 1 FROM research_articles WHERE id=? AND is_active=1", (article_id,)).fetchone():
                 raise ValueError("Choose a research note from the curiosity library.")
-    result = tutor.reply(user, question, data.get("conversation_id"))
+    result = tutor.reply(user, question, data.get("conversation_id"), mode="curiosity")
     deck = {
         "start_here": "Name the part you want to understand, then compare it with the explanation below.",
         "explanation": result["answer"],
@@ -106,7 +106,17 @@ def ask(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict
     item_id = str(uuid.uuid4())
     with db() as connection:
         connection.execute("INSERT INTO curiosity_questions(id,user_id,article_id,conversation_id,prompt,answer,solution_deck,verification_status) VALUES(?,?,?,?,?,?,?,?)", (item_id, user["id"], article_id, result["conversation_id"], question, result["answer"], json.dumps(deck), result["verification"]["status"]))
-    return {"id": item_id, "conversation_id": result["conversation_id"], "question": question, "answer": result["answer"], "verification": result["verification"], "solution_deck": deck}
+    return {"id": item_id, "conversation_id": result["conversation_id"], "question": question, "answer": result["answer"], "verification": result["verification"], "subject_plan": result.get("subject_plan", {}), "reading_links": result.get("reading_links", []), "solution_deck": deck}
+
+
+def ask(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict[str, Any]:
+    """Backward-compatible route for saved curiosity questions."""
+    return _untangle(user, data, tutor)
+
+
+def untangle(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) -> Dict[str, Any]:
+    """Dedicated handler for the Curiosity Untangle API."""
+    return _untangle(user, data, tutor)
 
 
 def history(user: Dict[str, Any]) -> list:
