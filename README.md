@@ -2,6 +2,23 @@
 
 LearnMate pairs its existing illustrated landing page with a React learning workspace and a Python API. The workspace brings together structured answers, curiosity discovery, study groups, guided practice, PDFs, quizzes, and five active-study views.
 
+## The problem we are solving
+
+### Detailed problem statement
+
+College students preparing for semester or annual assessments often have to move among textbooks, PDFs, and class notes while keeping up with ongoing classes. The challenge is not syllabus length alone. Learners may have difficulty finding what they need, deciding what deserves attention, revising ideas coherently, and seeing how a concept applies outside an exam or textbook. When these tasks compete for time, students can experience a gap between book-based learning and the practical questions, decisions, and problems they encounter in everyday life. LearnMate treats this as a focused design opportunity: understand one student group in one recurring study situation before deciding what support would help.
+
+The project is also concerned with relevance in a changing world. Students need opportunities to connect subject knowledge to familiar examples, experiments, current problems, and possible future skills. A definition or formula can feel remote when learners cannot see what it explains, where it is useful, or how it relates to another subject. Those connections should be selected carefully: begin with the subject that best explains the question, then add a supporting perspective only when it makes the idea clearer. Cross-subject references should make understanding more intuitive, not add technical detail for its own sake.
+
+Attention and active thinking are further design considerations. The project’s starting hypothesis is that a stream of short, low-effort content—including AI-generated material that supplies answers without inviting thought—can make sustained academic engagement harder. Treat this as a hypothesis, not a finding about every student. The opportunity is to use technology in ways that ask learners to predict, brainstorm, test, explain, and reflect. AI should help make a topic approachable, provide a useful next step, or connect a learner to relevant material; it should not silently replace the learner’s reasoning or present uncertain information as established fact.
+
+The available assignment material frames a narrow research starting point: college students managing study preparation around upcoming assessments while moving among books, PDFs, and notes. It also calls for direct observation, at least two participant interviews with permission, three evidence-based observations, and two short exact participant quotes. The video’s opening narration is research framing, not a participant statement; visual setups alone do not establish what interviewees said, did, or consented to. Therefore, the assignment evidence must be transcribed and checked before any specific difficulty, quote, or pattern is described as a finding. With a small interview sample, any emerging pattern remains preliminary and should not be generalized to all learners.
+
+The problem statement should remain solution-neutral: **College students preparing for upcoming assessments need a manageable way to locate, organize, and make sense of their study materials during ongoing classes, because fragmented preparation can make it harder to revise with confidence and connect concepts to their use beyond the exam.** This wording is a research hypothesis until participant evidence verifies the need and its consequences. A guiding question is: **How might we help these students make assessment preparation clearer and more connected to real use, while preserving their time, attention, and ownership of the learning process?**
+
+LearnMate’s product direction explores possible responses through short timed brainstorming, hands-on problem-based labs, interactive graphs and diagrams, quick quizzes, small achievement badges, supportive streaks, and live or offline group sessions. These are concept directions to investigate, not assumptions that one app or feature will solve the problem. Early concepts should be meaningfully different, sketched simply, and compared against what participants actually need. The goal is practical, engaging learning that strengthens a student’s ability to think and apply ideas—not more content for its own sake.
+
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
@@ -110,6 +127,11 @@ LEARNINGBUDDY/
 ## Prototype boundaries
 
 Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The landing page remains intact; its showcase interactions remain browser-side demonstrations. The service is a single-node MVP using SQLite and in-memory rate limiting. Render's free service has ephemeral storage, so learner records and PDF bytes can disappear on restart/redeploy; use managed PostgreSQL and private object storage before collecting real learner data. The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
+
+### Repository forks and fork owners
+
+GitHub currently reports **3 public forks** of LearnMate (checked 2026-12-10). The owners and names of those fork repositories are shown in GitHub’s live [fork list](https://github.com/hironbiswas57-droid/LEARNINGBUDDY/forks). That page stays current as people create or remove forks; a fixed list copied into this README could quickly become outdated. Forking is separate from contributing changes upstream: proposed changes can be sent to this repository through a pull request.
+
 
 ## Docker
 
