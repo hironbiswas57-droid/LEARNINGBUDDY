@@ -1,8 +1,6 @@
 name: Fork permission request
 description: Ask the LearnMate owner for approval before creating a fork.
 title: "[Fork permission]: "
-labels:
-  - fork-permission-request
 assignees:
   - hironbiswas57-droid
 body:
