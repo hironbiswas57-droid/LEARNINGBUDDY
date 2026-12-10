@@ -133,6 +133,12 @@ Authentication, learner records, course progress, curation feedback, lab notes, 
 GitHub currently reports **3 public forks** of LearnMate (checked 2026-12-10). The owners and names of those fork repositories are shown in GitHub’s live [fork list](https://github.com/hironbiswas57-droid/LEARNINGBUDDY/forks). That page stays current as people create or remove forks; a fixed list copied into this README could quickly become outdated. Forking is separate from contributing changes upstream: proposed changes can be sent to this repository through a pull request.
 
 
+## Fork permission requests
+
+Use GitHub's **New issue → Fork permission request** form to ask the owner before forking. The form assigns the request to the repository owner, so GitHub sends its normal assignment notification (email delivery follows the owner's GitHub notification settings).
+
+GitHub does not provide a workflow hook that can pause a fork attempt and request approval first. The `.github/workflows/fork-owner-notification.yml` workflow logs an issue assigned to the owner **after** a fork has been created; it is an audit alert, not pre-approval. To block forks entirely, the owner must turn off **Settings → General → Features → Allow forking**. GitHub applies that setting to everyone; it cannot selectively allow only approved contributors or collaborators to fork. Collaborators with write access can work on branches in the source repository instead.
+
 ## Docker
 
 The supplied Dockerfile runs the same combined frontend and API:
