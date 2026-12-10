@@ -1,0 +1,41 @@
+name: Fork permission request
+description: Ask the LearnMate owner for approval before creating a fork.
+title: "[Fork permission]: "
+labels:
+  - fork-permission-request
+assignees:
+  - hironbiswas57-droid
+body:
+  - type: markdown
+    attributes:
+      value: "Submitting this request does not grant permission. Please wait for the repository owner to reply before proceeding."
+  - type: input
+    id: github_handle
+    attributes:
+      label: GitHub username
+      description: Your GitHub account that would create the fork.
+      placeholder: "@username"
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Why do you need a fork?
+      description: Describe the work you plan to do and whether a branch or pull request would work instead.
+      placeholder: "I would like to..."
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: Planned changes
+      description: List the files, features, or fixes you expect to work on.
+    validations:
+      required: true
+  - type: checkboxes
+    id: acknowledgement
+    attributes:
+      label: Acknowledgement
+      options:
+        - label: I will wait for written approval before forking this repository.
+          required: true
