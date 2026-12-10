@@ -1,0 +1,43 @@
+name: Notify owner about repository forks
+
+on:
+  fork:
+
+permissions:
+  issues: write
+
+jobs:
+  notify-owner:
+    name: Create owner notification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record fork event and notify owner
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fork = context.payload.forkee;
+            const source = context.payload.repository;
+            const owner = context.repo.owner;
+
+            const title = `Fork created: ${fork.full_name}`;
+            const body = [
+              "GitHub reports that this repository was forked.",
+              "",
+              "**This notification is post-fork.** GitHub does not provide a pre-fork approval hook.",
+              "",
+              `- Fork owner: @${fork.owner?.login || "unknown"}`,
+              `- Fork repository: [${fork.full_name}](${fork.html_url})`,
+              `- Source repository: [${source.full_name}](${source.html_url})`,
+              "",
+              "Review this request and contact the fork owner if approval was expected first."
+            ].join("\n");
+
+            const issue = await github.rest.issues.create({
+              owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              assignees: [owner]
+            });
+
+            core.info(`Created owner-assigned fork notification: ${issue.data.html_url}`);
