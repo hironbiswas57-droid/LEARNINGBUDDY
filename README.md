@@ -23,6 +23,22 @@ LearnMate’s product direction explores possible responses through short timed 
 
 Explore the [interactive research atlas](docs/research/index.html) for the survey snapshot, anonymized persona synthesis, Assignment 1 themes, Assignment 2 interview guide, interactive problem mind map, proposed AI system design, empathy map, and ecosystem iceberg. The pack labels survey findings, participant-reported themes, and design hypotheses separately. It excludes raw persona PDFs and unverified quotations; four new Assignment 2 interview records were planned but were not present in the supplied materials. See [research evidence and privacy notes](docs/research/README.md).
 
+### Survey and research assets
+
+**Survey snapshot (46 responses)**
+
+![LearnMate survey results: respondent mix, reported study-answer issues, and learning-tool feedback](docs/research/assets/survey-results.png)
+
+[Open the original survey charts PDF](docs/research/assets/survey-charts-source.pdf) · [View the structured research data (JSON)](docs/research/research-data.json) · [Read evidence and privacy notes](docs/research/README.md)
+
+**Original team research boards**
+
+<a href="docs/research/assets/source-problem-mind-map.webp"><img src="docs/research/assets/source-problem-mind-map.webp" width="48%" alt="Problem mind map: study friction and learning needs"></a>
+<a href="docs/research/assets/source-system-design.webp"><img src="docs/research/assets/source-system-design.webp" width="48%" alt="LearnMate system design board"></a>
+<a href="docs/research/assets/source-ecosystem-board.webp"><img src="docs/research/assets/source-ecosystem-board.webp" width="70%" alt="LearnMate ecosystem iceberg board"></a>
+
+Select a board image to open it at full size. The [interactive research atlas](docs/research/index.html) includes interactive versions of the mind map, system design, anonymized empathy map, persona summaries, and ecosystem iceberg.
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
