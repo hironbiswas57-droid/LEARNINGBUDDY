@@ -165,6 +165,13 @@ class Handler(BaseHTTPRequestHandler):
             target = STATIC / "docs.html"
         elif path == "/architecture":
             target = ROOT / "docs" / "architecture.md"
+        elif path in ("/research", "/research/"):
+            target = ROOT / "docs" / "research" / "index.html"
+        elif path.startswith("/research/"):
+            research_root = (ROOT / "docs" / "research").resolve()
+            target = (research_root / path.removeprefix("/research/")).resolve()
+            if research_root not in target.parents:
+                raise APIError(404, "not_found", "File not found.")
         elif path == "/assets" or path.startswith("/assets/"):
             target = (ROOT / path.lstrip("/")).resolve()
             if ROOT.joinpath("assets").resolve() not in target.parents:

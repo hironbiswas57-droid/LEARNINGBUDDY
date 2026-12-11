@@ -19,6 +19,10 @@ The problem statement should remain solution-neutral: **College students prepari
 LearnMate’s product direction explores possible responses through short timed brainstorming, hands-on problem-based labs, interactive graphs and diagrams, quick quizzes, small achievement badges, supportive streaks, and live or offline group sessions. These are concept directions to investigate, not assumptions that one app or feature will solve the problem. Early concepts should be meaningfully different, sketched simply, and compared against what participants actually need. The goal is practical, engaging learning that strengthens a student’s ability to think and apply ideas—not more content for its own sake.
 
 
+## Research collection
+
+Explore the [interactive research atlas](docs/research/index.html) for the survey snapshot, anonymized persona synthesis, Assignment 1 themes, Assignment 2 interview guide, interactive problem mind map, proposed AI system design, empathy map, and ecosystem iceberg. The pack labels survey findings, participant-reported themes, and design hypotheses separately. It excludes raw persona PDFs and unverified quotations; four new Assignment 2 interview records were planned but were not present in the supplied materials. See [research evidence and privacy notes](docs/research/README.md).
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive, anonymized LearnMate research atlas with survey findings, personas, mind maps, system design, empathy map and ecosystem iceberg.">
+  <title>LearnMate Research Atlas</title>
+  <link rel="stylesheet" href="research.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to research atlas</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="LearnMate home"><span class="brand-mark">L</span><span>LearnMate <small>FIELD NOTES / 01—04</small></span></a>
+    <nav aria-label="Research links"><a href="README.md">Evidence notes</a><a href="https://github.com/hironbiswas57-droid/LEARNINGBUDDY/blob/main/README.md">Project README</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">RESEARCH ATLAS · ANONYMIZED WORKING SYNTHESIS</p>
+        <h1>Make the learning<br><em>friction visible.</em></h1>
+        <p class="lede">An interactive map of the survey, existing participant personas, and LearnMate’s evolving design hypotheses.</p>
+      </div>
+      <aside class="status-card"><span class="status-dot"></span><div><strong>Evidence status</strong><p>46 survey responses · 2 prior interviews reported · 4 persona syntheses</p><small>The four new Assignment 2 interviews are planned; their transcripts were not supplied.</small></div></aside>
+    </section>
+
+    <section class="metrics" aria-label="Survey snapshot">
+      <article><span>01 / SAMPLE</span><strong>46</strong><p>survey responses</p></article>
+      <article><span>02 / TOP REPORTED ISSUE</span><strong>56.5%</strong><p>selected irrelevant explanations</p></article>
+      <article><span>03 / ANSWER EXPERIENCE</span><strong>65.2%</strong><p>said answers felt too long</p></article>
+      <article><span>04 / SAMPLE MIX</span><strong>89.1%</strong><p>college student respondents</p></article>
+    </section>
+
+    <section class="atlas" aria-labelledby="atlas-heading">
+      <div class="section-head"><div><p class="eyebrow">EXPLORE THE SYSTEM</p><h2 id="atlas-heading">Research boards</h2></div><p>Select a board, then select any node to inspect its note and evidence label.</p></div>
+      <div class="toolbar" role="tablist" aria-label="Research boards">
+        <button class="tab active" role="tab" id="tab-mind" aria-selected="true" aria-controls="board" data-view="mind">Mind map</button>
+        <button class="tab" role="tab" id="tab-system" aria-selected="false" aria-controls="board" data-view="system">System design</button>
+        <button class="tab" role="tab" id="tab-empathy" aria-selected="false" aria-controls="board" data-view="empathy">Empathy map</button>
+        <button class="tab" role="tab" id="tab-iceberg" aria-selected="false" aria-controls="board" data-view="iceberg">Ecosystem iceberg</button>
+        <button class="tab" role="tab" id="tab-personas" aria-selected="false" aria-controls="board" data-view="personas">Personas</button>
+      </div>
+      <div class="board-tools">
+        <p id="view-description">What surrounds the moment a concept becomes unclear?</p>
+        <div class="tool-buttons">
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="zoom-reset" aria-label="Reset zoom">Fit</button><button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="expand-all">Show all details</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div id="board" class="board" role="tabpanel" aria-labelledby="tab-mind" tabindex="0">
+          <div id="diagram-stage" class="diagram-stage"><svg id="diagram" viewBox="0 0 1200 760" role="img" aria-label="Interactive research diagram"></svg></div>
+        </div>
+        <aside id="detail-panel" class="detail-panel" aria-live="polite">
+          <div class="detail-top"><span class="eyebrow">NODE NOTE</span><span id="evidence-pill" class="evidence-pill">Select a node</span></div>
+          <h3 id="detail-title">Explore a board</h3>
+          <p id="detail-text">Select a node to see its explanation, relationship, and evidence status.</p>
+          <div id="detail-source" class="detail-source"></div>
+          <div class="panel-hint">Use Tab to move between controls. Nodes can be opened with Enter or Space.</div>
+        </aside>
+      </div>
+      <div id="all-node-details" class="all-node-details" hidden></div>
+      <div id="iceberg-controls" class="iceberg-controls" hidden>
+        <button type="button" class="layer-filter active" data-layer="all">Whole iceberg</button><button type="button" class="layer-filter" data-layer="surface">Above water</button><button type="button" class="layer-filter" data-layer="deep">Below water</button>
+        <span>Below-water items are hypotheses about system conditions, not established causal findings.</span>
+      </div>
+      <div id="persona-cards" class="persona-cards" hidden></div>
+    </section>
+
+    <section class="source-boards" aria-labelledby="source-board-title">
+      <div class="section-head"><div><p class="eyebrow">ORIGINAL TEAM BOARDS</p><h2 id="source-board-title">Keep the source visible</h2></div><p>These are preserved as design references. The interactive boards above reorganize their ideas and mark evidence boundaries.</p></div>
+      <div class="source-board-grid">
+        <figure><img src="assets/source-problem-mind-map.webp" alt="Original team problem mind map showing resource overload, AI reliability and relevance themes"><figcaption>Problem mind map · concept board</figcaption></figure>
+        <figure><img src="assets/source-system-design.webp" alt="Original LearnMate system design board linking community, services, automation, and skills"><figcaption>LearnMate system design · concept board</figcaption></figure>
+        <figure><img src="assets/source-ecosystem-board.webp" alt="Original LearnMate ecosystem iceberg board with above-water services and below-water sustainability ideas"><figcaption>Ecosystem iceberg · concept board</figcaption></figure>
+      </div>
+      <p class="privacy-note">The source empathy board includes participant wording. The public interactive empathy synthesis uses paraphrases; direct quotations are omitted until wording, attribution, and consent are verified.</p>
+    </section>
+
+    <section class="survey-section" aria-labelledby="survey-title">
+      <div class="section-head"><div><p class="eyebrow">DESCRIPTIVE SNAPSHOT · N = 46</p><h2 id="survey-title">What learners reported</h2></div><p>Counts and shares transcribed from the supplied chart. App use can overlap.</p></div>
+      <div class="survey-grid">
+        <figure class="chart-card"><img src="assets/survey-results.png" alt="Survey chart: 41 college and 5 school respondents; top issues were irrelevant explanations 26, poor understanding 12, incorrect answers 8; 32 reported specific answers, 30 said answers were too long, and 32 said the tools were worth using."><figcaption>Survey-results chart supplied with Assignment 2.</figcaption></figure>
+        <div class="survey-note"><h3>Read with care</h3><ul><li>Respondents were mostly college students (41 of 46).</li><li>Irrelevant explanations were the most selected issue (26 of 46).</li><li>Answer specificity and answer length are separate self-reported measures.</li><li>Sampling date, recruitment, and representativeness are not documented in the supplied file.</li><li>Survey responses suggest where to investigate; they do not prove why a difficulty occurs or whether a product will fix it.</li></ul><a class="text-link" href="assets/survey-charts-source.pdf">Open the original survey charts PDF ↗</a></div>
+      </div>
+    </section>
+
+    <section class="research-plan">
+      <p class="eyebrow">NEXT EVIDENCE TO COLLECT</p><h2>Four new interviews are a plan, not a result.</h2>
+      <p>Assignment 2 defines four new independent participants and ten shared prompts. The assignment file says recordings and notes were pending. Add their anonymized, consented notes later, preserving the distinction between observed actions, participant statements, and interpretation.</p>
+      <a class="text-link" href="README.md">Read sources, methods and privacy notes ↗</a>
+    </section>
+  </main>
+  <footer><span>LEARNMATE · RESEARCH COLLECTION</span><span>Evidence first · hypotheses visibly labeled</span></footer>
+  <script src="research.js" defer></script>
+</body>
+</html>
