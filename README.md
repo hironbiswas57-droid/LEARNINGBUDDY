@@ -39,6 +39,48 @@ Explore the [interactive research atlas](docs/research/index.html) for the surve
 
 Select a board image to open it at full size. The [interactive research atlas](docs/research/index.html) includes interactive versions of the mind map, system design, anonymized empathy map, persona summaries, and ecosystem iceberg.
 
+## LearnMate user journey and quick guide
+
+[Open the editable flowchart in Figma FigJam](https://www.figma.com/board/8mAGUAPjo35mPszQVlaKPL). The flow below is also rendered here in the README for a quick overview.
+
+1. **Start on the landing page.** Choose **Continue as guest** to explore public features, or create an account/sign in to save learning and use personal workspace features.
+2. **Explore as a guest.** Browse curated answers, Curiosity articles, guides, labs, quizzes, and listed sessions. Sign in when prompted to save work or enter a restricted space.
+3. **Choose a study goal in the learner workspace.** Ask the AI Study Buddy, then review its structured explanation and source links. Continue with a quiz, lab, or visual study tool, and save notes or progress.
+4. **Use your study material.** In the PDF Vault, add a study PDF, review extracted notes, then build study views from that material.
+5. **Learn with others.** Open a community or live session, check the account and age requirements, and join when eligible. Take notes and return to your learning workspace afterward.
+
+```mermaid
+flowchart LR
+    start(["Open LearnMate"]) --> landing["Landing page"]
+    landing --> entry{"Choose an entry path"}
+    entry -->|"Explore first"| guest["Continue as guest"]
+    entry -->|"Save learning"| signin["Create account or sign in"]
+    guest --> guestSpace["Guest workspace"]
+    guestSpace --> browse["Browse public features"]
+    browse --> public["Answers, Curiosity, guides, labs, quizzes, sessions"]
+    public --> access{"Need saved work or restricted access?"}
+    access -->|"Keep browsing"| browse
+    access -->|"Yes"| signin
+    signin --> learner["Learner workspace"]
+    learner --> goal{"Choose a study goal"}
+    goal --> buddy["Ask the AI Study Buddy"]
+    buddy --> answer["Review structured answer and sources"]
+    answer --> practice["Try a quiz, lab, or visual tool"]
+    practice --> progress["Save notes and progress"]
+    progress --> learner
+    goal --> vault["Open the PDF Vault"]
+    vault --> upload["Add a study PDF"]
+    upload --> views["Review extracted notes and study views"]
+    views --> progress
+    goal --> community["Open a community or live session"]
+    community --> accessCheck{"Account and age eligible?"}
+    accessCheck -->|"Yes"| join["Join discussion or session"]
+    accessCheck -->|"Sign in needed"| signin
+    accessCheck -->|"Not eligible"| browse
+    join --> notes["Take notes and revisit learning"]
+    notes --> learner
+```
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
