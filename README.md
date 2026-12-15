@@ -81,6 +81,75 @@ flowchart LR
     notes --> learner
 ```
 
+## Persona storyboards and the LearnMate idea flow
+
+[Open the interactive FigJam board](https://www.figma.com/board/8mAGUAPjo35mPszQVlaKPL) to pan, zoom, and explore the editable diagrams. The persona stories below are illustrative paths based on four anonymized, team-prepared persona syntheses. They are not new interview findings, direct observations, or proven product outcomes.
+
+### Persona identity cards
+
+- **🙂 P1 · Catch-up and reliability seeker:** wants dependable explanations, a way to recover or organize missed notes, and a simple study flow.
+- **🤔 P2 · Concept-first learner:** wants to understand a concept before attempting coursework, with clear steps that support their own reasoning.
+- **🧐 P3 · Study and skill builder:** wants concise notes, faster discovery of relevant material, and fewer switches between study tools.
+- **😊 P4 · Structure and peer-learning seeker:** wants reminders, group study, visible progress, and affordable access to helpful tools.
+
+The emoji faces are symbolic profile markers, not participant likenesses or measured emotions. These profiles summarize the supplied persona documents; they are not the four planned new interviews.
+
+### How each persona could use LearnMate
+
+```mermaid
+flowchart TB
+    subgraph p1["P1 | Catch-up and reliability seeker"]
+        direction LR
+        p1Moment["Missed class; catching up"] --> p1Friction["Notes feel incomplete"] --> p1Features["Curated answers and PDF Vault"] --> p1Action["Organize notes; check sources"] --> p1Support["Designed support: study continuity"]
+    end
+    subgraph p2["P2 | Concept-first learner"]
+        direction LR
+        p2Moment["Mechanics coursework"] --> p2Friction["Dense answers; copying concern"] --> p2Features["AI Buddy structured answer"] --> p2Action["Try a quiz or guided lab"] --> p2Support["Designed support: concept understanding"]
+    end
+    subgraph p3["P3 | Study and skill builder"]
+        direction LR
+        p3Moment["Heavy workload; many materials"] --> p3Friction["Slow search; tool switching"] --> p3Features["PDF Vault and study views"] --> p3Action["Summarize; recall; practise"] --> p3Support["Designed support: manageable revision"]
+    end
+    subgraph p4["P4 | Structure and peer-learning seeker"]
+        direction LR
+        p4Moment["Competing tasks and goals"] --> p4Friction["Needs reminders and connection"] --> p4Features["Daily goals, communities, sessions"] --> p4Action["Plan; discuss; revisit"] --> p4Support["Designed support: steady participation"]
+    end
+```
+
+### How the research ideas map to app features
+
+This flow brings together the original problem mind map, system-design board, ecosystem board, and the team's learning directions. It marks the intended learner support; impact still needs to be tested with learners.
+
+```mermaid
+flowchart LR
+    gap["Fragmented study; concepts feel distant from real use"] --> goal["LearnMate: relevant, active, learner-led learning"]
+    goal --> understand["Understand"]
+    goal --> organize["Organize"]
+    goal --> apply["Apply"]
+    goal --> collaborate["Collaborate"]
+    goal --> continue["Continue"]
+    understand --> answer["AI Study Buddy and curated answer library"]
+    answer --> clarity["Structured explanations; visible sources and review status"]
+    organize --> vault["PDF Vault and visual study tools"]
+    vault --> revisit["Turn personal material into notes and recall views"]
+    apply --> practice["Guided labs, quizzes, and interactive visuals"]
+    practice --> test["Try a concept; observe and explain"]
+    collaborate --> peers["Communities and live study sessions"]
+    peers --> exchange["Discuss ideas and compare approaches"]
+    continue --> rhythm["Daily goals and progress tracking"]
+    rhythm --> smallSteps["Choose a manageable next study step"]
+    clarity --> reflect["Reflect and choose what to revisit"]
+    revisit --> reflect
+    test --> reflect
+    exchange --> reflect
+    smallSteps --> reflect
+    reflect --> feedback["Optional feedback for curator review"]
+    feedback --> human["Human review can refine shared resources"]
+    human -.-> goal
+```
+
+Feedback is routed for curator review; it does not automatically retrain the AI model. Badges, streaks, and some timed-activity ideas remain product directions to validate, not guaranteed app outcomes.
+
 ## Open the app
 
 - **Live prototype:** [learnmate-ai-fullstack.onrender.com](https://learnmate-ai-fullstack.onrender.com/)
