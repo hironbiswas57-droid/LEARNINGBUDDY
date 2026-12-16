@@ -172,6 +172,11 @@ class Handler(BaseHTTPRequestHandler):
             target = (research_root / path.removeprefix("/research/")).resolve()
             if research_root not in target.parents:
                 raise APIError(404, "not_found", "File not found.")
+        elif path.startswith("/data/"):
+            data_root = (ROOT / "data").resolve()
+            target = (data_root / path.removeprefix("/data/")).resolve()
+            if data_root not in target.parents or target.suffix.lower() != ".json":
+                raise APIError(404, "not_found", "File not found.")
         elif path == "/assets" or path.startswith("/assets/"):
             target = (ROOT / path.lstrip("/")).resolve()
             if ROOT.joinpath("assets").resolve() not in target.parents:
