@@ -60,7 +60,7 @@ jobs:
         shell: pwsh
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '1.0.0' }
-          python -m PyInstaller --noconfirm --clean --onedir --name LearnMate --distpath build\windows --workpath build\pyinstaller --paths . --add-data "static;static" --add-data "assets;assets" --add-data "index.html;." --add-data "learnmate\migrations;learnmate\migrations" --add-data "learnmate\data;learnmate\data" --collect-all pypdf --collect-all cryptography desktop\launcher.py
+          python -m PyInstaller --noconfirm --clean --onedir --name LearnMate --distpath build\windows --workpath build\pyinstaller --paths . --add-data "static;static" --add-data "assets;assets" --add-data "index.html;." --add-data "learnmate\migrations;learnmate\migrations" --add-data "data;data" --collect-all pypdf --collect-all cryptography desktop\launcher.py
           if ($LASTEXITCODE -ne 0) { throw 'The standalone LearnMate bundle failed.' }
           New-Item -ItemType Directory -Force dist\windows | Out-Null
           $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe','C:\Program Files\Inno Setup 6\ISCC.exe' -ErrorAction SilentlyContinue | Select-Object -First 1

@@ -22,6 +22,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && mkdir -p /app/data
 
 COPY --chown=learnmate:learnmate learnmate/ ./learnmate/
+COPY --chown=learnmate:learnmate data/ ./data/
 COPY --chown=learnmate:learnmate index.html ./index.html
 COPY --chown=learnmate:learnmate assets/ ./assets/
 COPY --chown=learnmate:learnmate docs/ ./docs/

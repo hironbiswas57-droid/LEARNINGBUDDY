@@ -2,7 +2,7 @@
 .venv/
 __pycache__/
 *.py[cod]
-data/
+/data/*.db*
 frontend/node_modules/
 /build/
 /dist/
@@ -10,5 +10,4 @@ frontend/node_modules/
 .DS_Store
 
 /ESD/
-/ESD .zip
 
