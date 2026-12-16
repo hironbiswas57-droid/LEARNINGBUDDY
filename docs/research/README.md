@@ -40,11 +40,10 @@ Inputs reviewed from the workspace:
 
 ## Open locally
 
-Serve this directory so the browser can load the adjacent JSON data file:
+Serve the repository root so the browser can load the JSON data file from `data/`:
 
 ```sh
-cd docs/research
 python -m http.server 8000
 ```
 
-Then open <http://127.0.0.1:8000/>. The atlas uses local HTML, CSS, JavaScript, and JSON files without a framework or runtime package install.
+Then open <http://127.0.0.1:8000/docs/research/>. The atlas uses local HTML, CSS, JavaScript, and JSON files without a framework or runtime package install.

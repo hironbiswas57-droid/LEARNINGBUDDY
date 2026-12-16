@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 source_dir = Path(sys.argv[1])
-output_path = Path(__file__).resolve().parents[1] / "learnmate" / "data" / "science_library.json"
+output_path = Path(__file__).resolve().parents[1] / "data" / "science_library.json"
 
 
 def as_text(value, limit=8000):

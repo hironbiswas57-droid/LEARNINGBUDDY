@@ -11,10 +11,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
+from ..config import ROOT
 from ..db import db
 
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+DATA_DIR = ROOT / "data"
 _BIOLOGY_IMPORT = {
     "source_dataset": "k12_biology_sql_dataset.json",
     "subject": "Biology",

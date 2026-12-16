@@ -29,7 +29,7 @@ Explore the [interactive research atlas](docs/research/index.html) for the surve
 
 ![LearnMate survey results: respondent mix, reported study-answer issues, and learning-tool feedback](docs/research/assets/survey-results.png)
 
-[Open the original survey charts PDF](docs/research/assets/survey-charts-source.pdf) · [View the structured research data (JSON)](docs/research/research-data.json) · [Read evidence and privacy notes](docs/research/README.md)
+[Open the original survey charts PDF](docs/research/assets/survey-charts-source.pdf) · [View the structured research data (JSON)](data/research-data.json) · [Read evidence and privacy notes](docs/research/README.md)
 
 **Original team research boards**
 
