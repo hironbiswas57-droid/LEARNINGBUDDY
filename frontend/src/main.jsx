@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api, readSession, saveSession } from './api';
 import './styles.css';
 import './career.css';
+import './ui-design.css';
 
 const NAV = [
   ['home', 'Overview', '⌂'], ['learn', 'My learning', '▤'], ['feedback', 'Share feedback', '♡'], ['curiosity', 'Curiosity', '✳'],
@@ -70,7 +71,7 @@ function App() {
   const guest = !session?.token;
   const user = session?.user || { display_name: 'Guest learner', age_bracket: null };
   const visibleNav = user.role === 'ADMIN' ? [...NAV, ['reviews', 'Product reviews', '▧'], ['ai_review', 'AI review', '⚖']] : NAV;
-  return <div className="workspace-shell">
+  return <div className="workspace-shell" data-page={page}>
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <a className="brand-lockup" href="/"><span className="brand-glyph">L</span><span>learnmate<small>LEARNING STUDIO</small></span></a>
       <div className="sidebar-label">YOUR SPACE</div>
@@ -88,7 +89,7 @@ function App() {
         {page === 'reviews' && user.role === 'ADMIN' && <FeedbackReview notify={notify} />}
         {page === 'curiosity' && <div className="page-stack"><GifFeature src="/assets/curiosity-flower-fields.gif" alt="Animated fields of pink and golden flowers beside a windmill" title="Follow the detail that catches your eye." detail="Curiosity starts with noticing something small." tone="yellow" /><Curiosity user={user} notify={notify} guest={guest} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /></div>}
         {page === 'answers' && <AnswerLibrary notify={notify} guest={guest} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} />}
-        {page === 'labs' && <div className="page-stack"><GifFeature src="/assets/guides-pixel-valley.gif" alt="Pixel-art valley with a lake under changing clouds" title="Look closely, then form a hypothesis." detail="A good experiment starts with a careful observation." tone="teal" /><GuidesAndLabs notify={notify} guest={guest} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /></div>}
+        {page === 'labs' && <div className="page-stack"><GifFeature src="/assets/ui-design/guides-and-labs.gif" alt="Animated poster reading, Look closely, then form a hypothesis." title="Look closely, then form a hypothesis." detail="A good experiment starts with a careful observation." tone="teal" banner /><GuidesAndLabs notify={notify} guest={guest} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /></div>}
         {page === 'pdfs' && (guest ? <AccountGate title="A private shelf for your learning." description="Sign in to upload PDFs and save personal responses and notes." onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /> : <PdfVault notify={notify} />)}
         {page === 'tools' && <div className="page-stack"><GifFeature src="/assets/study-campfire.gif" alt="Animated campsite by a quiet beach at dusk" title="Make space for a focused study round." detail="One small idea, a few minutes of attention, and a note to remember." tone="rose" /><StudyTools notify={notify} guest={guest} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /></div>}
         {page === 'assessments' && <Assessments notify={notify} guest={guest} />}
@@ -137,7 +138,7 @@ function VoiceGuide() {
   function readTour() { if (!window.speechSynthesis) return; window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance('Welcome to LearnMate. Choose My learning for courses and progress. Use Guides and labs to try a real-world challenge. Visit Study tools to make mind maps, flashcards, summaries, and interactive diagrams. Join Communities to post, chat, and message learners. Share feedback whenever you notice something we can improve.'); utterance.rate = 0.95; window.speechSynthesis.speak(utterance); }
   return <div className="voice-guide"><button className="voice-guide-toggle" onClick={() => setOpen(v => !v)} aria-expanded={open}>◖ {open ? 'Close guide' : 'Voice guide'}</button>{open && <section className="voice-guide-panel"><button className="icon-close" onClick={() => setOpen(false)} aria-label="Close voice guide">×</button><span className="eyebrow-chip">LEARNMATE TOUR</span><h3>Find your next step.</h3>{config.vapi_enabled ? <><div ref={mount} className="vapi-widget-mount" /><small>Voice is processed by LearnMate’s configured Vapi assistant when you start a call.</small></> : <><p>Explore courses, run an idea sprint, open a guided lab, build study views, or join a community. You can browse many features as a guest.</p><button className="secondary-button" onClick={readTour}>Read this tour aloud ↗</button><small>To enable live voice conversations, configure VAPI_PUBLIC_KEY and VAPI_ASSISTANT_ID in the service environment.</small></>}</section>}</div>;
 }
-function GuestOverview({ go, onSignIn }) { return <div className="page-stack"><section className="guest-welcome"><span className="eyebrow-chip">LEARNMATE LEARNING STUDIO</span><h1>Explore first.<br /><em>Join when you're ready.</em></h1><p>Browse the learning features as a guest. Sign in when you want to save notes, progress, questions, and study tools.</p><button className="primary-button" onClick={onSignIn}>Create a free account ↗</button></section><div className="guest-feature-grid tab-showcase">{NAV.filter(([id]) => id !== 'home').map(([id, label, icon], i) => <button type="button" key={id} aria-label={'Open ' + label} className={'guest-feature tab-showcase-card tab-card-' + i} onClick={() => go(id)}><span className="tab-card-halo" aria-hidden="true" /><span className="tab-card-content"><span className="tab-card-icon">{icon}</span><b>{label}</b><small>{['Browse the research and ask better questions.','Explore structured explanations with visible sources.','Try practical, guided activities.','Open this learning feature as a guest.'][i % 4]}</small><i>Explore feature <span aria-hidden="true">↗</span></i></span></button>)}</div></div>; }
+function GuestOverview({ go, onSignIn }) { return <div className="page-stack"><section className="guest-welcome guest-welcome--design"><img className="guest-welcome-design" src="/assets/ui-design/overview.png" alt="" aria-hidden="true" /><div className="guest-welcome-copy"><span className="eyebrow-chip">LEARNMATE LEARNING STUDIO</span><h1>Explore first.<br /><em>Join when you're ready.</em></h1><p>Browse the learning features as a guest. Sign in when you want to save notes, progress, questions, and study tools.</p></div><button className="guest-welcome-cta" aria-label="Create a free account" onClick={onSignIn}><span className="visually-hidden">Create a free account</span></button></section><div className="guest-feature-grid tab-showcase">{NAV.filter(([id]) => id !== 'home').map(([id, label, icon], i) => <button type="button" key={id} aria-label={'Open ' + label} className={'guest-feature tab-showcase-card tab-card-' + i} onClick={() => go(id)}><span className="tab-card-halo" aria-hidden="true" /><span className="tab-card-content"><span className="tab-card-icon">{icon}</span><b>{label}</b><small>{['Browse the research and ask better questions.','Explore structured explanations with visible sources.','Try practical, guided activities.','Open this learning feature as a guest.'][i % 4]}</small><i>Explore feature <span aria-hidden="true">↗</span></i></span></button>)}</div></div>; }
 
 function PageHeading({ eyebrow, title, description, action }) { return <div className="page-heading"><div><span className="eyebrow-chip">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
 
@@ -164,7 +165,22 @@ async function copySessionInvite(session, notify) {
 function Panel({ title, subtitle, action, children, className = '' }) { return <section className={`panel-card ${className}`}><div className="panel-heading"><div>{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</section>; }
 function Loading() { return <div className="loading-card"><span className="loading-dot" />Preparing your learning space…</div>; }
 function Empty({ children }) { return <div className="empty-state"><span>✳</span><p>{children}</p></div>; }
-function GifFeature({ src, alt, title, detail, tone = 'blue' }) { return <figure className={'feature-gif-panel gif-tone-' + tone}><img src={src} alt={alt} loading="lazy" decoding="async" /><figcaption><span className="eyebrow-chip">A MOMENT TO NOTICE</span><b>{title}</b><small>{detail}</small></figcaption></figure>; }
+const DESIGN_ARTWORK_BY_GIF = {
+  '/assets/answer-ocean-horizon.gif': '/assets/ui-design/answer-lab.png',
+  '/assets/curiosity-flower-fields.gif': '/assets/ui-design/curiosity.png',
+  '/assets/study-campfire.gif': '/assets/ui-design/study-tools.png',
+};
+
+function GifFeature({ src, alt, title, detail, tone = 'blue', banner = false }) {
+  const designSrc = DESIGN_ARTWORK_BY_GIF[src];
+  return <figure className={`feature-gif-panel gif-tone-${tone}${designSrc ? ' feature-gif-panel--paired' : ''}${banner ? ' feature-gif-panel--banner' : ''}`}>
+    <div className="feature-gif-artwork">
+      <img className="feature-gif" src={src} alt={alt} loading="lazy" decoding="async" />
+      {designSrc && <img className="feature-design-art" src={designSrc} alt="" loading="lazy" decoding="async" />}
+    </div>
+    <figcaption><span className="eyebrow-chip">A MOMENT TO NOTICE</span><b>{title}</b><small>{detail}</small></figcaption>
+  </figure>;
+}
 
 function Dashboard({ user, go, notify }) {
   const [data, setData] = useState(null); const [courses, setCourses] = useState([]); const [goals, setGoals] = useState([]);
