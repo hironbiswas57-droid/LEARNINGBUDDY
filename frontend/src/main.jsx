@@ -4,9 +4,10 @@ import { api, readSession, saveSession } from './api';
 import './styles.css';
 import './career.css';
 import './ui-design.css';
+import './journeys.css';
 
 const NAV = [
-  ['home', 'Overview', '⌂'], ['learn', 'My learning', '▤'], ['feedback', 'Share feedback', '♡'], ['curiosity', 'Curiosity', '✳'],
+  ['home', 'Overview', '⌂'], ['journeys', 'Personas & journeys', '◇'], ['learn', 'My learning', '▤'], ['feedback', 'Share feedback', '♡'], ['curiosity', 'Curiosity', '✳'],
   ['answers', 'Answer library', '◎'], ['labs', 'Guides & labs', '⌁'], ['pdfs', 'PDF vault', '▧'],
   ['tools', 'Study tools', '✦'], ['assessments', 'Assessments', '◷'], ['career', 'Career lab', '↗'], ['community', 'Communities', '◉'],
   ['sessions', 'Live sessions', '◌'], ['tutor', 'AI study buddy', '↗'],
@@ -84,6 +85,7 @@ function App() {
       <header className="workspace-header"><button className="mobile-menu" onClick={() => setMobileNav(v => !v)} aria-label="Toggle navigation">☰</button><div className="breadcrumbs"><span>LearnMate</span><b>/</b>{visibleNav.find(item => item[0] === page)?.[1] || 'Overview'}</div><div className="header-tools"><span className="date-label">{dateToday()}</span>{guest ? <><button className="text-link-button" onClick={() => { setAuthMode('login'); setShowAuth(true); }}>Sign in</button><button className="primary-button header-account" onClick={() => { setAuthMode('register'); setShowAuth(true); }}>Create account</button></> : <a className="landing-button" href="/">Visit homepage ↗</a>}</div></header>
       <main className="workspace-content" key={page}>
         {page === 'home' && (guest ? <GuestOverview go={setPage} onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /> : <Dashboard user={user} go={setPage} notify={notify} />)}
+        {page === 'journeys' && <LearnerJourneys go={setPage} />}
         {page === 'learn' && (guest ? <AccountGate title="Your learning path starts here." description="Sign in or create a free learner account to save course progress and personal goals." onSignIn={() => { setAuthMode('register'); setShowAuth(true); }} /> : <Learning notify={notify} />)}
         {page === 'feedback' && <Feedback notify={notify} user={guest ? null : user} />}
         {page === 'reviews' && user.role === 'ADMIN' && <FeedbackReview notify={notify} />}
@@ -138,9 +140,99 @@ function VoiceGuide() {
   function readTour() { if (!window.speechSynthesis) return; window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance('Welcome to LearnMate. Choose My learning for courses and progress. Use Guides and labs to try a real-world challenge. Visit Study tools to make mind maps, flashcards, summaries, and interactive diagrams. Join Communities to post, chat, and message learners. Share feedback whenever you notice something we can improve.'); utterance.rate = 0.95; window.speechSynthesis.speak(utterance); }
   return <div className="voice-guide"><button className="voice-guide-toggle" onClick={() => setOpen(v => !v)} aria-expanded={open}>◖ {open ? 'Close guide' : 'Voice guide'}</button>{open && <section className="voice-guide-panel"><button className="icon-close" onClick={() => setOpen(false)} aria-label="Close voice guide">×</button><span className="eyebrow-chip">LEARNMATE TOUR</span><h3>Find your next step.</h3>{config.vapi_enabled ? <><div ref={mount} className="vapi-widget-mount" /><small>Voice is processed by LearnMate’s configured Vapi assistant when you start a call.</small></> : <><p>Explore courses, run an idea sprint, open a guided lab, build study views, or join a community. You can browse many features as a guest.</p><button className="secondary-button" onClick={readTour}>Read this tour aloud ↗</button><small>To enable live voice conversations, configure VAPI_PUBLIC_KEY and VAPI_ASSISTANT_ID in the service environment.</small></>}</section>}</div>;
 }
-function GuestOverview({ go, onSignIn }) { return <div className="page-stack"><section className="guest-welcome guest-welcome--design"><img className="guest-welcome-design" src="/assets/ui-design/overview.png" alt="" aria-hidden="true" /><div className="guest-welcome-copy"><span className="eyebrow-chip">LEARNMATE LEARNING STUDIO</span><h1>Explore first.<br /><em>Join when you're ready.</em></h1><p>Browse the learning features as a guest. Sign in when you want to save notes, progress, questions, and study tools.</p></div><button className="guest-welcome-cta" aria-label="Create a free account" onClick={onSignIn}><span className="visually-hidden">Create a free account</span></button></section><div className="guest-feature-grid tab-showcase">{NAV.filter(([id]) => id !== 'home').map(([id, label, icon], i) => <button type="button" key={id} aria-label={'Open ' + label} className={'guest-feature tab-showcase-card tab-card-' + i} onClick={() => go(id)}><span className="tab-card-halo" aria-hidden="true" /><span className="tab-card-content"><span className="tab-card-icon">{icon}</span><b>{label}</b><small>{['Browse the research and ask better questions.','Explore structured explanations with visible sources.','Try practical, guided activities.','Open this learning feature as a guest.'][i % 4]}</small><i>Explore feature <span aria-hidden="true">↗</span></i></span></button>)}</div></div>; }
+function GuestOverview({ go, onSignIn }) { const descriptions = { journeys: 'Follow four learner stories through LearnMate.', learn: 'Explore the learning path and progress tools.', feedback: 'Share an idea to improve the learning experience.', curiosity: 'Browse research prompts and ask new questions.', answers: 'Explore structured explanations with visible sources.', labs: 'Try practical, guided activities.', pdfs: 'See how personal study materials are organized.', tools: 'Build visual study aids from your notes.', assessments: 'Try a knowledge check.', career: 'Explore practical skill scenarios.', community: 'Find a space for peer learning.', sessions: 'Browse focused study sessions.', tutor: 'Ask the AI study buddy a question.' }; return <div className="page-stack"><section className="guest-welcome guest-welcome--design"><img className="guest-welcome-design" src="/assets/ui-design/overview.png" alt="" aria-hidden="true" /><div className="guest-welcome-copy"><span className="eyebrow-chip">LEARNMATE LEARNING STUDIO</span><h1>Explore first.<br /><em>Join when you're ready.</em></h1><p>Browse the learning features as a guest. Sign in when you want to save notes, progress, questions, and study tools.</p></div><button className="guest-welcome-cta" aria-label="Create a free account" onClick={onSignIn}><span className="visually-hidden">Create a free account</span></button></section><div className="guest-feature-grid tab-showcase">{NAV.filter(([id]) => id !== 'home').map(([id, label, icon], i) => <button type="button" key={id} aria-label={'Open ' + label} className={'guest-feature tab-showcase-card tab-card-' + i} onClick={() => go(id)}><span className="tab-card-halo" aria-hidden="true" /><span className="tab-card-content"><span className="tab-card-icon">{icon}</span><b>{label}</b><small>{descriptions[id] || 'Explore this LearnMate feature.'}</small><i>Explore feature <span aria-hidden="true">↗</span></i></span></button>)}</div></div>; }
 
 function PageHeading({ eyebrow, title, description, action }) { return <div className="page-heading"><div><span className="eyebrow-chip">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
+
+const LEARNER_PERSONAS = [
+  {
+    id: 'p1', face: '🙂', name: 'Catch-up and reliability seeker', need: 'Reliable explanations and a way to recover missed notes.',
+    steps: [
+      { label: 'A missed class', title: 'The study moment', text: 'A class was missed, and the learner is trying to catch up before the next lesson or assessment.', destinations: [] },
+      { label: 'Scattered notes', title: 'The friction', text: 'Peer notes may be incomplete, while several sources make it hard to know what is dependable.', destinations: [] },
+      { label: 'Find a clear source', title: 'The LearnMate path', text: 'Browse structured answers and use the private PDF Vault to bring personal notes into one study shelf.', destinations: [['answers', 'Answer library'], ['pdfs', 'PDF vault']] },
+      { label: 'Organize and check', title: 'A useful next action', text: 'Collect relevant notes, review the source labels, and write down what still needs clarification.', destinations: [['tools', 'Study tools'], ['tutor', 'AI study buddy']] },
+      { label: 'Study continuity', title: 'Designed support', text: 'This path is intended to make it easier to resume study after an interruption. Learner impact still needs to be evaluated.', destinations: [] },
+    ],
+  },
+  {
+    id: 'p2', face: '🤔', name: 'Concept-first learner', need: 'Understand an idea before moving into coursework.',
+    steps: [
+      { label: 'A hard concept', title: 'The study moment', text: 'A Mechanics or other technical assignment depends on a concept that does not yet feel clear.', destinations: [] },
+      { label: 'Dense explanations', title: 'The friction', text: 'Long or advanced responses can obscure the reasoning, and copying a solution may hide a gap in understanding.', destinations: [] },
+      { label: 'Build understanding', title: 'The LearnMate path', text: 'Ask the AI Study Buddy for a structured explanation, then move to a guided lab or quick assessment.', destinations: [['tutor', 'AI study buddy'], ['labs', 'Guides & labs'], ['assessments', 'Assessments']] },
+      { label: 'Explain it back', title: 'A useful next action', text: 'Try the idea, compare the result with a prediction, and put the reasoning into your own words.', destinations: [['labs', 'Open a guided lab'], ['tools', 'Study tools']] },
+      { label: 'Concept confidence', title: 'Designed support', text: 'The path is designed to support concept understanding while keeping the learner involved in the reasoning.', destinations: [] },
+    ],
+  },
+  {
+    id: 'p3', face: '🧐', name: 'Study and skill builder', need: 'Find useful material quickly and connect study with practical skills.',
+    steps: [
+      { label: 'A full workload', title: 'The study moment', text: 'Coursework, revision, and career preparation compete for time across many materials.', destinations: [] },
+      { label: 'Search and switching', title: 'The friction', text: 'Finding one relevant explanation across long books and multiple tools takes effort.', destinations: [] },
+      { label: 'Make a study view', title: 'The LearnMate path', text: 'Search learning resources, add personal PDFs, and shape notes into summaries, flashcards, or concept maps.', destinations: [['labs', 'Guides & labs'], ['pdfs', 'PDF vault'], ['tools', 'Study tools']] },
+      { label: 'Recall and apply', title: 'A useful next action', text: 'Use a short quiz or career simulation to practise retrieval and decision-making.', destinations: [['assessments', 'Assessments'], ['career', 'Career lab']] },
+      { label: 'Manageable revision', title: 'Designed support', text: 'The path aims to reduce unnecessary searching while preserving time for active practice.', destinations: [] },
+    ],
+  },
+  {
+    id: 'p4', face: '😊', name: 'Structure and peer-learning seeker', need: 'Keep track of goals, learn with peers, and see progress.',
+    steps: [
+      { label: 'Many responsibilities', title: 'The study moment', text: 'Study tasks and longer-term goals compete across a busy week.', destinations: [] },
+      { label: 'Losing the thread', title: 'The friction', text: 'Reminders, visible progress, and opportunities to compare ideas can be difficult to keep together.', destinations: [] },
+      { label: 'Plan and connect', title: 'The LearnMate path', text: 'Use learner goals and progress tools, then find a community or a listed study session.', destinations: [['home', 'My overview'], ['community', 'Communities'], ['sessions', 'Live sessions']] },
+      { label: 'Discuss and revisit', title: 'A useful next action', text: 'Bring a question to a peer space, make session notes, and choose a next study step.', destinations: [['community', 'Open communities'], ['sessions', 'Find a session'], ['tools', 'Study tools']] },
+      { label: 'Steady participation', title: 'Designed support', text: 'The path is intended to support routine and peer exchange. Effects on engagement are still a hypothesis to test.', destinations: [] },
+    ],
+  },
+];
+
+const LEARNMATE_IDEA_PATHS = [
+  { id: 'understand', label: 'Understand', icon: '01', feature: 'Structured explanations and curated answers', detail: 'Start with the subject that best answers the question. Show clear definitions, useful connections, and source or review labels.', page: 'answers', action: 'Explore answer library' },
+  { id: 'organize', label: 'Organize', icon: '02', feature: 'PDF Vault and study views', detail: 'Keep personal study material searchable, then turn it into summaries, flashcards, and concept maps for active review.', page: 'pdfs', action: 'Open PDF vault' },
+  { id: 'apply', label: 'Apply', icon: '03', feature: 'Guided labs, quizzes, and visuals', detail: 'Predict, try an activity, observe what happened, and explain the idea in plain language.', page: 'labs', action: 'Try a guided lab' },
+  { id: 'connect', label: 'Connect', icon: '04', feature: 'Communities and study sessions', detail: 'Bring questions to peers, compare approaches, and make space for shared practice.', page: 'community', action: 'Explore communities' },
+  { id: 'continue', label: 'Continue', icon: '05', feature: 'Goals, reflection, and feedback', detail: 'Choose a manageable next step. Optional product feedback goes to curator review and does not automatically train the AI.', page: 'home', action: 'View learning overview' },
+];
+
+function LearnerJourneys({ go }) {
+  const [personaId, setPersonaId] = useState(LEARNER_PERSONAS[0].id);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [activeIdea, setActiveIdea] = useState(LEARNMATE_IDEA_PATHS[0].id);
+  const persona = LEARNER_PERSONAS.find(item => item.id === personaId) || LEARNER_PERSONAS[0];
+  const step = persona.steps[stepIndex] || persona.steps[0];
+  const idea = LEARNMATE_IDEA_PATHS.find(item => item.id === activeIdea) || LEARNMATE_IDEA_PATHS[0];
+  function choosePersona(id) { setPersonaId(id); setStepIndex(0); }
+  return <div className="page-stack journey-page">
+    <PageHeading eyebrow="LEARNMATE FIELD GUIDE" title="Find a path that fits." description="Explore four anonymized learner profiles, follow an illustrative study journey, and see how LearnMate’s ideas connect to the app." />
+    <section className="journey-intro panel-card"><div><span className="journey-kicker">A NOTE ON THE PROFILES</span><p>These personas are team-prepared research syntheses. The storyboards are design scenarios, not verified outcomes or the four planned new interviews.</p></div><span className="journey-idea-mark" aria-hidden="true">↗</span></section>
+    <Panel title="Choose a learner profile" subtitle="Each profile opens a different illustrative path through LearnMate.">
+      <div className="persona-picker" role="tablist" aria-label="Learner persona profiles">
+        {LEARNER_PERSONAS.map(item => <button type="button" role="tab" aria-selected={personaId === item.id} aria-controls="persona-journey-panel" className={`persona-choice ${personaId === item.id ? 'active' : ''}`} key={item.id} onClick={() => choosePersona(item.id)}><span className="persona-face" aria-hidden="true">{item.face}</span><span><b>{item.name}</b><small>{item.need}</small></span><span className="persona-choice-arrow" aria-hidden="true">↗</span></button>)}
+      </div>
+    </Panel>
+    <Panel title={`${persona.face} ${persona.name}`} subtitle="Select a step to see what the learner might do next.">
+      <div id="persona-journey-panel" role="tabpanel" className="persona-journey-panel">
+        <div className="journey-step-flow" aria-label={`${persona.name} journey steps`}>
+          {persona.steps.map((item, index) => <React.Fragment key={`${persona.id}-${item.label}`}>
+            <button type="button" className={`journey-step ${stepIndex === index ? 'active' : ''}`} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => setStepIndex(index)}><span className="journey-step-number">0{index + 1}</span><b>{item.label}</b></button>
+            {index < persona.steps.length - 1 && <span className="journey-step-link" aria-hidden="true">→</span>}
+          </React.Fragment>)}
+        </div>
+        <div className="journey-detail-card" aria-live="polite"><div><span className="journey-kicker">STEP 0{stepIndex + 1} / {persona.steps.length}</span><h3>{step.title}</h3><p>{step.text}</p></div>{step.destinations.length > 0 && <div className="journey-destinations">{step.destinations.map(([page, label]) => <button type="button" className="secondary-button" key={`${page}-${label}`} onClick={() => go(page)}>{label} ↗</button>)}</div>}</div>
+      </div>
+    </Panel>
+    <Panel title="How the LearnMate idea connects" subtitle="Select a step to follow the product thinking from a study challenge to an app feature.">
+      <div className="idea-flow" role="group" aria-label="LearnMate idea flow">
+        <div className="idea-flow-origin"><span className="journey-kicker">STARTING POINT</span><b>Book learning can feel fragmented and disconnected from real use.</b></div>
+        <span className="idea-flow-arrow" aria-hidden="true">→</span>
+        <div className="idea-flow-steps">{LEARNMATE_IDEA_PATHS.map((item, index) => <React.Fragment key={item.id}><button type="button" aria-pressed={activeIdea === item.id} className={`idea-flow-step ${activeIdea === item.id ? 'active' : ''}`} onClick={() => setActiveIdea(item.id)}><span>{item.icon}</span><b>{item.label}</b><small>{item.feature}</small></button>{index < LEARNMATE_IDEA_PATHS.length - 1 && <span className="idea-flow-arrow" aria-hidden="true">→</span>}</React.Fragment>)}</div>
+      </div>
+      <div className="idea-flow-detail" aria-live="polite"><div><span className="journey-kicker">{idea.label.toUpperCase()} / APP CONNECTION</span><h3>{idea.feature}</h3><p>{idea.detail}</p></div><button type="button" className="primary-button" onClick={() => go(idea.page)}>{idea.action} ↗</button></div>
+      <p className="journey-evidence-note">The flow represents LearnMate’s design intent. It does not claim that a feature has been proven to improve learning outcomes.</p>
+    </Panel>
+  </div>;
+}
 
 function sessionInviteUrl(session) {
   const url = new URL('/', window.location.origin);
