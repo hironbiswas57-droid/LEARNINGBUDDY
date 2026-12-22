@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, career, curiosity, feedback, integrations, learning, maths, science, studio, training
+from .services import auth, career, curiosity, feedback, integrations, learning, maths, science, stem_guide, studio, training
 from .services.tutor import TutorService
 
 
@@ -333,6 +333,11 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(training.record_plan_feedback(user, match.group(1), body.get("helpful"), str(body.get("note", ""))))
             return
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/messages/([A-Za-z0-9-]+)/quality-feedback", path)
+        if method == "POST" and match:
+            user = self._user(("LEARNER",))
+            self._data(stem_guide.record_feedback(user, match.group(1), str(body.get("issue", ""))))
+            return
         if path == API_PREFIX + "/ai/training/contributions":
             user = self._user(("LEARNER",))
             if method == "GET":
@@ -384,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
             self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [40])[0])))
             return
         if method == "GET" and path == API_PREFIX + "/learning/dataset-status":
-            self._data(science.dataset_status() + [maths.status()])
+            self._data(science.dataset_status() + [maths.status(), stem_guide.status()])
             return
         if method == "GET" and path == API_PREFIX + "/learning/illustrations":
             params = parse_qs(query)
@@ -715,6 +720,7 @@ def create_app() -> None:
     studio.seed_catalog()
     science.seed_library()
     maths.seed_library()
+    stem_guide.seed_library()
 
 
 def serve() -> None:

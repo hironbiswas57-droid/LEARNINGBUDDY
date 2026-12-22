@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 
 from ..config import settings
 from ..db import db
-from . import maths, science, studio
+from . import maths, science, stem_guide, studio
 
 
 class OpenAICompatibleClient:
@@ -64,7 +64,7 @@ class TutorService:
         return ("### Definition\n**%s:** %s\n\n### Connectors\n%s\n\n### Conclusions\n%s" % (
             title, definition or "A useful idea to explore.", "\n".join(connectors), conclusion))
 
-    def _tutor_draft(self, question: str, retry_note: str = "", history: Optional[list] = None, age_bracket: str = "adult", materials: Optional[list] = None, plan: Optional[Dict[str, Any]] = None, reading_links: Optional[list] = None, private_materials: Optional[list] = None, mode: str = "tutor", math_materials: Optional[list] = None) -> str:
+    def _tutor_draft(self, question: str, retry_note: str = "", history: Optional[list] = None, age_bracket: str = "adult", materials: Optional[list] = None, plan: Optional[Dict[str, Any]] = None, reading_links: Optional[list] = None, private_materials: Optional[list] = None, mode: str = "tutor", math_materials: Optional[list] = None, teaching_guide: str = "") -> str:
         available_refs = {link["ref"] for link in (reading_links or [])}
         context = "\n\n".join(
             "%s %s (%s, %s). Summary: %s\nExplanation: %s\nStructured study details: %s" % (
@@ -84,10 +84,12 @@ class TutorService:
         if preview_mode:
             return self._preview_answer(question, materials, private_materials, plan)
         system = ("You are LearnMate, tutoring a " + age_bracket + " learner. Give a warm, clear, age-appropriate mini-lesson. Answer the learner's latest question directly in the opening, and do not answer an earlier topic unless the latest message clearly depends on it. "
-                  "Use exactly these three Markdown headers, in this order: 'Definition', 'Connectors', 'Conclusions'. Under Definition, give a direct plain-language definition and a brief theory point. Under Connectors, order subject significance from primary to supporting subjects; explain only connections that help, with a familiar example or equation when useful. Under Conclusions, give a concise takeaway. "
+                  "For direct explanations, use Definition, Connectors and Conclusions when useful. Give the central idea first, then explain only relevant connections, examples or equations. For calculations and proofs, organize around the reasoning and result. Prefer connected paragraphs and use lists when steps genuinely benefit. "
                   "Keep jargon light, define necessary terms, and explain equations and symbols simply. Avoid self-referential capability disclaimers and negatively framed dead ends. When evidence is limited, state the useful established point and offer one constructive next question without overstating certainty. "
                   "Avoid unnecessary topics and long lists. Check each calculation, assumption and unit. Treat unverified references as tentative and never copy a reference that does not answer the question. "
                   "Never mention datasets, libraries, retrieval, extraction, internal sources, or model providers. Do not invent facts, citations, or URLs. State material uncertainty when it affects the answer.")
+        if teaching_guide:
+            system += " Teaching guidance for this question: " + teaching_guide
         if mode == "curiosity":
             system += " This is a curiosity question: answer the learner's exact question first, then unpack the interesting idea. Keep the explanation focused and inviting, and use evidence to shape a constructive path for exploring any open details."
         plan = plan or {}
@@ -177,12 +179,14 @@ class TutorService:
             except Exception:
                 pass  # A remote search outage must not interrupt tutoring.
         links = science.reading_links(materials)
-        answer = self._tutor_draft(question, history=draft_history, age_bracket=age_bracket, materials=materials, plan=plan, reading_links=links, private_materials=private_materials, mode=mode, math_materials=math_materials)
+        teaching_guide = stem_guide.guidance(search_question, plan["primary_subject"])
+        answer = self._tutor_draft(question, history=draft_history, age_bracket=age_bracket, materials=materials, plan=plan, reading_links=links, private_materials=private_materials, mode=mode, math_materials=math_materials, teaching_guide=teaching_guide)
         trusted_material = "\n".join(item["summary"] + "\n" + item["explanation"][:1200] for item in materials + private_materials)
         trusted_material += "\n".join(item["content"][:1500] for item in math_materials)
         review = self._review(question, answer, trusted_material=trusted_material, age_bracket=age_bracket)
+        first_review = review.copy()
         if review["status"] == "rejected":
-            revised = self._tutor_draft(question, review["reason"], history=draft_history, age_bracket=age_bracket, materials=materials, plan=plan, reading_links=links, private_materials=private_materials, mode=mode, math_materials=math_materials)
+            revised = self._tutor_draft(question, review["reason"], history=draft_history, age_bracket=age_bracket, materials=materials, plan=plan, reading_links=links, private_materials=private_materials, mode=mode, math_materials=math_materials, teaching_guide=teaching_guide)
             revised_review = self._review(question, revised, trusted_material=trusted_material, age_bracket=age_bracket)
             answer, review = revised, revised_review
         if review["status"] == "rejected":
@@ -195,6 +199,8 @@ class TutorService:
         with db() as connection:
             message_id = str(uuid.uuid4())
             connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content,verification_status) VALUES(?,?,?,?,?)", (message_id, thread_id, "assistant", answer, answer_status))
+            if first_review["status"] == "rejected":
+                stem_guide.record_review_issue(connection, message_id, plan["primary_subject"], search_question, first_review["reason"])
             connection.execute("INSERT INTO ai_verification_logs(id,message_id,status,reviewer,notes) VALUES(?,?,?,?,?)", (str(uuid.uuid4()), message_id, review["status"], settings.reviewer_model or "unconfigured", review["reason"]))
             connection.execute("""INSERT INTO ai_retrieval_queries
                 (id,conversation_id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,subject_plan)
