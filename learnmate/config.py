@@ -25,6 +25,10 @@ def _load_local_env() -> None:
 
 _load_local_env()
 
+_LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai_compatible" if (os.getenv("Learnmate_AI_API_key") or os.getenv("LLM_API_KEY")) else "mock").lower()
+_CLOUDFLARE_ACCOUNT = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+_CLOUDFLARE_BASE = ("https://api.cloudflare.com/client/v4/accounts/" + _CLOUDFLARE_ACCOUNT + "/ai/v1") if _CLOUDFLARE_ACCOUNT else ""
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -35,11 +39,11 @@ class Settings:
     jwt_secret: str = os.getenv("JWT_SECRET", "local-development-only-change-me")
     access_token_minutes: int = int(os.getenv("JWT_ACCESS_EXPIRY_MINUTES", "20"))
     refresh_token_days: int = int(os.getenv("JWT_REFRESH_EXPIRY_DAYS", "14"))
-    llm_provider: str = os.getenv("LLM_PROVIDER", "mock")
-    llm_api_key: str = os.getenv("LLM_API_KEY", "")
-    llm_model: str = os.getenv("LLM_MODEL", "")
-    reviewer_model: str = os.getenv("REVIEWER_MODEL", "")
-    llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
+    llm_provider: str = _LLM_PROVIDER
+    llm_api_key: str = (os.getenv("CLOUDFLARE_API_TOKEN") or os.getenv("Learnmate_AI_API_key", "")) if _LLM_PROVIDER == "cloudflare" else (os.getenv("Learnmate_AI_API_key") or os.getenv("LLM_API_KEY", ""))
+    llm_model: str = os.getenv("LLM_MODEL", "") or ("@cf/meta/llama-3.3-70b-instruct-fp8-fast" if _LLM_PROVIDER == "cloudflare" else "")
+    reviewer_model: str = os.getenv("REVIEWER_MODEL", "") or os.getenv("LLM_MODEL", "") or ("@cf/meta/llama-3.3-70b-instruct-fp8-fast" if _LLM_PROVIDER == "cloudflare" else "")
+    llm_base_url: str = _CLOUDFLARE_BASE if _LLM_PROVIDER == "cloudflare" else os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
     request_rate_per_minute: int = int(os.getenv("REQUEST_RATE_PER_MINUTE", "120"))
     webrtc_turn_url: str = os.getenv("WEBRTC_TURN_URL", "")
     webrtc_turn_shared_secret: str = os.getenv("WEBRTC_TURN_SHARED_SECRET", "")

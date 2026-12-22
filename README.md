@@ -233,7 +233,9 @@ Render free web services use ephemeral storage and can spin down when idle. This
 
 ## Optional tutor and reviewer configuration
 
-Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, and `REVIEWER_MODEL` in a protected environment to use the OpenAI-compatible adapter. Do not commit production credentials. Until a reviewer is configured and approves an answer, the API labels it unverified.
+The K–12 mathematics examples are indexed as unverified reference passages for topic-focused retrieval. See [mathematics retrieval and provider setup](docs/math-retrieval.md) for the import, review behavior, and Render configuration.
+
+For Cloudflare Workers AI, set `LLM_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `LLM_MODEL` in the deployment environment. `REVIEWER_MODEL` can select a separate reviewer and defaults to `LLM_MODEL`. Other OpenAI-compatible providers remain supported through `LLM_BASE_URL` and `LLM_API_KEY`. Unreviewed reference material remains labeled unverified.
 
 Curiosity questions and generated replies are retained in the learner's account. When an external compatible model is configured, the question is sent to that provider to generate a response. Reading and answer-feedback suggestions are off by default and can be enabled in the Curiosity section; the resulting topic summaries use only that learner's own article activity and do not update model weights or train a shared model. Curiosity rooms are restricted to teen accounts and posts are visible to signed-in teens. Avoid sharing identifying or sensitive information.
 

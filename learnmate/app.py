@@ -16,7 +16,7 @@ from . import __version__
 from .config import ROOT, settings
 from .db import db, migrate
 from .seed import seed
-from .services import auth, career, curiosity, feedback, integrations, learning, science, studio, training
+from .services import auth, career, curiosity, feedback, integrations, learning, maths, science, studio, training
 from .services.tutor import TutorService
 
 
@@ -384,7 +384,7 @@ class Handler(BaseHTTPRequestHandler):
             self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [40])[0])))
             return
         if method == "GET" and path == API_PREFIX + "/learning/dataset-status":
-            self._data(science.dataset_status())
+            self._data(science.dataset_status() + [maths.status()])
             return
         if method == "GET" and path == API_PREFIX + "/learning/illustrations":
             params = parse_qs(query)
@@ -714,6 +714,7 @@ def create_app() -> None:
     curiosity.seed_catalog()
     studio.seed_catalog()
     science.seed_library()
+    maths.seed_library()
 
 
 def serve() -> None:

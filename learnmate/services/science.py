@@ -356,6 +356,11 @@ def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[s
                    FROM ai_retrieval_sources s JOIN learning_materials m ON m.id=s.material_id
                    WHERE s.retrieval_id=? ORDER BY s.rank""", (item["id"],)
             )]
+            item["math_sources"] = [dict(row) for row in connection.execute(
+                """SELECT s.rank,s.relevance,c.record_index,c.chunk_index
+                   FROM ai_math_retrieval_sources s JOIN math_reference_chunks c ON c.id=s.chunk_id
+                   WHERE s.retrieval_id=? ORDER BY s.rank""", (item["id"],)
+            )]
             result.append(item)
         return result
 
