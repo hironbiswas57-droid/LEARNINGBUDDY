@@ -74,6 +74,8 @@ The mock tutor is deliberately not an answer verifier. The browser and API prese
 
 ## 4. Data model and ER diagram
 
+This section describes the current SQLite schema. [The planned Firestore data model](data-model.md) replaces it for hosted deployments in Phase 3.
+
 The initial migration creates normalized relational tables across all requested domains. The app actively reads and writes identity, learner profiles, courses, lessons, enrollments, lesson completions, goals, study sessions, AI conversations/messages/review logs, daily activity, audit records, research articles and per-learner reading events/preferences, curiosity question/solution history, and teen room messages/reports. Other ESD domain tables remain groundwork without public workflows.
 
 ```mermaid
