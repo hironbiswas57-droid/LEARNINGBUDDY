@@ -13,6 +13,5 @@ frontend/playwright-report/
 /desktop/__pycache__/
 .DS_Store
 
-/ESD/
 
 library.db

@@ -8,8 +8,6 @@ tests
 frontend/node_modules
 static/react-build
 
-ESD/
-/zip/
 library.db
 vercel-output
 frontend/test-results

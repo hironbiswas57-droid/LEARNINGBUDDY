@@ -4,7 +4,6 @@ What is left for people to do, most urgent first. The code for all six phases of
 
 ## Do now
 
-- [ ] **Decide what to do with `zip/ESD .zip`.** It is an old copy of the project and nothing uses it. Look through what is inside before deciding. Deleting it leaves it in the Git history, which only the owner can clean.
 - [ ] **Keep people's data.** Until this is done, every account is lost whenever the server restarts.
   - Create a Firebase project on the free Spark plan, and a Firestore database. Choose the region carefully, because it cannot be changed.
   - Put the service account key in Render as `FIRESTORE_CREDENTIALS`.
@@ -18,6 +17,7 @@ What is left for people to do, most urgent first. The code for all six phases of
 - [ ] Ask the live study assistant a real question. If it cannot answer, check the two `CLOUDFLARE_` settings in Render.
 - [ ] Set up password reset emails with any provider that has a free plan: the four `SMTP_` settings. Until then, nobody can recover an account.
 - [ ] Turn on private vulnerability reporting: **Settings → Security**. Only the repository owner can.
+- [ ] Tidy the Git history. Large files that nobody uses any more are gone from the project but still in its history. Only the owner can remove them there, with [`git filter-repo`](https://github.com/newren/git-filter-repo). Everyone must make a fresh copy of the project afterwards.
 - [ ] Protect `main`: require a pull request and passing checks. Only the owner can.
 - [ ] Confirm that the built-in answers marked "Checked by an expert" really were. If not, an admin can change the label in the answer library.
 - [ ] Confirm you may use the animated scenes in `assets/scenes/`. Their source is not recorded.
