@@ -132,11 +132,13 @@ Numbered migrations define foreign keys, cascade behavior for user-owned records
 | Teen room messages | Teen accounts only; visible to signed-in teen learners | No | No | No | No | Operational access only |
 | Link child / grant consent | Not yet | Not yet | — | — | — | Not yet |
 | Manage classes / assignments | — | — | Not yet | — | — | Not yet |
-| Moderate reports | — | — | — | — | Not yet | Not yet |
+| Report content, block people | Yes | No | No | No | Yes | Yes |
+| Moderate reports, read the decision log | — | — | — | — | Yes | Yes |
+| Change roles, set answer verification | — | — | — | — | No | Yes |
 
-Role escalation is blocked at public registration. Educator, mentor, moderator, and admin accounts require an administrative provisioning path that is not part of this MVP. Each implemented learner resource is scoped to the authenticated learner ID. Public signup blocks toddler and child age brackets until consent is available. This is a conservative product gate, not a complete child privacy workflow.
+Role escalation is blocked at public registration. The first admin is created at startup from the `LEARNMATE_BOOTSTRAP_ADMIN_*` secrets, and admins can make confirmed adult accounts moderators. Educator and mentor accounts have no provisioning path yet. Each implemented learner resource is scoped to the authenticated learner ID. Public signup blocks toddler and child age brackets until consent is available. This is a conservative product gate, not a complete child privacy workflow.
 
-The Curiosity community's age gate uses the account's self-selected teen/adult bracket and is not identity- or age-verified. Reported posts are hidden from other learners; messages containing detected email addresses or phone-like strings are held from the room. This is a basic quarantine, not a moderation queue or staffed response workflow. The preference toggle for recommendations starts off; enabled suggestions use that same learner's article activity and article-specific answer feedback. No cross-user profiling or shared-model training is implemented.
+The Curiosity community's age gate uses the account's self-selected teen/adult bracket and is not identity- or age-verified. Every social feature checks the same policy (`learnmate/services/policy.py`): teen and adult accounts do not see or contact each other, and blocks apply both ways. A report about threats, self-harm, sexual content, or a young person's safety hides the content until a moderator decides; other reports do so after three people report it. Decisions are recorded in `audit_logs`. Teen posts containing contact details are refused with a reason. The contents of uploaded files are not scanned. The preference toggle for recommendations starts off; enabled suggestions use that same learner's article activity and article-specific answer feedback. No cross-user profiling or shared-model training is implemented.
 
 Access tokens are short-lived and signed. Refresh tokens are stored only as SHA-256 digests in `sessions`, rotated on use, and revoked on sign-out. The browser keeps tokens in `sessionStorage`. The app uses local HTTP for development; a deployment must terminate TLS in front of it.
 
@@ -197,7 +199,7 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 | `/career/simulations`, `/career/simulations/{id}/attempts`, `/career/portfolio`, `/career/credentials/{id}` | Public scenario catalog; optional guest practice; signed-in attempts, XP, skill portfolio, and learner-owned practice badges | Implemented in SQLite migration 014 |
 | `/guardians`, `/educators`, `/subjects`, `/assessments`, `/quizzes`, `/challenges`, `/live-sessions`, `/transcripts`, `/certificates`, `/marketplace`, `/notifications` | Role/resource policies | Planned |
 
-Validation, request size limits, JSON envelopes, and per-client rate limiting are in the HTTP adapter. Cursor pagination, filtering/sorting conventions, idempotency keys for payment-like actions, OpenAPI generation, and granular resource policy middleware remain to be added before a larger catalog or multi-service deployment.
+Validation, request size limits, JSON envelopes, and per-account and per-address rate limiting are in the HTTP adapter. Cursor pagination, filtering/sorting conventions, idempotency keys for payment-like actions, OpenAPI generation, and granular resource policy middleware remain to be added before a larger catalog or multi-service deployment.
 
 ## 7. Real-time event contract (planned)
 
@@ -241,7 +243,7 @@ The app reads `.env` or process environment values. `.env.example` documents the
 | 1. Foundation | Auth, profile preferences, RBAC checks, relational migration, core API | Core local slice shipped; consent and recovery are open |
 | 2. Learning core | Tutor/reviewer adapters, catalog, lessons, progress | Basic tutor flow and lesson progress shipped; RAG and assessments open |
 | 3. Engagement | Daily goals, focus history, streak and achievements | Goals and focus records shipped; challenge scheduler and streak automation open |
-| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Teen Curiosity rooms, message reports, and quarantine are implemented; staffed moderation, WebSockets, and video integrations remain open |
+| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Age separation, reports, blocks, and a moderation queue are implemented; WebSockets and video integrations remain open |
 | 5. Automation | Transcripts, summaries, notes, RAG | Planned |
 | 6. Professional ecosystem | Skills, projects, certificates, job simulations | Schema groundwork only |
 | 7. Marketplace and analytics | Listings, payments, advanced reporting | Schema groundwork only |
