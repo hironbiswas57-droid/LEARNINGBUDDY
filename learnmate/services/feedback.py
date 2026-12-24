@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 from ..db import db
 from . import integrations
+from .paging import FIRST, Listing, Page, fetch
 
 
 def submit(user: Optional[Dict[str, Any]], data: Dict[str, Any], source: str = "learnmate", external_id: Optional[str] = None) -> Dict[str, Any]:
@@ -61,10 +62,9 @@ def ingest_tally(payload: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
-def queue(limit: int = 100):
+def queue(page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute("SELECT f.id,f.category,f.rating,f.message,f.source,f.status,f.created_at,u.display_name FROM product_feedback f LEFT JOIN users u ON u.id=f.user_id ORDER BY f.created_at DESC LIMIT ?", (max(1, min(int(limit), 200)),)).fetchall()
-        return [dict(row) for row in rows]
+        return fetch(connection, "SELECT f.id,f.category,f.rating,f.message,f.source,f.status,f.created_at,u.display_name FROM product_feedback f LEFT JOIN users u ON u.id=f.user_id", (), ("f.created_at", "f.rowid"), page, 100)
 
 
 def update_status(feedback_id: str, status: str):

@@ -6,7 +6,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeployTrigger: checksPass
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /api/v1/health/ready
     envVars:
       - key: HOST
         value: 0.0.0.0
@@ -30,6 +30,16 @@ services:
         generateValue: true
       - key: TRUSTED_PROXIES
         value: private,cloudflare
+      - key: PUBLIC_URL
+        value: https://learnmate-ai-fullstack.onrender.com
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: LEARNMATE_BOOTSTRAP_ADMIN_EMAIL
         sync: false
       - key: LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD

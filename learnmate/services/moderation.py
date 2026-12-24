@@ -8,6 +8,7 @@ from ..db import db
 from ..security import password_hash
 from . import policy
 from .errors import ServiceError
+from .paging import FIRST, Listing, Page, fetch
 
 
 CATEGORIES = ("harassment", "hate", "spam", "personal_information", "sexual_content", "threat", "self_harm", "child_safety", "other")
@@ -101,9 +102,9 @@ def report(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
         return {"reported": True, "already_reported": not inserted, "status": _visibility(connection, target_type, target_id)}
 
 
-def blocks(user: Dict[str, Any]) -> List[Dict[str, Any]]:
+def blocks(user: Dict[str, Any], page: Page = FIRST) -> Listing:
     with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT u.id,u.display_name,b.created_at FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC", (user["id"],))]
+        return fetch(connection, "SELECT u.id,u.display_name,b.created_at FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=?", (user["id"],), ("b.created_at", "b.rowid"), page)
 
 
 def block(user: Dict[str, Any], target_id: str) -> Dict[str, Any]:
@@ -136,17 +137,17 @@ def read_notice(user: Dict[str, Any], notice_id: str) -> Dict[str, Any]:
     return {"read": True}
 
 
-def queue(status: str = "open", limit: int = 100) -> List[Dict[str, Any]]:
+def queue(status: str = "open", page: Page = FIRST) -> Listing:
     if status not in ("open", "resolved", "dismissed"):
         raise ValueError("Status must be open, resolved, or dismissed.")
     marks = ",".join("?" * len(URGENT))
     with db() as connection:
-        rows = connection.execute(
-            "SELECT r.id,r.target_type,r.target_id,r.category,r.reason,r.status,r.snapshot,r.created_at,r.resolved_at,r.owner_id,o.display_name AS owner_name,o.age_bracket AS owner_age_group,o.social_suspended AS owner_suspended,"
+        return fetch(
+            connection, "SELECT r.id,r.target_type,r.target_id,r.category,r.reason,r.status,r.snapshot,r.created_at,r.resolved_at,r.owner_id,o.display_name AS owner_name,o.age_bracket AS owner_age_group,o.social_suspended AS owner_suspended,"
             "(SELECT COUNT(*) FROM moderation_reports x WHERE x.target_type=r.target_type AND x.target_id=r.target_id) AS report_count "
-            "FROM moderation_reports r LEFT JOIN users o ON o.id=r.owner_id WHERE r.status=? "
-            "ORDER BY CASE WHEN r.category IN (" + marks + ") THEN 0 ELSE 1 END,r.created_at,r.rowid LIMIT ?", (status,) + URGENT + (limit,)).fetchall()
-        return [{**dict(row), "urgent": row["category"] in URGENT, "visibility": _visibility(connection, row["target_type"], row["target_id"])} for row in rows]
+            "FROM moderation_reports r LEFT JOIN users o ON o.id=r.owner_id WHERE r.status=?",
+            (*URGENT, status), ("CASE WHEN r.category IN (" + marks + ") THEN 0 ELSE 1 END", "r.created_at", "r.rowid"), page, 100, descending=False,
+            build=lambda row: {**row, "urgent": row["category"] in URGENT, "visibility": _visibility(connection, row["target_type"], row["target_id"])})
 
 
 def act(moderator: Dict[str, Any], report_id: str, action: str, note: str = "") -> Dict[str, Any]:
@@ -187,9 +188,9 @@ def act(moderator: Dict[str, Any], report_id: str, action: str, note: str = "") 
         return {"id": report_id, "action": action, "status": status, "visibility": _visibility(connection, *target)}
 
 
-def audit_log(limit: int = 100) -> List[Dict[str, Any]]:
+def audit_log(page: Page = FIRST) -> Listing:
     with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT a.id,a.action,a.resource_type,a.resource_id,a.detail,a.created_at,u.display_name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.action LIKE 'moderation.%' OR a.action='role.changed' ORDER BY a.created_at DESC,a.rowid DESC LIMIT ?", (limit,))]
+        return fetch(connection, "SELECT a.id,a.action,a.resource_type,a.resource_id,a.detail,a.created_at,u.display_name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.action LIKE 'moderation.%' OR a.action='role.changed'", (), ("a.created_at", "a.rowid"), page, 100)
 
 
 def set_role(admin: Dict[str, Any], email: str, role: str) -> Dict[str, Any]:

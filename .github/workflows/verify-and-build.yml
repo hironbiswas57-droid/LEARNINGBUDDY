@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements*.txt
+          cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check learnmate tests desktop
@@ -67,10 +67,10 @@ jobs:
         run: |
           docker run -d --name learnmate -p 10000:10000 -e JWT_SECRET="$(openssl rand -hex 32)" learnmate-ci
           for attempt in $(seq 60); do
-            curl -fsS http://127.0.0.1:10000/api/v1/health && break
+            curl -fsS http://127.0.0.1:10000/api/v1/health/ready && break
             sleep 1
           done
-          curl -fsS http://127.0.0.1:10000/api/v1/health
+          curl -fsS http://127.0.0.1:10000/api/v1/health/ready
           curl -fsS http://127.0.0.1:10000/workspace | grep -q 'id="root"'
           curl -fsS http://127.0.0.1:10000/react-build/learnmate.js > /dev/null
       - name: Show logs

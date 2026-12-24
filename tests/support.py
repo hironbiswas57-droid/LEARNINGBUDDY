@@ -1,27 +1,58 @@
 """Runs the real HTTP server against a temporary database."""
 
 import json
+import socket
 import tempfile
 import threading
 import time
 import unittest
 import uuid
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import uvicorn
+
 from learnmate import app
+from learnmate.api import core
 from learnmate.config import settings
 from learnmate.db import db, migrate
 from learnmate.seed import seed
 from learnmate.security import read_token
-from learnmate.services import auth, curiosity, studio
+from learnmate.services import auth, catalog, curiosity
 
 
-class QuietHandler(app.Handler):
-    def log_message(self, fmt, *args):
-        pass
+class LiveServer:
+    """Runs the application on a free port in a background thread."""
+
+    def __init__(self):
+        core.limiter.clear()  # Every server starts with a full request allowance.
+        self.socket = socket.create_server(("127.0.0.1", 0))
+        self.address = self.socket.getsockname()[:2]
+        self.server = uvicorn.Server(uvicorn.Config(app.build_app(), http="h11", access_log=False, log_config=None, proxy_headers=False, timeout_graceful_shutdown=1))
+        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.socket]}, daemon=True)
+        self.thread.start()
+        while not self.server.started and self.thread.is_alive():
+            time.sleep(0.01)
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join(timeout=5)
+        self.socket.close()
+
+
+def make_pdf(text):
+    """Build a small valid PDF with one page of text."""
+    page = b"BT /F1 12 Tf 72 700 Td (%s) Tj ET" % text.encode("ascii")
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+               b"<</Length %d>>stream\n%s\nendstream" % (len(page), page), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    content, offsets = b"%PDF-1.4\n", []
+    for number, item in enumerate(objects, 1):
+        offsets.append(len(content))
+        content += b"%d 0 obj%s endobj\n" % (number, item)
+    start = len(content)
+    content += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    return content + b"trailer<</Root 1 0 R/Size 6>>\nstartxref\n%d\n%%%%EOF\n" % start
 
 
 class ApiTestCase(unittest.TestCase):
@@ -39,23 +70,19 @@ class ApiTestCase(unittest.TestCase):
         migrate()
         seed()
         curiosity.seed_catalog()
-        studio.seed_catalog()
-        app._LIMITER.clear()
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
-        cls.server.daemon_threads = True
-        threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
-        cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
+        catalog.seed_catalog()
+        cls.server = LiveServer()
+        cls.base = "http://127.0.0.1:%d" % cls.server.address[1]
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
+        cls.server.stop()
         for key, value in cls._original.items():
             object.__setattr__(settings, key, value)
         cls._directory.cleanup()
 
     def setUp(self):
-        app._LIMITER.clear()
+        core.limiter.clear()
 
     def person(self, name="Learner", age="adult", role="LEARNER", confirmed=True):
         """Create an account and session directly, skipping the slow password hash."""
@@ -85,6 +112,19 @@ class ApiTestCase(unittest.TestCase):
         data = json.dumps(body if body is not None else {}).encode() if method != "GET" else None
         status, content = self.raw(method, "/api/v1" + path, data, sent)
         payload = json.loads(content)
+        return status, payload["data"] if "data" in payload else payload["error"]["code"]
+
+    def upload(self, path, person, fields, content):
+        """Send a file as a form. Returns the same pair as call()."""
+        mark = uuid.uuid4().hex
+        parts = [(name, item) for name, value in fields.items() for item in (value if isinstance(value, list) else [value])]
+        body = b"".join(b'--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (mark.encode(), name.encode(), str(value).encode()) for name, value in parts)
+        body += b'--%s\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n\r\n%s\r\n--%s--\r\n' % (mark.encode(), content, mark.encode())
+        headers = {"Content-Type": "multipart/form-data; boundary=" + mark}
+        if person:
+            headers["Authorization"] = "Bearer " + person["token"]
+        status, answer = self.raw("POST", "/api/v1" + path, body, headers)
+        payload = json.loads(answer)
         return status, payload["data"] if "data" in payload else payload["error"]["code"]
 
     def ok(self, method, path, person=None, body=None, headers=None):

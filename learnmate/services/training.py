@@ -3,24 +3,23 @@
 import json
 import re
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from ..db import db
+from .paging import FIRST, Listing, Page, fetch
 
 
 CONSENT_VERSION = "shared-study-refinement-v1"
 SUBJECTS = {"biology": "Biology", "chemistry": "Chemistry", "physics": "Physics"}
 
 
-def own_contributions(user: Dict[str, Any]) -> List[Dict[str, Any]]:
+def own_contributions(user: Dict[str, Any], page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute(
-            """SELECT c.id,c.document_id,d.title,d.subject,c.status,c.consented_at,c.review_note,
+        return fetch(
+            connection, """SELECT c.id,c.document_id,d.title,d.subject,c.status,c.consented_at,c.review_note,
                       (SELECT COUNT(*) FROM ai_training_examples e WHERE e.contribution_id=c.id AND e.status!='revoked') AS candidate_examples
                FROM ai_training_contributions c JOIN learning_documents d ON d.id=c.document_id
-               WHERE c.user_id=? ORDER BY c.created_at DESC""", (user["id"],)
-        ).fetchall()
-        return [dict(row) for row in rows]
+               WHERE c.user_id=?""", (user["id"],), ("c.created_at", "c.rowid"), page)
 
 
 def revoke(user: Dict[str, Any], contribution_id: str) -> Dict[str, Any]:
@@ -47,17 +46,14 @@ def revoke(user: Dict[str, Any], contribution_id: str) -> Dict[str, Any]:
         return {"id": contribution_id, "status": "revoked", "shared_source_disabled": bool(row["shared_material_id"])}
 
 
-def review_queue(limit: int = 30) -> List[Dict[str, Any]]:
+def review_queue(page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute(
-            """SELECT c.id,c.user_id,c.document_id,c.consent_version,c.consented_at,
+        return fetch(
+            connection, """SELECT c.id,c.user_id,c.document_id,c.consent_version,c.consented_at,
                       d.title,d.subject,d.page_count,length(d.extracted_text) AS text_characters,
                       substr(d.extracted_text,1,6000) AS text_preview
                FROM ai_training_contributions c JOIN learning_documents d ON d.id=c.document_id
-               WHERE c.status='pending_review' ORDER BY c.created_at LIMIT ?""",
-            (max(1, min(int(limit), 100)),),
-        ).fetchall()
-        return [dict(row) for row in rows]
+               WHERE c.status='pending_review'""", (), ("c.created_at", "c.rowid"), page, 30, descending=False)
 
 
 def review_detail(contribution_id: str) -> Dict[str, Any]:
@@ -118,17 +114,13 @@ def review_contribution(reviewer: Dict[str, Any], contribution_id: str, decision
         return {"id": contribution_id, "status": status, "shared_material_id": material_id if decision == "approve" else None}
 
 
-def example_queue(limit: int = 50) -> List[Dict[str, Any]]:
+def example_queue(page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute(
-            """SELECT e.id,e.contribution_id,e.prompt,e.completion,e.created_at,d.title,d.subject
+        return fetch(
+            connection, """SELECT e.id,e.contribution_id,e.prompt,e.completion,e.created_at,d.title,d.subject
                FROM ai_training_examples e JOIN ai_training_contributions c ON c.id=e.contribution_id
                JOIN learning_documents d ON d.id=c.document_id
-               WHERE e.status='pending_review' AND c.status='approved_for_retrieval'
-               ORDER BY e.created_at LIMIT ?""",
-            (max(1, min(int(limit), 100)),),
-        ).fetchall()
-        return [dict(row) for row in rows]
+               WHERE e.status='pending_review' AND c.status='approved_for_retrieval'""", (), ("e.created_at", "e.rowid"), page, descending=False)
 
 
 def review_example(reviewer: Dict[str, Any], example_id: str, decision: str, note: str = "") -> Dict[str, Any]:
@@ -190,19 +182,10 @@ def record_plan_feedback(user: Dict[str, Any], message_id: str, helpful: Any, no
         return {"saved": True, "helpful": helpful, "used_for_automatic_training": False}
 
 
-def subject_feedback_queue(limit: int = 100) -> List[Dict[str, Any]]:
+def subject_feedback_queue(page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute(
-            """SELECT f.message_id,f.user_id,f.helpful,f.note,f.created_at,q.query_text,q.subject_plan,q.retrieval_method
+        return fetch(
+            connection, """SELECT f.message_id,f.user_id,f.helpful,f.note,f.created_at,q.query_text,q.subject_plan,q.retrieval_method
                FROM ai_tutor_plan_feedback f
-               JOIN ai_retrieval_queries q ON q.assistant_message_id=f.message_id
-               ORDER BY f.created_at DESC LIMIT ?""",
-            (max(1, min(int(limit), 250)),),
-        ).fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            item["helpful"] = bool(item["helpful"])
-            item["subject_plan"] = json.loads(item["subject_plan"] or "{}")
-            result.append(item)
-        return result
+               JOIN ai_retrieval_queries q ON q.assistant_message_id=f.message_id""", (), ("f.created_at", "f.rowid", "q.id"), page, 100,
+            build=lambda row: {**row, "helpful": bool(row["helpful"]), "subject_plan": json.loads(row["subject_plan"] or "{}")})

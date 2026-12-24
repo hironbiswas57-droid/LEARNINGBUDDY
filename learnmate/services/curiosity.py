@@ -6,7 +6,9 @@ from typing import Any, Dict, Optional
 
 from ..db import db
 from . import moderation, policy
+from .paging import FIRST, Listing, Page, fetch, oldest_first
 from .tutor import TutorService
+from .validation import json_fields
 
 
 ARTICLES = [
@@ -119,13 +121,9 @@ def untangle(user: Dict[str, Any], data: Dict[str, Any], tutor: TutorService) ->
     return _untangle(user, data, tutor)
 
 
-def history(user: Dict[str, Any]) -> list:
+def history(user: Dict[str, Any], page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute("SELECT id,prompt,answer,solution_deck,verification_status,article_id,created_at FROM curiosity_questions WHERE user_id=? ORDER BY created_at DESC LIMIT 20", (user["id"],)).fetchall()
-        result = [dict(row) for row in rows]
-        for row in result:
-            row["solution_deck"] = json.loads(row["solution_deck"])
-        return result
+        return fetch(connection, "SELECT id,prompt,answer,solution_deck,verification_status,article_id,created_at FROM curiosity_questions WHERE user_id=?", (user["id"],), ("created_at", "rowid"), page, 20, build=lambda row: json_fields(row, ("solution_deck",)))
 
 
 def feedback(user: Dict[str, Any], question_id: str, helpful: bool) -> Dict[str, Any]:
@@ -143,16 +141,16 @@ def rooms(user: Optional[Dict[str, Any]] = None) -> list:
         return [dict(row) for row in rows]
 
 
-def messages(user: Dict[str, Any], room_id: str, limit: int = 60) -> list:
+def messages(user: Dict[str, Any], room_id: str, page: Page = FIRST) -> Listing:
     policy.require_social(user)
     visible, values = policy.visible_author(user)
     age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM curiosity_rooms WHERE id=? AND is_active=1 AND age_min<=? AND age_max>=?", (room_id, age, age)).fetchone():
             raise LookupError("Study circle not found.")
-        rows = connection.execute("""SELECT m.id,m.user_id,u.display_name,m.body,m.status,m.created_at FROM curiosity_room_messages m JOIN users u ON u.id=m.user_id
-             WHERE m.room_id=? AND (m.status='visible' OR m.user_id=?) AND""" + visible + "ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?", (room_id, user["id"], *values, max(1, min(limit, 100)))).fetchall()
-        return [dict(row) for row in reversed(rows)]
+        found = fetch(connection, """SELECT m.id,m.user_id,u.display_name,m.body,m.status,m.created_at FROM curiosity_room_messages m JOIN users u ON u.id=m.user_id
+             WHERE m.room_id=? AND (m.status='visible' OR m.user_id=?) AND""" + visible, (room_id, user["id"], *values), ("m.created_at", "m.rowid"), page, 60)
+        return oldest_first(found)
 
 
 def post_message(user: Dict[str, Any], room_id: str, body: str) -> Dict[str, Any]:

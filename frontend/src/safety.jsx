@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, post } from './api';
+import { api, apiAll, post } from './api';
+import { More, usePages } from './pages';
 import './safety.css';
 
 const CATEGORIES = [
@@ -56,7 +57,7 @@ export function BlockButton({ person, notify, onChanged }) {
 
 export function BlockedPeople({ notify, version, onChanged }) {
   const [people, setPeople] = useState([]);
-  const load = () => api('/blocks').then(setPeople).catch(error => notify(error.message));
+  const load = () => apiAll('/blocks').then(setPeople).catch(error => notify(error.message));
   useEffect(() => { load(); }, [version]);
   async function unblock(person) {
     try { await api(`/blocks/${person.id}`, { method: 'DELETE' }); await load(); onChanged?.(); }
@@ -102,11 +103,10 @@ function ReportCard({ item, notify, onDone }) {
 
 export function SafetyDesk({ user, notify }) {
   const [tab, setTab] = useState('open');
-  const [rows, setRows] = useState(null);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('MODERATOR');
-  const load = () => api(tab === 'log' ? '/moderation/audit-log' : `/moderation/reports?status=${tab}`).then(setRows).catch(error => { setRows([]); notify(error.message); });
-  useEffect(() => { setRows(null); load(); }, [tab]);
+  const list = usePages(tab === 'log' ? '/moderation/audit-log' : `/moderation/reports?status=${tab}`, { onError: error => notify(error.message) });
+  const rows = list.items;
   async function changeRole(event) {
     event.preventDefault();
     try { const result = await post('/admin/roles', { email, role }); setEmail(''); notify(`${result.display_name} is now ${result.role.toLowerCase()}.`); }
@@ -114,10 +114,11 @@ export function SafetyDesk({ user, notify }) {
   }
   const tabs = [['open', 'To review'], ['resolved', 'Resolved'], ['dismissed', 'Dismissed'], ['log', 'Decision log']];
   return <div className="page-stack"><div className="page-heading"><div><span className="eyebrow-chip">MODERATION</span><h1>Safety desk</h1><p>Reports about a young person’s safety, threats, self-harm, or sexual content come first and stay hidden until you decide.</p></div></div>
-    <div className="training-review-tabs">{tabs.map(([key, label]) => <button key={key} className={tab === key ? 'active' : ''} aria-pressed={tab === key} onClick={() => { setRows(null); setTab(key); }}>{label}</button>)}</div>
-    {rows === null ? <p role="status">Loading…</p> : !rows.length ? <div className="empty-state"><p>Nothing here right now.</p></div>
+    <div className="training-review-tabs">{tabs.map(([key, label]) => <button key={key} className={tab === key ? 'active' : ''} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {list.loading ? <p role="status">Loading…</p> : !rows.length ? <div className="empty-state"><p>Nothing here right now.</p></div>
       : tab === 'log' ? <ul className="audit-log">{rows.map(row => <li key={row.id}><b>{row.actor || 'System'}</b> {row.action.replace('moderation.', '').replace('role.changed', 'changed a role')} · {row.resource_type.replace('_', ' ')}{row.detail && ` · ${row.detail}`}<small>{new Date(row.created_at + 'Z').toLocaleString()}</small></li>)}</ul>
-        : rows.map(item => <ReportCard key={item.id} item={item} notify={notify} onDone={load} />)}
+        : rows.map(item => <ReportCard key={item.id} item={item} notify={notify} onDone={list.reload} />)}
+    <More list={list} />
     {user.role === 'ADMIN' && <form className="account-notice" onSubmit={changeRole}><div><b>Change someone’s role</b><p>Moderators need a confirmed adult account.</p></div><input type="email" aria-label="Account email" placeholder="Account email" value={email} onChange={event => setEmail(event.target.value)} required /><select aria-label="Role" value={role} onChange={event => setRole(event.target.value)}><option value="MODERATOR">Moderator</option><option value="LEARNER">Learner</option><option value="ADMIN">Admin</option></select><button className="primary-button">Save role</button></form>}
   </div>;
 }

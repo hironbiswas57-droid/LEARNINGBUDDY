@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from ..db import db
 from . import policy
+from .paging import FIRST, Listing, Page, fetch
 from .validation import integer, iso_date, today_in
 
 
@@ -94,9 +95,9 @@ def overview(user: Dict[str, Any]) -> Dict[str, Any]:
                 "study_sessions_week": sessions["total"], "badges": [dict(row) for row in badges]}
 
 
-def goals_for(user_id: str) -> List[Dict[str, Any]]:
+def goals_for(user_id: str, page: Page = FIRST) -> Listing:
     with db() as connection:
-        return [dict(row) for row in connection.execute("SELECT id,title,detail,due_date,completed,category FROM learning_goals WHERE user_id=? ORDER BY due_date,created_at", (user_id,))]
+        return fetch(connection, "SELECT id,title,detail,due_date,completed,category FROM learning_goals WHERE user_id=?", (user_id,), ("due_date", "created_at", "rowid"), page, descending=False)
 
 
 def create_goal(user_id: str, data: Dict[str, Any], timezone: Optional[str] = None) -> Dict[str, Any]:
