@@ -7,7 +7,7 @@ This implementation picks a small local stack because the supplied prompt left a
 | Concern | First version | Replaceable target |
 |---|---|---|
 | HTTP API | Python standard-library threaded HTTP server | ASGI framework behind the same service modules |
-| Database | SQLite with numbered SQL migrations | PostgreSQL for multi-instance operation |
+| Database | SQLite with numbered SQL migrations, copied to Firestore when hosted | A shared database, only if more than one server is needed |
 | Authentication | PBKDF2-SHA256 passwords, signed HS256 access/refresh tokens | Managed identity or OAuth adapters |
 | Web client | Static HTML, CSS, and JavaScript | Independent frontend deployment |
 | AI | Mock provider by default; OpenAI-compatible adapter | Provider interface for LLM and reviewer |
@@ -73,6 +73,8 @@ sequenceDiagram
 The mock tutor is deliberately not an answer verifier. The browser and API preserve `unverified` status unless a configured reviewer model explicitly approves the response. Retrieved science excerpts are included in generation and reviewer context; private PDF excerpts are only included when the learner explicitly enables their private search.
 
 ## 4. Data model and ER diagram
+
+This section describes the SQLite schema. [Data storage](data-model.md) explains how the hosted app keeps a durable copy in Firestore.
 
 The initial migration creates normalized relational tables across all requested domains. The app actively reads and writes identity, learner profiles, courses, lessons, enrollments, lesson completions, goals, study sessions, AI conversations/messages/review logs, daily activity, audit records, research articles and per-learner reading events/preferences, curiosity question/solution history, and teen room messages/reports. Other ESD domain tables remain groundwork without public workflows.
 
@@ -201,17 +203,18 @@ Base path: `/api/v1`. Responses use `{ "data": ..., "meta": ... }`; errors use `
 
 Validation, request size limits, JSON envelopes, and per-account and per-address rate limiting are in the HTTP adapter. Cursor pagination, filtering/sorting conventions, idempotency keys for payment-like actions, OpenAPI generation, and granular resource policy middleware remain to be added before a larger catalog or multi-service deployment.
 
-## 7. Real-time event contract (planned)
+## 7. Live updates
 
-The Curiosity chat currently reloads messages through ordinary API requests; no WebSocket server or live-presence signal is enabled. A future gateway should authenticate the same signed session at connection time and validate room eligibility and moderation state on every event. Proposed names from the prompt:
+Open pages follow `GET /api/v1/events`, a stream of server-sent events. An event only says that a topic changed. The page then reloads it through the normal routes, which check access again. If the stream is unavailable, pages refresh on a timer.
 
-| Event | Direction | Authorization check |
-|---|---|---|
-| `tutor:message`, `tutor:token`, `tutor:completed`, `tutor:verification` | Client ↔ server | Conversation owner; approved response status comes from reviewer service |
-| `community:message`, `community:typing` | Client ↔ server | Active membership, moderation state, age compartment |
-| `studyroom:join`, `studyroom:leave` | Client → server | Room membership and age policy |
-| `focus:started`, `focus:paused`, `focus:completed` | Server → client | Session owner |
-| `progress:updated`, `notification:new` | Server → client | User ID matches the subscription |
+| Topic | Who may follow it |
+|---|---|
+| `sessions` | Anyone; the list itself is filtered by age group |
+| `notifications` | The signed-in person, for their own notifications |
+| `chat:{community}` | Members of the community |
+| `messages:{community}:{person}` | The two people in the conversation |
+| `circle:{room}` | People allowed in the Curiosity room |
+| `session:{id}` | People in the live room |
 
 ## 8. Background pipelines (planned)
 
@@ -243,7 +246,7 @@ The app reads `.env` or process environment values. `.env.example` documents the
 | 1. Foundation | Auth, profile preferences, RBAC checks, relational migration, core API | Core local slice shipped; consent and recovery are open |
 | 2. Learning core | Tutor/reviewer adapters, catalog, lessons, progress | Basic tutor flow and lesson progress shipped; RAG and assessments open |
 | 3. Engagement | Daily goals, focus history, streak and achievements | Goals and focus records shipped; challenge scheduler and streak automation open |
-| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Age separation, reports, blocks, and a moderation queue are implemented; WebSockets and video integrations remain open |
+| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Age separation, reports, blocks, and a moderation queue are implemented; live updates use server-sent events |
 | 5. Automation | Transcripts, summaries, notes, RAG | Planned |
 | 6. Professional ecosystem | Skills, projects, certificates, job simulations | Schema groundwork only |
 | 7. Marketplace and analytics | Listings, payments, advanced reporting | Schema groundwork only |
@@ -310,7 +313,7 @@ Subject guides should have a stable template: how to preview a topic, prerequisi
 
 ## 13. Communities, educator services, and sessions
 
-Social communities use age compartments, explicit membership, group posts, server chat, public handles, profiles, @mentions, and one-to-one DMs. Community files stay outside the public web root and use authenticated HTTPS. Each upload includes an ECDSA P-256 device signature over its metadata and SHA-256 hash; the API verifies it at upload and rechecks the file hash when it is read. This establishes integrity and browser-key continuity, not hardware-backed device identity or malware scanning. Unattached uploads expire after one hour. Render's filesystem is ephemeral; use durable private object storage and malware scanning before treating this as production file storage. Plain FTP/FTPS is not exposed because it would require a separately managed file-transfer service; the same HTTPS API enforces account and server membership. Chat currently polls instead of using WebSockets. Curiosity chat rooms are a separate teen-only feature with message reporting and a basic contact-detail hold. A production community should add block/mute controls, staffed moderation, member rate limits, and deletion controls. Never use community content to train a shared model without separate, revocable consent and a privacy review.
+Social communities use age compartments, explicit membership, group posts, server chat, public handles, profiles, @mentions, and one-to-one DMs. Community files stay outside the public web root and use authenticated HTTPS. Each upload includes an ECDSA P-256 device signature over its metadata and SHA-256 hash; the API verifies it at upload and rechecks the file hash when it is read. This establishes integrity and browser-key continuity, not hardware-backed device identity or malware scanning. Unattached uploads expire after one hour. When hosted with `FIRESTORE_CREDENTIALS`, files are also copied to Firestore and survive restarts. They are not scanned for malware. Plain FTP/FTPS is not exposed because it would require a separately managed file-transfer service; the same HTTPS API enforces account and server membership. Open chats follow live updates (section 7). Curiosity chat rooms are a separate teen-only feature with message reporting and a basic contact-detail hold. People can report content and block each other, and moderators review reports in a queue. A wider launch needs staffed moderation. Never use community content to train a shared model without separate, revocable consent and a privacy review.
 
 Teacher/tutor discovery should be a verified directory: educator credentials and subjects, learner level, availability, language, price if applicable, guardian visibility for minors, booking request, cancellation, and post-session feedback. The present schema has role and marketplace groundwork but no tutor directory, verification workflow, booking, payment, or tutor messaging product. Keep those views feature-gated until those services exist.
 
@@ -322,7 +325,7 @@ This is a peer-to-peer mesh prototype, not an SFU or managed video service. It i
 
 `learning_documents` holds owner, title, subject, tags, size, page count, extraction state, storage key, and bounded extracted text. `document_responses` records the learner's response, prompt, page/selection context, and derived insight JSON. The UI accepts PDF files up to 8 MB/250 pages, runs text extraction through `pypdf`, and currently computes recurring terms from the learner's responses. This is lexical aggregation, not semantic diagnosis or a claim about understanding. Scanned/image PDFs need OCR and should report “no selectable text” rather than silently presenting an empty result.
 
-The first implementation writes PDF bytes beside the configured SQLite file and scopes document and response queries by owner. It has no virus scanning, encrypted object store, signed-download flow, deletion endpoint, retention scheduler, OCR worker, or production backup. Render's free filesystem is ephemeral; do not use this deployment to promise durable private document storage. A production rollout should use PostgreSQL for metadata plus a private object bucket, short-lived signed URLs, encryption, malware/type validation, quotas, per-user deletion, retention jobs, and a queue for extraction. The app currently has upload and insights APIs, but no API for downloading the original PDF or listing extracted page chunks.
+PDF bytes are stored beside the SQLite file, and document queries are scoped by owner. When hosted with `FIRESTORE_CREDENTIALS`, the files are also copied to Firestore in parts, up to `FILE_STORAGE_MB` in total. Without it, Render's free disk loses them on every restart. Owners can download or delete their documents. There is no virus scanning and no OCR, so scanned pages without text cannot be searched.
 
 ## 15. Quizzes, activities, and progression
 
@@ -368,7 +371,7 @@ PDFs stay private by default. An owner may opt in to a specific PDF and future r
 
 Tutor retrieval is linked to the learner’s exact question and assistant message by `ai_retrieval_queries`, with ranked `learning_materials` in `ai_retrieval_sources`. `GET /ai/tutor/conversations/{id}/retrievals` is user-scoped and returns this history, including the original question, retrieval text, rank, relevance score, method version, and source status. This keeps answer provenance durable even if the UI is refreshed. The diagram board is served by `GET /learning/illustrations` and presents source-linked cards in the existing Study Studio.
 
-The current service keeps the same-origin REST API: its small set of screens has direct resource operations, so GraphQL would add a schema and another execution layer without a current client need. The AI provider/reviewer key and model placeholders are already in `.env.example` (`LLM_API_KEY`, `LLM_MODEL`, `REVIEWER_MODEL`). Small WebRTC rooms currently exchange signals through the Python API and database polling; a WebSocket gateway or webhook signing secret should be added only when persistent low-latency room events or a real external event consumer is connected. Until then those adapters are documented as future scale points, not enabled integrations.
+The current service keeps the same-origin REST API: its small set of screens has direct resource operations, so GraphQL would add a schema and another execution layer without a current client need. The AI provider/reviewer key and model placeholders are already in `.env.example` (`LLM_API_KEY`, `LLM_MODEL`, `REVIEWER_MODEL`). Small WebRTC rooms exchange signals through the Python API, and live updates tell each browser when to fetch them.
 
 Guest access starts at the workspace overview and exposes public catalogs and reading surfaces: curiosity field notes, curated answers, subject guides/labs, seeded public quizzes, community directory cards, and study-session listings. Guests can try seeded quizzes without storing attempts and preview generated study views locally. Sign-in is required for saved progress, lab journals, PDF uploads/responses, saved artifacts, generated quizzes, answer feedback, personal Curiosity questions/preferences, teen chat, community membership/discussions, hosting/joining sessions, and the AI tutor. The backend checks those writes independently of the UI; public quiz attempts are deliberately not stored. Age-eligible room membership is still checked after sign-in.
 
@@ -409,7 +412,7 @@ Guest access starts at the workspace overview and exposes public catalogs and re
 
 Keep the HTTP request path small. Upload/API handlers validate and write a job record, then a worker scans/extracts, chunks by page, attaches owner/course ACL metadata, stores embeddings and source offsets, and marks extraction status. Tutor generation retrieves only ACL-filtered chunks, returns citations with each claim, and sends the draft plus retrieved excerpts to an independent reviewer. Store prompt/model version, source IDs, reviewer outcome, and answer revision; do not store hidden chain-of-thought. Return a transparent status and citations to the client. Quiz/artifact jobs follow the same draft → deterministic validation → reviewer → learner preview flow. Community verification remains a separate human/community signal.
 
-Recommended production services: React static hosting or CDN; Python ASGI API; PostgreSQL; private object storage; Redis-backed rate limiting/cache; background queue and workers; managed secrets; observability and audit log; optional WebSocket gateway; vector search behind row-level/ACL filters. Migrate in that order only when traffic and product ownership justify the operational cost. Local SQLite is appropriate for the current single-instance prototype.
+The hosted app runs on free plans: one Render web service with SQLite, a durable copy in Firestore, and the frontend on Vercel. One server is a hard limit of this design, because only one may write to the stored copy. If the app outgrows it, move to a shared database first, then to shared rate limits and events.
 
 ## 18. Installation and release pipeline
 

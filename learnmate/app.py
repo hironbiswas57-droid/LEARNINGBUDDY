@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 import uvicorn
 
-from . import __version__
+from . import __version__, db as database, replica
 from .api import pages
 from .api.core import API_PREFIX, error
 from .api.gateway import Gateway
@@ -18,7 +18,7 @@ from .api.routers import ROUTERS
 from .config import check_startup, settings
 from .db import migrate
 from .seed import seed
-from .services import integrations, catalog, curiosity, maths, moderation, science, stem_guide
+from .services import catalog, cleanup, curiosity, integrations, maths, moderation, science, stem_guide
 from .services.errors import ServiceError
 from .services.outbox import Worker
 
@@ -52,12 +52,14 @@ def _missing(_request, exc: LookupError):
 @asynccontextmanager
 async def _lifespan(app):
     anyio.to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
-    worker = Worker(integrations.SENDERS) if app.state.background else None
+    worker = Worker(integrations.SENDERS, hourly=cleanup.run) if app.state.background else None
     if worker:
         worker.start()
     yield
     if worker:
         await anyio.to_thread.run_sync(worker.stop)
+    if app.state.background and database.replica:
+        await anyio.to_thread.run_sync(database.replica.stop)
 
 
 def build_app(background: bool = False) -> FastAPI:
@@ -82,7 +84,18 @@ def build_app(background: bool = False) -> FastAPI:
 
 def prepare() -> None:
     """Check settings, then create or update the database and its built-in content."""
+    from .library import start_from_prebuilt
     check_startup(settings)
+    copy = replica.configured()
+    start_from_prebuilt()
+    if copy:
+        copy.restore()
+    load_content()
+    if copy:
+        copy.begin()
+
+
+def load_content() -> None:
     migrate()
     moderation.bootstrap_admin()
     seed()
@@ -98,4 +111,4 @@ def serve() -> None:
     prepare()
     print("LearnMate AI is starting on http://%s:%s" % (settings.host, settings.port), flush=True)
     uvicorn.run(build_app(background=True), host=settings.host, port=settings.port, http="h11", access_log=False, server_header=False,
-                proxy_headers=False, timeout_keep_alive=65, timeout_graceful_shutdown=20, log_config=None)
+                proxy_headers=False, timeout_keep_alive=65, timeout_graceful_shutdown=8, log_config=None)

@@ -171,7 +171,7 @@ def ice_config(user: Dict[str, Any]) -> Dict[str, Any]:
     return {"ice_servers": servers, "turn_configured": len(servers) > 1}
 
 
-def _require_in_room(connection, user: Dict[str, Any], session_id: str):
+def require_in_room(connection, user: Dict[str, Any], session_id: str):
     session = _open_room(connection, user, session_id)
     if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
         raise PermissionError("Join this room before connecting.")
@@ -186,7 +186,7 @@ def _consent(connection, session_id: str) -> Dict[str, bool]:
 
 def session_room_state(user: Dict[str, Any], session_id: str, after_id: int = 0) -> Dict[str, Any]:
     with db() as connection:
-        session = _require_in_room(connection, user, session_id)
+        session = require_in_room(connection, user, session_id)
         connection.execute("UPDATE session_participants SET last_seen_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
         connection.execute("UPDATE live_sessions SET last_active_at=CURRENT_TIMESTAMP WHERE id=?", (session_id,))
         _sweep_rooms(connection)
@@ -207,7 +207,7 @@ def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) 
     if len(encoded) > 24000:
         raise ValueError("Signaling message is too large.")
     with db() as connection:
-        _require_in_room(connection, user, session_id)
+        require_in_room(connection, user, session_id)
         peer = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, peer_id)).fetchone()
         if peer_id == user["id"] or not peer or peer["status"] != "joined" or not policy.can_interact(connection, user, peer_id):
             raise PermissionError("Both learners must be in the room before signaling.")
@@ -218,7 +218,7 @@ def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) 
 
 def session_consent(user: Dict[str, Any], session_id: str, granted: bool) -> Dict[str, Any]:
     with db() as connection:
-        _require_in_room(connection, user, session_id)
+        require_in_room(connection, user, session_id)
         connection.execute("INSERT INTO session_transcript_consents(session_id,user_id,granted) VALUES(?,?,?) ON CONFLICT(session_id,user_id) DO UPDATE SET granted=excluded.granted,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"], int(granted)))
         consent = _consent(connection, session_id)
         return {"transcript_consent": granted, "transcript_allowed": bool(consent) and all(consent.values())}
@@ -226,7 +226,7 @@ def session_consent(user: Dict[str, Any], session_id: str, granted: bool) -> Dic
 
 def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = None) -> Dict[str, Any]:
     with db() as connection:
-        _require_in_room(connection, user, session_id)
+        require_in_room(connection, user, session_id)
         if notes is not None:
             notes = notes.strip()
             if len(notes) > 20000:
@@ -242,7 +242,7 @@ def session_transcript(user: Dict[str, Any], session_id: str, data: Dict[str, An
         raise ValueError("Add transcript text up to 30,000 characters.")
     transcript_id = str(uuid.uuid4())
     with db() as connection:
-        _require_in_room(connection, user, session_id)
+        require_in_room(connection, user, session_id)
         consent = _consent(connection, session_id)
         if not consent or not all(consent.values()):
             raise PermissionError("Everyone who has been in this room needs to agree before a transcript is saved.")

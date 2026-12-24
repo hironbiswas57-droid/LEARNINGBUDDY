@@ -1,6 +1,7 @@
 """Environment-driven application configuration."""
 
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import re
@@ -71,6 +72,9 @@ class Settings:
     smtp_username: str
     smtp_password: str
     smtp_from: str
+    firestore_credentials: str
+    firestore_namespace: str
+    file_storage_mb: int
 
 
 def load(env: Mapping[str, str]) -> Settings:
@@ -118,6 +122,17 @@ def load(env: Mapping[str, str]) -> Settings:
         problems.append("Set both LEARNMATE_BOOTSTRAP_ADMIN_EMAIL and LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD, or neither.")
     elif admin_password and len(admin_password) < 12:
         problems.append("LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD must have at least 12 characters.")
+    credentials = text("FIRESTORE_CREDENTIALS")
+    if credentials:
+        try:
+            complete = {"project_id", "client_email", "private_key"} <= json.loads(credentials).keys()
+        except (ValueError, AttributeError):
+            complete = False
+        if not complete:
+            problems.append("FIRESTORE_CREDENTIALS must be the full JSON key of a Firebase service account.")
+    namespace = text("FIRESTORE_NAMESPACE", environment)
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", namespace):
+        problems.append("FIRESTORE_NAMESPACE may use lowercase letters, digits, and hyphens.")
 
     loaded = Settings(
         environment=environment, host=text("HOST", "127.0.0.1"), port=number("PORT", 8000, 1, 65535),
@@ -134,6 +149,7 @@ def load(env: Mapping[str, str]) -> Settings:
         vapi_public_key=text("VAPI_PUBLIC_KEY"), vapi_assistant_id=text("VAPI_ASSISTANT_ID"),
         public_url=url("PUBLIC_URL"), smtp_host=text("SMTP_HOST"), smtp_port=number("SMTP_PORT", 587, 1, 65535),
         smtp_username=text("SMTP_USERNAME"), smtp_password=env.get("SMTP_PASSWORD", ""), smtp_from=text("SMTP_FROM"),
+        firestore_credentials=credentials, firestore_namespace=namespace, file_storage_mb=number("FILE_STORAGE_MB", 700, 10, 100_000),
     )
     if problems:
         raise SettingsError("LearnMate cannot start:\n- " + "\n- ".join(problems))

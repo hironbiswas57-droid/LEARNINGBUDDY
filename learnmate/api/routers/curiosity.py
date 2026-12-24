@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from ...services import curiosity
+from ...services import curiosity, events
 from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, tutor
 
 router = APIRouter(tags=["curiosity"])
@@ -88,7 +88,9 @@ def messages(user: Learner, room_id: str, page: Paging):
 
 @router.post("/communities/rooms/{room_id}/messages")
 def post_message(user: Learner, room_id: str, body: RoomMessage):
-    return data(curiosity.post_message(user, room_id, body.body), 201)
+    result = curiosity.post_message(user, room_id, body.body)
+    events.publish("circle:" + room_id)
+    return data(result, 201)
 
 
 @router.post("/communities/messages/{message_id}/report")

@@ -93,17 +93,19 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any], stream: Bi
         except (InvalidSignature, ValueError, KeyError, TypeError) as exc:
             raise ValueError("The device signature is invalid; this file was not accepted.") from exc
         expired = connection.execute("SELECT storage_key FROM community_files WHERE uploader_id=? AND attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP", (user["id"],)).fetchall()
-        for old in expired:
-            storage.delete(storage.COMMUNITY, old["storage_key"])
-        connection.execute("DELETE FROM community_files WHERE uploader_id=? AND attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP", (user["id"],))
-        file_id, storage_key = str(uuid.uuid4()), uuid.uuid4().hex
-        storage.save(storage.COMMUNITY, storage_key, stream)
-        try:
+    file_id, storage_key = str(uuid.uuid4()), uuid.uuid4().hex
+    # Copying a file can take seconds, so it happens outside the database transaction.
+    storage.save(storage.COMMUNITY, storage_key, stream)
+    try:
+        with db() as connection:
+            connection.executemany("DELETE FROM community_files WHERE storage_key=?", [(old["storage_key"],) for old in expired])
             connection.execute("INSERT INTO community_files(id,community_id,uploader_id,device_id,file_name,mime_type,byte_size,sha256,signature,storage_key,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (file_id, community_id, user["id"], device_id, file_name, mime_type, size, digest, str(data["signature"]), storage_key, (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")))
-        except Exception:
-            storage.delete(storage.COMMUNITY, storage_key)
-            raise
-        return {"id": file_id, "file_name": file_name, "mime_type": mime_type, "byte_size": size, "sha256": digest, "device_fingerprint": device["fingerprint"], "signature_verified": True}
+    except Exception:
+        storage.delete(storage.COMMUNITY, storage_key)
+        raise
+    for old in expired:
+        storage.delete(storage.COMMUNITY, old["storage_key"])
+    return {"id": file_id, "file_name": file_name, "mime_type": mime_type, "byte_size": size, "sha256": digest, "device_fingerprint": device["fingerprint"], "signature_verified": True}
 
 
 def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:

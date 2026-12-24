@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiPage } from './api.js';
+import { useLive } from './live.js';
 
 /**
  * Loads a long list one page at a time.
  * Chats set `older`: new messages arrive at the end, and "more" adds earlier ones at the start.
  * reload({ fresh: true }) also drops earlier messages, for when some of them may no longer be visible.
+ * `live` names the topic that reloads the list when it changes.
  */
-export function usePages(path, { older = false, poll = 0, onError } = {}) {
+export function usePages(path, { older = false, live = '', onError } = {}) {
   const [state, setState] = useState({ path: null, items: [], next: null });
   const latest = useRef({});
   latest.current = { path, state, onError };
@@ -34,12 +36,8 @@ export function usePages(path, { older = false, poll = 0, onError } = {}) {
     }
   }, [path, older]);
 
-  useEffect(() => {
-    reload();
-    if (!poll || !path) return undefined;
-    const timer = setInterval(() => reload(), poll);
-    return () => clearInterval(timer);
-  }, [reload, poll, path]);
+  useEffect(() => { reload(); }, [reload]);
+  useLive(path ? live : '', reload);
 
   const more = useCallback(async () => {
     const from = latest.current.state;

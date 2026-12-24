@@ -1,0 +1,9 @@
+rules_version = '2';
+// Only the LearnMate server reads and writes data, with a service account that these rules do not limit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
