@@ -252,6 +252,14 @@ Teen and adult accounts are kept apart in communities, messages, and live rooms,
 
 Outside development the app refuses to start with the default `JWT_SECRET`. Set `TRUSTED_PROXIES` when the app runs behind a proxy, so rate limits use the visitor's own address.
 
+### Accounts and email
+
+People can change their password, export their data, and delete their account through the API. Deleting an account also deletes its files. Safety reports are kept without a link to the person who left. The workspace screens for these actions are planned in [issue #54](https://github.com/hironbiswas57-droid/LEARNINGBUDDY/issues/54).
+
+Password reset by email stays off until `PUBLIC_URL`, `SMTP_HOST`, and `SMTP_FROM` are set. Slack and Airtable messages are queued and retried in the background.
+
+`/api/v1/health/live` shows that the app is running. `/api/v1/health/ready` also checks the database.
+
 ## Optional tutor and reviewer configuration
 
 The K–12 mathematics examples are indexed as unverified reference passages for topic-focused retrieval. See [mathematics retrieval and provider setup](docs/math-retrieval.md) for the import, review behavior, and Render configuration.

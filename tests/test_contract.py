@@ -8,11 +8,16 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 
+from learnmate import app
+from learnmate.db import db
+from learnmate.security import password_hash
 from learnmate.services import science, stem_guide
 from tests.support import ApiTestCase, make_pdf
 from tests.test_social_safety import SocialCase
@@ -45,12 +50,16 @@ def merge(left, right):
 
 
 class ContractTests(ApiTestCase):
-    overrides = {"tally_signing_secret": "tally-test-secret"}
+    overrides = {"tally_signing_secret": "tally-test-secret", "request_rate_per_minute": 100_000}
     maxDiff = None
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Without this, answers would depend on a live Wikipedia lookup.
+        offline = patch.object(science, "web_references", return_value=[])
+        offline.start()
+        cls.addClassCleanup(offline.stop)
         science.seed_library()
 
     def send(self, method, path, person, body, content=None):
@@ -89,6 +98,11 @@ class ContractTests(ApiTestCase):
         self.live_rooms()
         self.curiosity_and_career()
         self.other_responses()
+        known = {re.sub(r"{\w+}", "{}", key) for key in self.seen}
+        routes = {"%s %s" % (method.upper(), re.sub(r"{\w+}", "{}", path.removeprefix("/api/v1"))) for path, methods in app.build_app().openapi()["paths"].items() for method in methods}
+        # The PDF download is not JSON; test_accounts covers it.
+        self.assertEqual(sorted(routes - known), ["GET /documents/{}/file"], "routes without a recorded contract")
+        self.assertNotIn("rate_limited", json.dumps(self.seen))
         if os.getenv("UPDATE_CONTRACT"):
             RECORD.parent.mkdir(exist_ok=True)
             RECORD.write_text(json.dumps(self.seen, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -103,6 +117,8 @@ class ContractTests(ApiTestCase):
         self.admin = self.person("Admin", role="ADMIN")
         account = {"email": "new@example.test", "password": "correct horse battery", "display_name": "New", "age_bracket": "adult"}
         self.step("GET", "/health")
+        self.step("GET", "/health/live")
+        self.step("GET", "/health/ready")
         self.step("GET", "/integrations/public-config")
         self.step("POST", "/auth/register", body=account)
         self.step("POST", "/auth/login", body=account)
@@ -110,6 +126,15 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/auth/logout", self.person())
         self.step("GET", "/auth/me", self.ann)
         self.step("POST", "/auth/age-group", self.person(confirmed=False), {"age_bracket": "adult"})
+
+        owner = self.person()
+        with db() as connection:
+            connection.execute("UPDATE users SET password_hash=? WHERE id=?", (password_hash(account["password"]), owner["id"]))
+        self.step("POST", "/auth/change-password", owner, {"current_password": account["password"], "new_password": "another long password"})
+        self.step("POST", "/auth/forgot-password", body={"email": owner["email"]})
+        self.step("POST", "/auth/reset-password", body={"token": "unknown", "password": "another long password"})
+        self.step("GET", "/account/export", owner)
+        self.step("DELETE", "/account", owner, {"password": "another long password"})
 
     def learning(self):
         self.step("GET", "/learners/me", self.ann)
@@ -139,6 +164,8 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/documents", self.ann)
         self.step("POST", "/documents/{id}/responses", self.ann, {"prompt": "What stores energy?", "response": "Glucose stores the energy.", "page_number": 1, "contribute_for_refinement": True}, id=document["id"])
         self.step("GET", "/documents/{id}/insights", self.ann, id=document["id"])
+        extra = self.upload("/documents", self.ann, {"title": "Extra"}, make_pdf(NOTES))[1]["id"]
+        self.step("DELETE", "/documents/{id}", self.ann, id=extra)
         contribution = self.step("GET", "/ai/training/contributions", self.ann)[0]["id"]
         self.step("GET", "/admin/ai-training/contributions", self.admin, denied=self.bob)
         self.step("GET", "/admin/ai-training/contributions/{id}", self.admin, denied=self.bob, id=contribution)
@@ -200,6 +227,9 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/moderation/reports/{id}/actions", self.admin, {"action": "hide", "note": "Checked"}, denied=self.bob, id=report)
         self.step("GET", "/moderation/audit-log", self.admin, denied=self.bob)
         notice = self.step("GET", "/notices", self.ann)[0]["id"]
+        self.step("GET", "/notifications", self.ann)
+        self.step("POST", "/notifications/{id}/read", self.ann, id=notice)
+        self.step("POST", "/notifications/read-all", self.ann)
         self.step("POST", "/notices/{id}/read", self.ann, id=notice)
         carl = self.person("Carl")
         self.step("POST", "/blocks", self.bob, {"user_id": carl["id"]})

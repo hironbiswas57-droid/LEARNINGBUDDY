@@ -1,4 +1,20 @@
 {
+ "DELETE /account": {
+  "allowed": {
+   "body": {
+    "data": {
+     "deleted": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
  "DELETE /ai/training/contributions/{id}": {
   "allowed": {
    "body": {
@@ -51,6 +67,23 @@
    "status": 401
   }
  },
+ "DELETE /documents/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "deleted": "boolean",
+     "id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
  "DELETE /goals": {
   "visitor": {
    "body": {
@@ -67,6 +100,80 @@
    }
   },
   "status": 405
+ },
+ "GET /account/export": {
+  "allowed": {
+   "body": {
+    "data": {
+     "account": {
+      "age_bracket": "string",
+      "age_confirmed": "number",
+      "created_at": "string",
+      "display_name": "string",
+      "email": "string",
+      "id": "string",
+      "preferred_language": "string",
+      "role": "string"
+     },
+     "achievements": [],
+     "answer_votes": [],
+     "article_activity": [],
+     "blocked_people": [],
+     "career_attempts": [],
+     "career_badges": [],
+     "certificates": [],
+     "chat_messages": [],
+     "comments": [],
+     "communities": [],
+     "community_files": [],
+     "community_profile": [],
+     "completed_lessons": [],
+     "courses": [],
+     "curiosity_preferences": [],
+     "curiosity_questions": [],
+     "curiosity_room_messages": [],
+     "direct_messages_sent": [],
+     "document_notes": [],
+     "documents": [],
+     "feedback": [],
+     "focus_sessions": [],
+     "goals": [],
+     "lab_runs": [],
+     "live_session_notes": [],
+     "live_session_transcripts": [],
+     "live_sessions_hosted": [],
+     "notifications": [],
+     "posts": [],
+     "profile": [
+      {
+       "accessibility_preferences": "string",
+       "daily_target_minutes": "number",
+       "education_level": "string",
+       "interests": "string",
+       "learning_pace": "string",
+       "streak_days": "number",
+       "user_id": "string",
+       "xp": "number"
+      }
+     ],
+     "quiz_attempts": [],
+     "quizzes": [],
+     "reports_made": [],
+     "shared_material": [],
+     "streaks": [],
+     "study_views": [],
+     "tutor_conversations": [],
+     "tutor_messages": []
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
  },
  "GET /admin/ai-training/contributions": {
   "allowed": {
@@ -1212,6 +1319,27 @@
    "status": 200
   }
  },
+ "GET /health/live": {
+  "visitor": {
+   "body": {
+    "data": {
+     "status": "string"
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /health/ready": {
+  "visitor": {
+   "body": {
+    "data": {
+     "status": "string",
+     "version": "string"
+    }
+   },
+   "status": 200
+  }
+ },
  "GET /integrations/public-config": {
   "visitor": {
    "body": {
@@ -1724,6 +1852,32 @@
    "status": 401
   }
  },
+ "GET /notifications": {
+  "allowed": {
+   "body": {
+    "data": {
+     "notifications": [
+      {
+       "body": "string",
+       "created_at": "string",
+       "id": "string",
+       "kind": "string",
+       "read_at": "null",
+       "title": "string"
+      }
+     ],
+     "unread": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
  "JSON that is not an object": {
   "body": {
    "error": {
@@ -2084,6 +2238,31 @@
    "status": 401
   }
  },
+ "POST /auth/change-password": {
+  "allowed": {
+   "body": {
+    "data": {
+     "changed": "boolean",
+     "other_sessions_ended": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /auth/forgot-password": {
+  "visitor": {
+   "body": {
+    "error": "email_unavailable"
+   },
+   "status": 503
+  }
+ },
  "POST /auth/login": {
   "visitor": {
    "body": {
@@ -2173,6 +2352,14 @@
     }
    },
    "status": 201
+  }
+ },
+ "POST /auth/reset-password": {
+  "visitor": {
+   "body": {
+    "error": "invalid_reset_link"
+   },
+   "status": 400
   }
  },
  "POST /blocks": {
@@ -2545,14 +2732,7 @@
      "conversation_id": "string",
      "id": "string",
      "question": "string",
-     "reading_links": [
-      {
-       "label": "string",
-       "ref": "string",
-       "subject": "string",
-       "url": "string"
-      }
-     ],
+     "reading_links": [],
      "solution_deck": {
       "explanation": "string",
       "start_here": "string",
@@ -2609,14 +2789,7 @@
      "conversation_id": "string",
      "id": "string",
      "question": "string",
-     "reading_links": [
-      {
-       "label": "string",
-       "ref": "string",
-       "subject": "string",
-       "url": "string"
-      }
-     ],
+     "reading_links": [],
      "solution_deck": {
       "explanation": "string",
       "start_here": "string",
@@ -3157,6 +3330,38 @@
   }
  },
  "POST /notices/{id}/read": {
+  "allowed": {
+   "body": {
+    "data": {
+     "read": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /notifications/read-all": {
+  "allowed": {
+   "body": {
+    "data": {
+     "read": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /notifications/{id}/read": {
   "allowed": {
    "body": {
     "data": {

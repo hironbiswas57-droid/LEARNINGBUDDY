@@ -65,6 +65,12 @@ class Settings:
     airtable_upload_table: str
     vapi_public_key: str
     vapi_assistant_id: str
+    public_url: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    smtp_from: str
 
 
 def load(env: Mapping[str, str]) -> Settings:
@@ -126,6 +132,8 @@ def load(env: Mapping[str, str]) -> Settings:
         slack_feedback_webhook=url("SLACK_FEEDBACK_WEBHOOK"), airtable_pat=text("AIRTABLE_PAT"), airtable_base_id=text("AIRTABLE_BASE_ID"),
         airtable_feedback_table=text("AIRTABLE_FEEDBACK_TABLE", "LearnMate Feedback"), airtable_upload_table=text("AIRTABLE_UPLOAD_TABLE", "Learning Upload Index"),
         vapi_public_key=text("VAPI_PUBLIC_KEY"), vapi_assistant_id=text("VAPI_ASSISTANT_ID"),
+        public_url=url("PUBLIC_URL"), smtp_host=text("SMTP_HOST"), smtp_port=number("SMTP_PORT", 587, 1, 65535),
+        smtp_username=text("SMTP_USERNAME"), smtp_password=env.get("SMTP_PASSWORD", ""), smtp_from=text("SMTP_FROM"),
     )
     if problems:
         raise SettingsError("LearnMate cannot start:\n- " + "\n- ".join(problems))

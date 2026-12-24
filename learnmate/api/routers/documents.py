@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import FileResponse
 
 from ...services import documents
 from ..core import Body, Learner, Whole, data, upload
@@ -42,3 +43,14 @@ def save_response(user: Learner, document_id: str, body: DocumentResponse):
 @router.get("/documents/{document_id}/insights")
 def insights(user: Learner, document_id: str):
     return data(documents.document_insights(user, document_id))
+
+
+@router.get("/documents/{document_id}/file")
+def original_file(user: Learner, document_id: str):
+    path, name = documents.original_file(user, document_id)
+    return FileResponse(path, media_type="application/pdf", filename=name, headers={"Cache-Control": "private, no-store"})
+
+
+@router.delete("/documents/{document_id}")
+def delete_document(user: Learner, document_id: str):
+    return data(documents.delete_document(user, document_id))

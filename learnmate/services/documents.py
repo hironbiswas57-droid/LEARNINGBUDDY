@@ -4,7 +4,8 @@ from collections import Counter
 import json
 import re
 import uuid
-from typing import Any, BinaryIO, Dict, List
+from pathlib import Path
+from typing import Any, BinaryIO, Dict, List, Tuple
 
 from ..db import db
 from . import integrations, storage, training
@@ -178,3 +179,29 @@ def document_insights(user: Dict[str, Any], document_id: str) -> Dict[str, Any]:
                 terms[item["term"]] += item["count"]
         topics = [dict(row) for row in connection.execute("SELECT topic,frequency FROM learning_document_topics WHERE document_id=? AND user_id=? ORDER BY frequency DESC,topic LIMIT 12", (doc["id"], user["id"]))]
         return {"document_id": doc["id"], "title": doc["title"], "response_count": len(rows), "topics": topics, "recurring_terms": [{"term": k, "count": v} for k, v in terms.most_common(10)], "responses": [dict(row) for row in rows], "extracted_text_preview": doc["extracted_text"][:5000]}
+
+
+def original_file(user: Dict[str, Any], document_id: str) -> Tuple[Path, str]:
+    with db() as connection:
+        row = connection.execute("SELECT title,storage_key FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"])).fetchone()
+    if not row:
+        raise LookupError("PDF not found.")
+    path = storage.path_for(storage.DOCUMENTS, row["storage_key"])
+    if not path.is_file():
+        raise LookupError("The original PDF is no longer stored.")
+    return path, (re.sub(r"[^\w .()-]+", " ", row["title"]).strip() or "document") + ".pdf"
+
+
+def delete_document(user: Dict[str, Any], document_id: str) -> Dict[str, Any]:
+    """Remove the PDF, its text and notes, and any copy shared for review."""
+    with db() as connection:
+        row = connection.execute("SELECT storage_key FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"])).fetchone()
+        shared = connection.execute("SELECT id FROM ai_training_contributions WHERE document_id=? AND user_id=?", (document_id, user["id"])).fetchone()
+    if not row:
+        raise LookupError("PDF not found.")
+    if shared:
+        training.revoke(user, shared["id"])
+    with db() as connection:
+        connection.execute("DELETE FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"]))
+    storage.delete(storage.DOCUMENTS, row["storage_key"])
+    return {"deleted": True, "id": document_id}

@@ -18,8 +18,9 @@ from .api.routers import ROUTERS
 from .config import check_startup, settings
 from .db import migrate
 from .seed import seed
-from .services import catalog, curiosity, maths, moderation, science, stem_guide
+from .services import integrations, catalog, curiosity, maths, moderation, science, stem_guide
 from .services.errors import ServiceError
+from .services.outbox import Worker
 
 # Tutor requests wait on an AI provider, so allow more of them than the default of 40.
 WORKER_THREADS = 100
@@ -49,13 +50,20 @@ def _missing(_request, exc: LookupError):
 
 
 @asynccontextmanager
-async def _lifespan(_app):
+async def _lifespan(app):
     anyio.to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
+    worker = Worker(integrations.SENDERS) if app.state.background else None
+    if worker:
+        worker.start()
     yield
+    if worker:
+        await anyio.to_thread.run_sync(worker.stop)
 
 
-def build_app() -> FastAPI:
+def build_app(background: bool = False) -> FastAPI:
+    """Create the web application. Use background=True to also deliver queued messages."""
     application = FastAPI(title="LearnMate API", version=__version__, docs_url=None, redoc_url=None, openapi_url=API_PREFIX + "/openapi.json", redirect_slashes=False, lifespan=_lifespan)
+    application.state.background = background
     application.add_middleware(Gateway)
     application.add_exception_handler(RequestValidationError, _invalid_input)
     application.add_exception_handler(ValidationError, _invalid_input)
@@ -89,5 +97,5 @@ def serve() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     prepare()
     print("LearnMate AI is starting on http://%s:%s" % (settings.host, settings.port), flush=True)
-    uvicorn.run(build_app(), host=settings.host, port=settings.port, http="h11", access_log=False, server_header=False,
+    uvicorn.run(build_app(background=True), host=settings.host, port=settings.port, http="h11", access_log=False, server_header=False,
                 proxy_headers=False, timeout_keep_alive=65, timeout_graceful_shutdown=20, log_config=None)
