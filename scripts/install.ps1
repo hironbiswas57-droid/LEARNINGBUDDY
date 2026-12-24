@@ -12,9 +12,9 @@ try {
   & .\.venv\Scripts\python.exe -m pip install --upgrade pip
   & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
   if (Test-Path frontend\package-lock.json) {
-    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'Node.js 22 or newer is required to rebuild the frontend bundle.' }
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'Node.js 22 or newer is required to build the frontend bundle.' }
     node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
-    if ($LASTEXITCODE -ne 0) { throw 'Node.js 22 or newer is required to rebuild the frontend bundle.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Node.js 22 or newer is required to build the frontend bundle.' }
     npm ci --prefix frontend
     npm run build --prefix frontend
   }

@@ -33,6 +33,23 @@
    "status": 401
   }
  },
+ "DELETE /ai/tutor/conversations/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "deleted": "boolean",
+     "id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
  "DELETE /blocks/{id}": {
   "allowed": {
    "body": {
@@ -90,6 +107,23 @@
     "error": "method_not_allowed"
    },
    "status": 405
+  }
+ },
+ "DELETE /goals/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "deleted": "boolean",
+     "id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
   }
  },
  "DELETE on a read-only route": {
@@ -427,6 +461,56 @@
       "status": "string",
       "subject": "string",
       "title": "string"
+     }
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /ai/tutor/conversations": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "created_at": "string",
+      "id": "string",
+      "message_count": "number",
+      "title": "string",
+      "updated_at": "string"
+     }
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /ai/tutor/conversations/{id}/messages": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "content": "string",
+      "created_at": "string",
+      "id": "string",
+      "role": "string",
+      "verification_status": "null|string"
      }
     ],
     "meta": {

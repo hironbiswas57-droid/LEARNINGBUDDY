@@ -121,6 +121,13 @@ def update_goal(user_id: str, goal_id: str, completed: bool) -> Dict[str, Any]:
         return dict(row)
 
 
+def delete_goal(user_id: str, goal_id: str) -> Dict[str, Any]:
+    with db() as connection:
+        if not connection.execute("DELETE FROM learning_goals WHERE id=? AND user_id=?", (goal_id, user_id)).rowcount:
+            raise LookupError("Goal not found.")
+    return {"id": goal_id, "deleted": True}
+
+
 def lessons_for(course_id: str, user_id: str) -> List[Dict[str, Any]]:
     with db() as connection:
         enrolled = connection.execute("SELECT 1 FROM course_enrollments WHERE user_id=? AND course_id=?", (user_id, course_id)).fetchone()

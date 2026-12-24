@@ -77,6 +77,21 @@ def quality_feedback(user: Learner, message_id: str, body: QualityFeedback):
     return data(stem_guide.record_feedback(user, message_id, body.issue))
 
 
+@router.get("/ai/tutor/conversations")
+def conversations(user: Learner, page: Paging):
+    return data(tutor.conversations(user, page))
+
+
+@router.get("/ai/tutor/conversations/{conversation_id}/messages")
+def conversation_messages(user: Learner, conversation_id: str, page: Paging):
+    return data(tutor.messages(user, conversation_id, page))
+
+
+@router.delete("/ai/tutor/conversations/{conversation_id}")
+def forget_conversation(user: Learner, conversation_id: str):
+    return data(tutor.forget(user, conversation_id))
+
+
 @router.get("/ai/tutor/conversations/{conversation_id}/retrievals")
 def retrievals(user: Learner, conversation_id: str, page: Paging):
     return data(science.retrieval_history(user, conversation_id, page))

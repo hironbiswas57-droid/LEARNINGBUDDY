@@ -11,3 +11,7 @@ static/react-build
 ESD/
 /zip/
 library.db
+vercel-output
+frontend/test-results
+frontend/e2e
+frontend/tests

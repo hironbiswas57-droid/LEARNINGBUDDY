@@ -9,8 +9,8 @@ python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements.txt
 if [ -f frontend/package-lock.json ]; then
-  command -v npm >/dev/null 2>&1 || { echo 'Node.js 22+ is needed only to rebuild the web interface.' >&2; exit 1; }
-  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo 'Node.js 22+ is required to rebuild the web interface.' >&2; exit 1; }
+  command -v npm >/dev/null 2>&1 || { echo 'Node.js 22+ is required to build the web interface.' >&2; exit 1; }
+  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo 'Node.js 22+ is required to build the web interface.' >&2; exit 1; }
   npm ci --prefix frontend
   npm run build --prefix frontend
 fi

@@ -81,7 +81,7 @@ def send_reset(email: str) -> None:
         connection.execute("DELETE FROM password_resets WHERE user_id=?", (user["id"],))
         connection.execute("INSERT INTO password_resets(token_hash,user_id,expires_at) VALUES(?,?,?)", (_digest(token), user["id"], int(time.time()) + RESET_SECONDS))
     # The part after # is never sent to a server, so the token stays out of access logs.
-    mail.send(email, "Reset your LearnMate password", "Open this link within 30 minutes to choose a new password:\n\n%s/workspace#reset=%s\n\nIf you did not ask for this, you can ignore this email." % (settings.public_url.rstrip("/"), token))
+    mail.send(email, "Reset your LearnMate password", "Open this link within 30 minutes to choose a new password:\n\n%s/workspace/reset-password#reset=%s\n\nIf you did not ask for this, you can ignore this email." % (settings.public_url.rstrip("/"), token))
 
 
 def reset_password(token: str, password: str) -> Dict[str, Any]:

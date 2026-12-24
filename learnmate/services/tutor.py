@@ -15,6 +15,7 @@ from ..db import db
 from . import ai_usage, documents, maths, policy, relevance, safety, science, sources, stem_guide
 from .errors import AIUnavailable
 from .llm import Deadline, LLMClient, split_time
+from .paging import FIRST, Listing, Page, fetch, oldest_first
 
 log = logging.getLogger(__name__)
 
@@ -137,6 +138,11 @@ def _preview_answer(question: str, items: List[Dict[str, Any]], plan: Dict[str, 
 def _is_follow_up(question: str, history: List[Dict[str, str]]) -> bool:
     text = question.casefold()
     return bool(history and _REFERS_BACK.search(text) and (len(relevance.terms(question)) <= 3 or _CONTINUES.match(text)))
+
+
+def _own_conversation(connection, user: Dict[str, Any], conversation_id: str) -> None:
+    if not connection.execute("SELECT 1 FROM ai_conversations WHERE id=? AND user_id=?", (conversation_id, user["id"])).fetchone():
+        raise LookupError("Tutor conversation not found.")
 
 
 class TutorService:
@@ -283,6 +289,26 @@ class TutorService:
                 raise PermissionError("That conversation is unavailable.")
             rows = connection.execute("SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY seq DESC LIMIT 10", (conversation_id,)).fetchall()
         return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+
+    @staticmethod
+    def conversations(user: Dict[str, Any], page: Page = FIRST) -> Listing:
+        with db() as connection:
+            return fetch(connection, """SELECT c.id,c.title,c.created_at,COUNT(m.id) AS message_count,COALESCE(MAX(m.created_at),c.created_at) AS updated_at
+                FROM ai_conversations c LEFT JOIN ai_messages m ON m.conversation_id=c.id WHERE c.user_id=? GROUP BY c.id""",
+                         (user["id"],), ("COALESCE(MAX(m.created_at),c.created_at)", "c.id"), page, default=30)
+
+    @staticmethod
+    def messages(user: Dict[str, Any], conversation_id: str, page: Page = FIRST) -> Listing:
+        with db() as connection:
+            _own_conversation(connection, user, conversation_id)
+            return oldest_first(fetch(connection, "SELECT id,role,content,verification_status,created_at FROM ai_messages WHERE conversation_id=?", (conversation_id,), ("seq", "id"), page))
+
+    @staticmethod
+    def forget(user: Dict[str, Any], conversation_id: str) -> Dict[str, Any]:
+        with db(immediate=True) as connection:
+            _own_conversation(connection, user, conversation_id)
+            connection.execute("DELETE FROM ai_conversations WHERE id=?", (conversation_id,))
+        return {"id": conversation_id, "deleted": True}
 
     @staticmethod
     def _save(user: Dict[str, Any], lesson: Lesson, conversation_id: Optional[str], answer: str, used: List[str], review: Dict[str, str], first_reason: str = "") -> Dict[str, Any]:

@@ -12,7 +12,7 @@ if (!output.startsWith(`${root}/`) && !output.startsWith(`${root}\\`)) {
 await rm(output, { recursive: true, force: true });
 await mkdir(resolve(output, 'workspace'), { recursive: true });
 await cp(resolve(root, 'index.html'), resolve(output, 'index.html'));
-await cp(resolve(root, 'static/index.html'), resolve(output, 'workspace/index.html'));
+await cp(resolve(root, 'static/react-build/index.html'), resolve(output, 'workspace/index.html'));
 await cp(resolve(root, 'assets'), resolve(output, 'assets'), { recursive: true });
 await cp(resolve(root, 'static/react-build'), resolve(output, 'react-build'), { recursive: true });
 await cp(resolve(root, 'static/manifest.webmanifest'), resolve(output, 'manifest.webmanifest'));

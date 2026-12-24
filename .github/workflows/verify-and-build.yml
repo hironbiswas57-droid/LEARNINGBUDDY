@@ -30,7 +30,7 @@ jobs:
           java-version: "21"
       - run: python -m pip install -r requirements-dev.txt
       - name: Lint
-        run: ruff check learnmate tests desktop
+        run: ruff check learnmate tests desktop tools
       - name: Test with coverage
         run: |
           npx --yes firebase-tools@15.10.0 emulators:exec --only firestore --project learnmate-local "coverage run -m unittest discover -s tests -t . -v"
@@ -50,8 +50,21 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-hosted.txt
       - run: npm ci --prefix frontend
+      - run: pip install -r requirements-hosted.txt
+      - name: Check that the API types match the server
+        run: |
+          npm run types --prefix frontend
+          git diff --exit-code frontend/src/api/schema.d.ts || { echo "Run: npm run types --prefix frontend"; exit 1; }
+      - run: npm run check --prefix frontend
+      - run: npm test --prefix frontend
       - run: npm run build --prefix frontend
+      - run: npm run budget --prefix frontend
       - name: Check dependencies for known vulnerabilities
         run: npm audit --prefix frontend --audit-level=high
       - name: Check install files
@@ -59,6 +72,40 @@ jobs:
           node --check static/learnmate-sw.js
           python3 -c "import json; json.load(open('static/manifest.webmanifest', encoding='utf-8'))"
           test -f desktop/LearnMate.iss && test -f desktop/launcher.py && test -f desktop/start-learnmate.ps1
+
+  browser:
+    name: Browser tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [look, journeys, together, landing]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-hosted.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements-hosted.txt
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npx playwright test ${{ matrix.part }}
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-traces-${{ matrix.part }}
+          path: frontend/test-results
+          retention-days: 7
 
   container:
     name: Container starts and serves the app
@@ -75,8 +122,8 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:10000/api/v1/health/ready
-          curl -fsS http://127.0.0.1:10000/workspace | grep -q 'id="root"'
-          curl -fsS http://127.0.0.1:10000/react-build/learnmate.js > /dev/null
+          script=$(curl -fsS http://127.0.0.1:10000/workspace/courses | grep -o '/react-build/assets/index-[^"]*\.js')
+          curl -fsS "http://127.0.0.1:10000$script" > /dev/null
       - name: Show logs
         if: failure()
         run: docker logs learnmate

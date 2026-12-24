@@ -1,10 +1,14 @@
 """HTTP smoke tests for the deployable app shell and API route."""
 
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
+from learnmate.api import pages
 from tests.support import LiveServer
 
 
@@ -32,17 +36,24 @@ class DeploymentSmokeTests(unittest.TestCase):
         self.assertIn("text/html", content_type)
         self.assertIn(b"LearnMate", body)
 
-        status, content_type, body = self.fetch("/workspace")
-        self.assertEqual(status, 200)
-        self.assertIn("text/html", content_type)
-        self.assertIn(b'id="root"', body)
+    def test_every_workspace_address_opens_the_workspace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            built = Path(folder) / "index.html"
+            with patch.object(pages, "WORKSPACE", built):
+                self.assertEqual(self.fetch("/workspace")[0], 503)
+                built.write_text('<div id="root"></div>')
+                for path in ("/workspace", "/workspace/", "/workspace/rooms/abc?from=link"):
+                    with self.subTest(path=path):
+                        status, content_type, body = self.fetch(path)
+                        self.assertEqual(status, 200)
+                        self.assertIn("text/html", content_type)
+                        self.assertIn(b'id="root"', body)
+                self.assertEqual(self.fetch("/workspaces")[0], 404)
 
-    def test_built_react_assets_are_served(self):
-        for path in ("/react-build/learnmate.js", "/react-build/learnmate.css"):
-            with self.subTest(path=path):
-                status, _, body = self.fetch(path)
-                self.assertEqual(status, 200)
-                self.assertGreater(len(body), 1000)
+    def test_only_built_files_are_kept_without_checking(self):
+        self.assertIn("immutable", pages._caching("/react-build/assets/app-1a2b3c.js"))
+        for path in ("/workspace", "/learnmate-sw.js", "/react-build/index.html"):
+            self.assertEqual(pages._caching(path), "no-cache")
 
     def test_research_atlas_data_is_served_without_exposing_database(self):
         status, content_type, _ = self.fetch("/research/")

@@ -159,51 +159,46 @@ Feedback is routed for curator review; it does not automatically retrain the AI 
 - **Health check:** `/api/v1/health`
 - **Science library:** 710 chemistry and 615 physics records are available to the AI tutor, assessments, resource library, and academic concept-map generator. They remain labeled unverified until reviewed. The supplied biology file is retained in the import status as needing normalization and is not used as a factual source.
 
-The public landing page at `/` is retained. The React workspace and Python API are served from the same Render web service.
+The landing page, the workspace, and the Python API are served from one Render web service.
 
 ## Features
 
-### Public landing experience
+### Workspace
 
-- Responsive illustrated LearnMate homepage with pointer and scroll motion, reduced-motion support, learning subject showcases, communities, Skill Studio, Idea Lab, and a front-end buddy preview.
-- Existing community join controls, practice progress, thought wall, and the original landing-page chat remain browser-side demonstrations.
-- Sign-in and account-creation links open the connected workspace without removing the landing experience.
+Every screen has its own address, so links, bookmarks, and the back button work. The code is in [`frontend/`](frontend/), and [docs/architecture.md](docs/architecture.md#16-frontend-layout-and-screen-map) lists the screens.
 
-### Connected learner workspace
+- **Learn:** short courses with certificates, the study assistant with saved conversations, the answer library, and Curiosity.
+- **Practise:** focus timer, quizzes, labs and guides, study views (mind maps, flashcards, summaries, and links between ideas), private PDFs, and career tasks.
+- **Together:** communities with posts, comments, chat, private messages, and signed files, plus video study rooms for up to six people.
+- **You:** goals, notifications, profile, blocked people, password, data export, and account deletion.
+- Visitors can look around without an account. They need one to save work, ask the study assistant, or meet other people.
+- It works on phones and with a keyboard. Automated accessibility checks run on every screen. It can be installed, and pages you have opened also open offline.
 
-- The workspace opens in guest mode. Visitors can browse public articles, curated answers, guides/labs, public quizzes, session listings, and feature previews; sign-in is requested when saving personal work or joining age-gated spaces.
-- Learner registration and sign-in with access and rotating refresh tokens.
-- Personalized learner overview, course catalog, enrollment, lessons, and saved lesson progress.
-- Daily goals, focus sessions, weekly activity summary, profile, and AI study buddy.
-- Curiosity articles, saved/read events, recommendation preferences, question history and solution decks, teen-only room messages, and message reports stored in SQLite.
-- A dedicated Curiosity tab in the signed-in workspace, with a research shelf, saved question history, solution deck, and teen study-circle chat connected to the API and SQLite records.
-- Teen room posts, reports, contact-detail holds, and opt-in learner-scoped topic suggestions use the same backend; conversation content is not used to train a shared model.
+### Details
+
+- Registration and sign-in use access tokens and rotating refresh tokens.
+- Teen and adult spaces are separate. Posts, messages, profiles, files, and rooms can be reported, and people can block each other.
 - Local mock tutor works without API credentials. Answers are marked **unverified** unless a configured reviewer approves them.
 - Curated Answer Library with standard solution sections, evidence links, visible review labels, and per-learner helpful/review signals.
 - Subject strategy guides, safe guided experiments with saved learner observations, age-eligible communities and discussions, and study-session listings with attendance records.
 - Private PDF Vault with text extraction through `pypdf`, stored response notes, and recurring-keyword insights. PDF uploads are limited to 8 MB and 250 pages.
-- Five interactive study views: mind maps, flashcards, summary notes, knowledge graphs, and a focus helper. Learner-provided material is transformed in the browser and saved as an unverified artifact.
+- Study views are made in the browser from the learner's own notes and saved as unverified.
 - Seeded assessments, plus quizzes made from a learner's own notes. Every question is tied to a line in the notes. See [how answers and quizzes are made and measured](docs/ai-quality.md).
 
-Live sessions now include small browser WebRTC rooms, host accept/decline controls, single-host and multi-host layouts, private session notes, and consent-gated transcript capture. Peer connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Teacher/tutor discovery, booking, payments, and real-time community sockets remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
+Study rooms connect browsers directly with WebRTC. The host decides who comes in, people can share a screen, and a transcript needs consent from everyone. Someone can turn a camera on late, reload, or lose the connection briefly, and the call recovers. Connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Finding and booking tutors, and payments, remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
 
 ## Run locally
 
-Python 3.11 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
+You need Python 3.11 or newer and Node.js 22 or newer.
 
 ```sh
 pip install -r requirements.txt
+npm ci --prefix frontend
+npm run build --prefix frontend
 python -m learnmate
 ```
 
-The committed workspace bundle is already served at `/workspace`. To edit the React frontend and rebuild its same-origin bundle:
-
-```sh
-npm ci --prefix frontend
-npm run build --prefix frontend
-```
-
-The build writes to `static/react-build/`; include the generated files when deploying frontend changes.
+The build writes to `static/react-build/`, which is not committed. Every deployment builds it. While editing the workspace, run `npm run dev --prefix frontend` next to the Python server to see changes at once.
 
 Open <http://127.0.0.1:8000/>. Use `/workspace` for the account-based dashboard. In development, the seeded sample learner is:
 
@@ -217,8 +212,16 @@ This sample account is only seeded in development. Register a learner account to
 ```sh
 pip install -r requirements-dev.txt
 python -m unittest discover -s tests
-ruff check learnmate tests desktop
+ruff check learnmate tests desktop tools
+
+cd frontend
+npm run check     # types and lint
+npm test          # unit tests
+npm run build && npm run budget
+npm run e2e       # real browser tests against a real server with an empty database
 ```
+
+`frontend/src/api/schema.d.ts` is generated from the server, so a wrong address or field in the workspace fails the type check. Run `npm run types` in `frontend/` after changing the API.
 
 `tests/contract/routes.json` records the status, response shape, and sign-in rule of every route. After an intended API change, update it with `UPDATE_CONTRACT=1 python -m unittest tests.test_contract` and review the difference.
 
@@ -254,7 +257,7 @@ Outside development the app refuses to start with the default `JWT_SECRET`. Set 
 
 ### Accounts and email
 
-People can change their password, export their data, and delete their account through the API. Deleting an account also deletes its files. Safety reports are kept without a link to the person who left. The workspace screens for these actions are planned in [issue #54](https://github.com/hironbiswas57-droid/LEARNINGBUDDY/issues/54).
+People can change their password, export their data, and delete their account on the Account screen. Deleting an account also deletes its files. Safety reports are kept without a link to the person who left.
 
 Password reset by email stays off until `PUBLIC_URL`, `SMTP_HOST`, and `SMTP_FROM` are set. Slack and Airtable messages are queued and retried in the background.
 
@@ -274,13 +277,11 @@ Curiosity questions and generated replies are retained in the learner's account.
 
 ```text
 LEARNINGBUDDY/
-├── index.html                 Existing public landing page
-├── assets/                    Optimized artwork used by the landing page
+├── index.html                 Landing page
+├── assets/                    Fonts, icons, timer scenes, and landing page styles
 ├── learnmate/                 Python API, security, database, and services
-├── frontend/                  React + Tailwind source and Vite build
-├── static/
-│   ├── index.html             React workspace entry served at /workspace
-│   └── react-build/           Same-origin deployable JS/CSS bundle
+├── frontend/                  Workspace: React, TypeScript, and Vite
+├── static/                    Service worker, web app manifest, and the built workspace
 ├── docs/                      Architecture and delivery roadmap
 ├── tests/                     Supplied backend test suite
 ├── Dockerfile
@@ -290,7 +291,7 @@ LEARNINGBUDDY/
 
 ## Prototype boundaries
 
-Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The landing page remains intact; its showcase interactions remain browser-side demonstrations. The service is a single-node MVP using SQLite and in-memory rate limiting. Hosted data needs `FIRESTORE_CREDENTIALS` to survive a restart; see [Data storage](docs/data-model.md). The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
+Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The service is a single-node MVP using SQLite and in-memory rate limiting. Hosted data needs `FIRESTORE_CREDENTIALS` to survive a restart; see [Data storage](docs/data-model.md). The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
 
 ### Repository forks and fork owners
 
