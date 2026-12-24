@@ -1,7 +1,8 @@
 """Input checks shared by services."""
 
+import json
 from datetime import date, datetime, timezone
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 from zoneinfo import ZoneInfo
 
 
@@ -36,3 +37,10 @@ def today_in(timezone_name: Optional[str]) -> date:
         except (KeyError, ValueError, OSError):
             pass
     return datetime.now(zone).date()
+
+
+def json_fields(row: Dict[str, Any], fields: tuple) -> Dict[str, Any]:
+    item = dict(row)
+    for field in fields:
+        item[field] = json.loads(item.get(field) or "[]")
+    return item

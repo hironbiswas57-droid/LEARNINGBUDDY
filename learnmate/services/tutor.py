@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 
 from ..config import settings
 from ..db import db
-from . import maths, science, stem_guide, studio
+from . import documents, maths, science, stem_guide
 from .errors import AIUnavailable
 
 
@@ -167,7 +167,7 @@ class TutorService:
                     "hierarchy": [{"subject": "Mathematics", "rank": 1, "role": "primary"}],
                     "biology_first": False, "omit_unrelated_subjects": True}
         math_materials = maths.retrieve(search_question) if math_query else []
-        private_materials = studio.retrieve_private_documents(user, search_question, plan.get("primary_subject", "")) if use_my_documents else []
+        private_materials = documents.retrieve_private_documents(user, search_question, plan.get("primary_subject", "")) if use_my_documents else []
         materials = []
         for priority, subject in enumerate([] if math_query else plan["subject_order"]):
             for item in science.retrieve(search_question, subject, limit=3):

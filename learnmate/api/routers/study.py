@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from ...services import studio
+from ...services import quizzes, study_views
 from ..core import Body, Learner, OptionalLearner, data
 
 router = APIRouter(tags=["study"])
@@ -28,30 +28,30 @@ class Attempt(Body):
 
 
 @router.get("/learning/artifacts")
-def artifacts(user: Learner):
-    return data(studio.artifacts(user))
+def list_artifacts(user: Learner):
+    return data(study_views.artifacts(user))
 
 
 @router.post("/learning/artifacts")
 def create_artifact(user: Learner, body: NewArtifact):
-    return data(studio.create_artifact(user, body.sent()), 201)
+    return data(study_views.create_artifact(user, body.sent()), 201)
 
 
 @router.get("/learning/quizzes")
-def quizzes(user: OptionalLearner):
-    return data(studio.quizzes(user))
+def list_quizzes(user: OptionalLearner):
+    return data(quizzes.quizzes(user))
 
 
 @router.post("/learning/quizzes/generate")
 def generate_quiz(user: Learner, body: NewQuiz):
-    return data(studio.generate_quiz(user, body.sent()), 201)
+    return data(quizzes.generate_quiz(user, body.sent()), 201)
 
 
 @router.get("/learning/quizzes/{assessment_id}/questions")
 def questions(user: OptionalLearner, assessment_id: str):
-    return data(studio.quiz_questions(user, assessment_id))
+    return data(quizzes.quiz_questions(user, assessment_id))
 
 
 @router.post("/learning/quizzes/{assessment_id}/attempts")
 def attempt(user: OptionalLearner, assessment_id: str, body: Attempt):
-    return data(studio.submit_quiz(user, assessment_id, body.responses), 201)
+    return data(quizzes.submit_quiz(user, assessment_id, body.responses), 201)

@@ -18,7 +18,7 @@ from .api.routers import ROUTERS
 from .config import check_startup, settings
 from .db import migrate
 from .seed import seed
-from .services import curiosity, maths, moderation, science, stem_guide, studio
+from .services import catalog, curiosity, maths, moderation, science, stem_guide
 from .services.errors import ServiceError
 
 # Tutor requests wait on an AI provider, so allow more of them than the default of 40.
@@ -79,7 +79,7 @@ def prepare() -> None:
     moderation.bootstrap_admin()
     seed()
     curiosity.seed_catalog()
-    studio.seed_catalog()
+    catalog.seed_catalog()
     science.seed_library()
     maths.seed_library()
     stem_guide.seed_library()

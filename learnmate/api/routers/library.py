@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from ...services import maths, science, stem_guide, studio
+from ...services import answers, labs, maths, science, stem_guide
 from ..core import Admin, Body, Learner, OptionalLearner, Whole, data
 
 router = APIRouter(tags=["library"])
@@ -55,30 +55,30 @@ def illustrate(user: OptionalLearner, body: Illustration):
 
 
 @router.get("/curation/answers")
-def answers(user: OptionalLearner, q: str = "", subject: str = ""):
-    return data(studio.answers(user, q, subject))
+def list_answers(user: OptionalLearner, q: str = "", subject: str = ""):
+    return data(answers.answers(user, q, subject))
 
 
 @router.post("/curation/answers/{answer_id}/feedback")
 def vote(user: Learner, answer_id: str, body: Vote):
-    return data(studio.vote_answer(user, answer_id, body.vote, body.note), 201)
+    return data(answers.vote_answer(user, answer_id, body.vote, body.note), 201)
 
 
 @router.patch("/admin/answers/{answer_id}/verification")
 def verify(admin: Admin, answer_id: str, body: Verification):
-    return data(studio.set_answer_verification(admin, answer_id, body.status))
+    return data(answers.set_answer_verification(admin, answer_id, body.status))
 
 
 @router.get("/learning/guides")
-def guides():
-    return data(studio.guides())
+def list_guides():
+    return data(labs.guides())
 
 
 @router.get("/learning/labs")
-def labs():
-    return data(studio.labs())
+def list_labs():
+    return data(labs.labs())
 
 
 @router.post("/learning/labs/{lab_id}/runs")
 def save_lab_run(user: Learner, lab_id: str, body: LabRun):
-    return data(studio.save_lab_run(user, lab_id, body.sent()), 201)
+    return data(labs.save_lab_run(user, lab_id, body.sent()), 201)

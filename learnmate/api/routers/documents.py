@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...services import studio
+from ...services import documents
 from ..core import Body, Flag, Learner, Whole, data
 
 router = APIRouter(tags=["documents"])
@@ -24,22 +24,22 @@ class DocumentResponse(Body):
 
 
 @router.get("/documents")
-def documents(user: Learner):
-    return data(studio.documents(user))
+def list_documents(user: Learner):
+    return data(documents.documents(user))
 
 
 @router.post("/documents")
 async def save_document(user: Learner, request: Request):
     # The body is read here, after the account check, because it can be large.
     body = NewDocument.model_validate_json(await request.body())
-    return data(await run_in_threadpool(studio.save_document, user, body.sent()), 201)
+    return data(await run_in_threadpool(documents.save_document, user, body.sent()), 201)
 
 
 @router.post("/documents/{document_id}/responses")
 def save_response(user: Learner, document_id: str, body: DocumentResponse):
-    return data(studio.save_document_response(user, document_id, body.sent()), 201)
+    return data(documents.save_document_response(user, document_id, body.sent()), 201)
 
 
 @router.get("/documents/{document_id}/insights")
 def insights(user: Learner, document_id: str):
-    return data(studio.document_insights(user, document_id))
+    return data(documents.document_insights(user, document_id))

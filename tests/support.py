@@ -19,7 +19,7 @@ from learnmate.config import settings
 from learnmate.db import db, migrate
 from learnmate.seed import seed
 from learnmate.security import read_token
-from learnmate.services import auth, curiosity, studio
+from learnmate.services import auth, catalog, curiosity
 
 
 class LiveServer:
@@ -69,7 +69,7 @@ class ApiTestCase(unittest.TestCase):
         migrate()
         seed()
         curiosity.seed_catalog()
-        studio.seed_catalog()
+        catalog.seed_catalog()
         core.limiter.clear()
         cls.server = LiveServer()
         cls.base = "http://127.0.0.1:%d" % cls.server.address[1]
