@@ -14,6 +14,7 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from learnmate import app, config, db as database
+from learnmate.api import core
 from learnmate.db import db
 from learnmate.ratelimit import RateLimiter, client_address, parse_networks
 from learnmate.services import auth, moderation
@@ -74,7 +75,7 @@ class LimitTests(ApiTestCase):
 
     def test_people_on_one_network_have_separate_allowances(self):
         first, second = self.person(), self.person()
-        with patch.object(app, "settings", replace(config.settings, request_rate_per_minute=3)):
+        with patch.object(core, "settings", replace(config.settings, request_rate_per_minute=3)):
             self.assertEqual([self.call("GET", "/auth/me", first)[0] for _ in range(4)], [200, 200, 200, 429])
             self.ok("GET", "/auth/me", second)
 
@@ -104,7 +105,7 @@ class LimitTests(ApiTestCase):
         self.assertEqual(sum(allowed), 100)
 
     def send(self, headers):
-        with socket.create_connection(self.server.server_address[:2], timeout=5) as connection:
+        with socket.create_connection(self.server.address, timeout=5) as connection:
             connection.sendall(("POST /api/v1/documents HTTP/1.1\r\nHost: x\r\n" + headers + "\r\n").encode())
             return int(connection.recv(100).split()[1])
 
@@ -128,7 +129,7 @@ class TutorTests(ApiTestCase):
 
     def test_outage_returns_503_and_saves_nothing(self):
         person = self.person()
-        with patch.object(app._TUTOR, "_tutor_draft", side_effect=AIUnavailable()):
+        with patch.object(core.tutor, "_tutor_draft", side_effect=AIUnavailable()):
             self.assertEqual(self.ask(person, "Why is the sky blue?"), (503, "ai_unavailable"))
         self.assertEqual(self.saved(person), (0, 0))
         self.assertEqual(self.ask(person, "Why is the sky blue?")[0], 201)
@@ -312,8 +313,8 @@ class LiveRoomTests(ApiTestCase):
 
 class StartupTests(ApiTestCase):
     def test_app_starts_twice_with_its_library(self):
-        app.create_app()
-        app.create_app()
+        app.prepare()
+        app.prepare()
         self.assertTrue(self.ok("GET", "/learning/resources?q=energy"))
         self.assertTrue(all(item for item in self.ok("GET", "/learning/dataset-status")))
         answer = self.ok("POST", "/ai/tutor/messages", self.person(), {"message": "Solve x + 2 = 5", "subject": "Mathematics"})

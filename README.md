@@ -189,9 +189,10 @@ Live sessions now include small browser WebRTC rooms, host accept/decline contro
 
 ## Run locally
 
-Python 3.9 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
+Python 3.11 or newer runs the API. Node.js/npm are needed only to rebuild the React frontend bundle.
 
 ```sh
+pip install -r requirements.txt
 python -m learnmate
 ```
 
@@ -214,10 +215,14 @@ This sample account is only seeded in development. Register a learner account to
 ### Tests
 
 ```sh
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements-dev.txt
 python -m unittest discover -s tests
 ruff check learnmate tests desktop
 ```
+
+`tests/contract/routes.json` records the status, response shape, and sign-in rule of every route. After an intended API change, update it with `UPDATE_CONTRACT=1 python -m unittest tests.test_contract` and review the difference.
+
+Dependencies are locked. Edit the `requirements*.in` files, then run `sh scripts/lock.sh`.
 
 ## Deploy the full-stack version to Render
 

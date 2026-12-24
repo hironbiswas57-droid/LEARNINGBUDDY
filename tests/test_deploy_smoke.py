@@ -1,29 +1,22 @@
 """HTTP smoke tests for the deployable app shell and API route."""
 
 import json
-import threading
 import unittest
-from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from learnmate.app import Handler
+from tests.support import LiveServer
 
 
 class DeploymentSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        cls.server.daemon_threads = True
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-        cls.base_url = "http://127.0.0.1:%d" % cls.server.server_address[1]
+        cls.server = LiveServer()
+        cls.base_url = "http://127.0.0.1:%d" % cls.server.address[1]
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=2)
+        cls.server.stop()
 
     def fetch(self, path):
         try:

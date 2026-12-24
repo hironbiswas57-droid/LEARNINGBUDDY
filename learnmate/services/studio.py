@@ -4,8 +4,10 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
+import hmac
 import json
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -988,6 +990,16 @@ def end_live_session(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
         connection.execute("UPDATE session_participants SET status='left',timed_out=0,updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND status IN ('joined','accepted','requested')", (session_id,))
         connection.execute("UPDATE attendance_records SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND left_at IS NULL", (session_id,))
         return {"ended": True, "session_id": session_id}
+
+
+def ice_config(user: Dict[str, Any]) -> Dict[str, Any]:
+    """Connection servers for a video call, with a one-hour TURN credential when TURN is set up."""
+    servers: List[Dict[str, Any]] = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    if settings.webrtc_turn_url and settings.webrtc_turn_shared_secret:
+        username = "%d:%s" % (int(time.time()) + 3600, user["id"])
+        credential = base64.b64encode(hmac.new(settings.webrtc_turn_shared_secret.encode("utf-8"), username.encode("utf-8"), hashlib.sha1).digest()).decode("ascii")
+        servers.append({"urls": [settings.webrtc_turn_url], "username": username, "credential": credential})
+    return {"ice_servers": servers, "turn_configured": len(servers) > 1}
 
 
 def _require_in_room(connection, user: Dict[str, Any], session_id: str):

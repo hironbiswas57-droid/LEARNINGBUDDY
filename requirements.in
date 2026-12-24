@@ -1,0 +1,8 @@
+# Direct dependencies. After a change, run:
+# sh scripts/lock.sh
+cryptography>=41,<51
+fastapi>=0.168,<0.169
+pypdf>=7.2,<8
+python-multipart>=0.0.37,<0.1
+tzdata>=2025.1; sys_platform == "win32"
+uvicorn>=0.58,<0.59

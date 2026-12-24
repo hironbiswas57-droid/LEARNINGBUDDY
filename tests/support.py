@@ -1,17 +1,20 @@
 """Runs the real HTTP server against a temporary database."""
 
 import json
+import socket
 import tempfile
 import threading
 import time
 import unittest
 import uuid
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import uvicorn
+
 from learnmate import app
+from learnmate.api import core
 from learnmate.config import settings
 from learnmate.db import db, migrate
 from learnmate.seed import seed
@@ -19,9 +22,22 @@ from learnmate.security import read_token
 from learnmate.services import auth, curiosity, studio
 
 
-class QuietHandler(app.Handler):
-    def log_message(self, fmt, *args):
-        pass
+class LiveServer:
+    """Runs the application on a free port in a background thread."""
+
+    def __init__(self):
+        self.socket = socket.create_server(("127.0.0.1", 0))
+        self.address = self.socket.getsockname()[:2]
+        self.server = uvicorn.Server(uvicorn.Config(app.build_app(), http="h11", access_log=False, log_config=None, proxy_headers=False, timeout_graceful_shutdown=1))
+        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.socket]}, daemon=True)
+        self.thread.start()
+        while not self.server.started and self.thread.is_alive():
+            time.sleep(0.01)
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join(timeout=5)
+        self.socket.close()
 
 
 def make_pdf(text):
@@ -54,22 +70,19 @@ class ApiTestCase(unittest.TestCase):
         seed()
         curiosity.seed_catalog()
         studio.seed_catalog()
-        app._LIMITER.clear()
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
-        cls.server.daemon_threads = True
-        threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
-        cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
+        core.limiter.clear()
+        cls.server = LiveServer()
+        cls.base = "http://127.0.0.1:%d" % cls.server.address[1]
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
+        cls.server.stop()
         for key, value in cls._original.items():
             object.__setattr__(settings, key, value)
         cls._directory.cleanup()
 
     def setUp(self):
-        app._LIMITER.clear()
+        core.limiter.clear()
 
     def person(self, name="Learner", age="adult", role="LEARNER", confirmed=True):
         """Create an account and session directly, skipping the slow password hash."""

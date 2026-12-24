@@ -54,19 +54,19 @@
  "DELETE /goals": {
   "visitor": {
    "body": {
-    "error": "unauthorized"
+    "error": "method_not_allowed"
    },
-   "status": 401
+   "status": 405
   }
  },
  "DELETE on a read-only route": {
   "body": {
    "error": {
-    "code": "not_found",
-    "message": "This API route does not exist."
+    "code": "method_not_allowed",
+    "message": "This method is not supported here."
    }
   },
-  "status": 404
+  "status": 405
  },
  "GET /admin/ai-training/contributions": {
   "allowed": {
@@ -3193,11 +3193,11 @@
  "POST on a read-only route": {
   "body": {
    "error": {
-    "code": "not_found",
-    "message": "This API route does not exist."
+    "code": "method_not_allowed",
+    "message": "This method is not supported here."
    }
   },
-  "status": 404
+  "status": 405
  },
  "PUT /live-sessions/{id}/notes": {
   "allowed": {

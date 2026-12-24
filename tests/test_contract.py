@@ -248,7 +248,7 @@ class ContractTests(ApiTestCase):
     def other_responses(self):
         """Behaviour outside the normal JSON routes."""
         def note(key, method, path, body=None, headers=None):
-            status, content = self.raw(method, path, body, headers)
+            status, content = self.raw(method, path, body, {"Content-Type": "application/json", **(headers or {})})
             self.seen[key] = {"status": status, "body": json.loads(content)}
             if "data" in self.seen[key]["body"]:
                 self.seen[key]["body"] = shape(self.seen[key]["body"])
