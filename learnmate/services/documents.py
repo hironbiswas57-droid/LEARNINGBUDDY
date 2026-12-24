@@ -3,17 +3,25 @@
 from collections import Counter
 import json
 import re
+import subprocess
+import sys
+import threading
 import uuid
 from pathlib import Path
 from typing import Any, BinaryIO, Dict, List, Tuple
 
+from .. import pdf_text
 from ..db import db
-from . import integrations, storage, training
+from . import integrations, relevance, storage, training
+from .errors import ServiceError
 from .paging import FIRST, Listing, Page, fetch
 from .validation import integer, json_fields
 
 
 MAX_BYTES = 8_000_000
+WAIT_SECONDS = 20
+_reading = threading.Semaphore(1)
+MINIMUM_COVERAGE = 0.6  # The share of the question's words that a note must contain.
 
 
 def _insights(text: str) -> Dict[str, Any]:
@@ -24,19 +32,23 @@ def _insights(text: str) -> Dict[str, Any]:
 
 
 def _extract_pdf(stream: BinaryIO) -> tuple:
-    try:
-        from pypdf import PdfReader
-    except ImportError as exc:
-        raise RuntimeError("PDF extraction is unavailable until the pypdf dependency is installed.") from exc
-    try:
-        reader = PdfReader(stream, strict=False)
-        page_count = len(reader.pages)
-        pages = [page.extract_text() or "" for page in reader.pages] if page_count <= 250 else []
-    except Exception as exc:  # pypdf raises many unrelated types for damaged or locked files
-        raise ValueError("This PDF could not be read. It may be damaged or password protected.") from exc
-    if page_count > 250:
-        raise ValueError("PDFs are limited to 250 pages.")
-    return page_count, "\n\n".join(pages)[:150000]
+    """Read a PDF in its own process, one at a time. A heavy file is stopped, and the server keeps answering."""
+    stream.seek(0)
+    if getattr(sys, "frozen", False):  # The Windows app has one user and cannot start Python by itself.
+        result = pdf_text.read(stream)
+    elif not _reading.acquire(timeout=WAIT_SECONDS):
+        raise ServiceError("busy", "Another PDF is being read. Please try again in a minute.", 503)
+    else:
+        try:
+            done = subprocess.run([sys.executable, "-I", pdf_text.__file__], input=stream.read(), capture_output=True, timeout=pdf_text.STOP_SECONDS, check=True)
+            result = json.loads(done.stdout)
+        except (subprocess.SubprocessError, ValueError) as exc:
+            raise ValueError("This PDF takes too long to read. Try a shorter one, or save it again as a simpler PDF.") from exc
+        finally:
+            _reading.release()
+    if "error" in result:
+        raise ValueError(result["error"])
+    return result["pages"], result["text"].encode("utf-8", "ignore").decode("utf-8")
 
 
 def _document_chunks(text: str, chunk_words: int = 180, overlap_words: int = 32) -> List[str]:
@@ -56,39 +68,29 @@ def _document_chunks(text: str, chunk_words: int = 180, overlap_words: int = 32)
 
 def retrieve_private_documents(user: Dict[str, Any], query: str, subject_hint: str = "", limit: int = 4) -> List[Dict[str, Any]]:
     """Retrieve relevant excerpts from only the requesting learner's own PDF vault."""
-    stop = {"what", "when", "where", "which", "who", "why", "how", "can", "could", "would", "should", "does", "did", "is", "are", "was", "were", "the", "a", "an", "to", "me", "you", "please", "explain", "tell", "about", "it", "its", "this", "that", "these", "those", "and", "then", "from", "with", "for", "into", "your"}
-    terms = [term for term in re.findall(r"[a-z0-9]{3,}", query.casefold()) if term not in stop]
-    if not terms:
+    wanted = relevance.terms(query)[:16]
+    if not wanted:
         return []
-    query_terms = set(terms)
     subject = subject_hint.strip().casefold()
     with db() as connection:
         documents = connection.execute("SELECT id,title,subject,tags,extracted_text FROM learning_documents WHERE user_id=? AND extraction_status='complete' AND extracted_text<>'' ORDER BY created_at DESC", (user["id"],)).fetchall()
-        candidates = []
+        passages = []
         for document in documents:
             chunks = connection.execute("SELECT id,chunk_index,content FROM learning_document_chunks WHERE document_id=? AND user_id=? ORDER BY chunk_index", (document["id"], user["id"])).fetchall()
             if not chunks:
                 created = _document_chunks(document["extracted_text"])
                 connection.executemany("INSERT OR IGNORE INTO learning_document_chunks(id,document_id,user_id,chunk_index,content) VALUES(?,?,?,?,?)", [(document["id"] + ":" + str(index), document["id"], user["id"], index, content) for index, content in enumerate(created)])
                 chunks = connection.execute("SELECT id,chunk_index,content FROM learning_document_chunks WHERE document_id=? AND user_id=? ORDER BY chunk_index", (document["id"], user["id"])).fetchall()
-            tags = " ".join(json.loads(document["tags"] or "[]")).casefold()
-            title = document["title"].casefold()
-            for chunk in chunks:
-                content = chunk["content"]
-                words = re.findall(r"[a-z0-9]{3,}", content.casefold())
-                word_counts = Counter(words)
-                hits = query_terms.intersection(word_counts)
-                if not hits:
-                    continue
-                coverage = len(hits) / len(query_terms)
-                frequency = sum(min(word_counts[t], 3) for t in hits) / max(1, len(words) ** 0.35)
-                title_boost = 0.15 if any(term in title for term in query_terms) else 0
-                tag_boost = 0.1 if any(term in tags for term in query_terms) else 0
-                subject_boost = 0.08 if subject and document["subject"].casefold() == subject else 0
-                phrase_boost = 0.2 if len(" ".join(terms)) > 8 and " ".join(terms) in content.casefold() else 0
-                score = min(1.0, coverage * 0.6 + min(frequency, 0.22) + title_boost + tag_boost + subject_boost + phrase_boost)
-                if score >= 0.18:
-                    candidates.append({"id": chunk["id"], "document_id": document["id"], "chunk_index": chunk["chunk_index"], "title": document["title"], "subject": document["subject"] or "Learner notes", "summary": content[:240], "explanation": content[:2400], "_retrieval_score": round(score, 4), "_private_document": True})
+            heading = document["title"] + " " + " ".join(json.loads(document["tags"] or "[]"))
+            passages += [(document, chunk, relevance.present(wanted, chunk["content"]), relevance.present(wanted, heading)) for chunk in chunks]
+        # Every word counts the same, because a few notes say little about how rare a word is.
+        candidates = []
+        for document, chunk, found, named in passages:
+            score = (len(found) + 0.5 * len(named - found)) / len(wanted)
+            if not found or score < MINIMUM_COVERAGE:
+                continue
+            score += 0.08 if subject and document["subject"].casefold() == subject else 0
+            candidates.append({"id": chunk["id"], "document_id": document["id"], "chunk_index": chunk["chunk_index"], "title": document["title"], "subject": document["subject"] or "Learner notes", "summary": chunk["content"][:240], "explanation": chunk["content"][:2400], "_retrieval_score": round(min(1.0, score), 4), "_private_document": True})
         candidates.sort(key=lambda item: (-item["_retrieval_score"], item["title"], item["chunk_index"]))
         return candidates[:max(1, min(limit, 6))]
 
@@ -113,7 +115,7 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any], stream: BinaryIO) 
     extracted_topics = _insights(text).get("key_terms", [])
     document_id = str(uuid.uuid4())
     key = document_id + ".pdf"
-    storage.save(storage.DOCUMENTS, key, stream)
+    storage.save(storage.DOCUMENTS, key, stream, user["id"])
     try:
         with db() as connection:
             connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), key, size, pages, text, "complete"))
@@ -203,5 +205,6 @@ def delete_document(user: Dict[str, Any], document_id: str) -> Dict[str, Any]:
         training.revoke(user, shared["id"])
     with db() as connection:
         connection.execute("DELETE FROM learning_documents WHERE id=? AND user_id=?", (document_id, user["id"]))
-    storage.delete(storage.DOCUMENTS, row["storage_key"])
+        storage.forget(connection, storage.DOCUMENTS, row["storage_key"])
+    storage.discard(storage.DOCUMENTS, row["storage_key"])
     return {"deleted": True, "id": document_id}

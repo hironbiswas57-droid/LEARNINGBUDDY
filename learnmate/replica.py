@@ -163,6 +163,8 @@ class Replica:
         self._extra_writes = 0
         self.failures = 0  # Copies that failed in a row.
         self._released = False
+        self._wanted = self._replaced = False  # Set by the watcher, and never cleared.
+        self._unfinished: Dict[str, int] = {}  # Snapshots that may not have been recorded, and their parts.
 
     # --- Starting
 
@@ -369,6 +371,7 @@ class Replica:
         with self._sync:
             last, content = self._read(lambda connection, _last: _all_rows(connection))
             parts, name, now = _split(content), uuid.uuid4().hex[:12], self.clock()
+            self._unfinished[name] = len(parts)
             for number, part in enumerate(parts):
                 self.store.put("snapshots/%s-%d" % (name, number), {"data": part})
             with database.db() as connection:
@@ -388,8 +391,12 @@ class Replica:
                 trash = ["snapshots/%s-%d" % (item["id"], number) for item in old if item not in kept for number in range(item["parts"])]
                 first = head["snapshot"]["seq"] + 1 if head["snapshot"] else 1
                 trash += ["log/%010d" % seq for seq in range(first, head["seq"] + 1)]
+                # A failed attempt may still have been recorded, so check before removing its parts.
+                known = {name, *(item["id"] for item in [head["snapshot"], *head["backups"]] if item)}
+                trash += ["snapshots/%s-%d" % (other, number) for other, count in self._unfinished.items() if other not in known for number in range(count)]
                 return {**head, "snapshot": current, "backups": kept, "schema": schema, "release": _release(), "trash": head["trash"] + trash}, {}
             self._change_head(replace, len(parts))
+            self._unfinished.clear()
             self._remember(last)
             self._empty_trash()
 
@@ -419,7 +426,9 @@ class Replica:
             self._wake.wait(0.5)
             self._wake.clear()
             try:
-                if self.head.get("wanted") not in (None, self.owner):
+                if self._replaced:
+                    raise Fenced("Another server has taken over.")
+                if self._wanted or self.head.get("wanted") not in (None, self.owner):
                     self.close()
                     return self._leave()
                 if time.monotonic() < allowed or not self.pending():
@@ -440,8 +449,10 @@ class Replica:
                 log.error("Changes could not be copied to storage (%s). Attempt %d.", type(exc).__name__, self.failures)
 
     def _head_changed(self, head: Dict[str, Any]) -> None:
-        if head.get("wanted") not in (None, self.owner):
-            self.head = {**self.head, "wanted": head["wanted"]}
+        # Kept apart from self.head, which a copy that is under way replaces.
+        self._replaced = self._replaced or head.get("epoch", 0) > self.head["epoch"]
+        self._wanted = self._wanted or head.get("wanted") not in (None, self.owner)
+        if self._replaced or self._wanted:
             self._wake.set()
 
     def close(self) -> None:

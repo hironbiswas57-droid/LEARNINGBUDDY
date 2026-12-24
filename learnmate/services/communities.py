@@ -14,8 +14,10 @@ from .validation import json_fields
 
 def communities(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     age = policy.age(user) if user and policy.can_browse(user) else 13
+    viewer = user if user and policy.can_browse(user) else {"id": "", "age_bracket": "teen"}
+    visible, values = policy.visible_author(viewer)
     with db() as connection:
-        rows = connection.execute("SELECT c.id,c.name,c.description,c.kind,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d WHERE d.community_id=c.id) AS discussion_count,(SELECT COUNT(*) FROM community_chat_messages m WHERE m.community_id=c.id) AS chat_count,(SELECT COUNT(*) FROM community_memberships m WHERE m.community_id=c.id AND m.status='active') AS member_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY CASE c.kind WHEN 'general' THEN 0 ELSE 1 END,c.name", (user["id"] if user else "", age, age)).fetchall()
+        rows = connection.execute("SELECT c.id,c.name,c.description,c.kind,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d JOIN users u ON u.id=d.user_id WHERE d.community_id=c.id AND" + visible + "AND" + policy.not_hidden("post", "d.id") + ") AS discussion_count,(SELECT COUNT(*) FROM community_chat_messages m JOIN users u ON u.id=m.sender_id WHERE m.community_id=c.id AND" + visible + "AND" + policy.not_hidden("chat", "m.id") + ") AS chat_count,(SELECT COUNT(*) FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=c.id AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id") + ") AS member_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY CASE c.kind WHEN 'general' THEN 0 ELSE 1 END,c.name", (user["id"] if user else "", *values, *values, *values, age, age)).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -32,6 +34,7 @@ def join_community(user: Dict[str, Any], community_id: str) -> Dict[str, Any]:
 def discussions(user: Dict[str, Any], community_id: str, page: Page = FIRST) -> Listing:
     policy.require_social(user)
     author, author_values = policy.visible_author(user)
+    commenter, commenter_values = policy.visible_author(user, "cu")
     reposter, reposter_values = policy.visible_author(user, "ru")
     with db() as connection:
         if not policy.is_member(connection, user, community_id):
@@ -42,13 +45,13 @@ def discussions(user: Dict[str, Any], community_id: str, page: Page = FIRST) -> 
             SELECT d.*,r.created_at AS feed_at,r.user_id AS reposted_by,ru.display_name AS reposted_by_name,d.id||'-repost-'||r.user_id AS feed_key
               FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=? AND""" + reposter + ")"
         return fetch(connection, """SELECT f.id,f.feed_key,f.feed_at,f.reposted_by,f.reposted_by_name,f.title,f.body,f.mentions,f.attachments,f.created_at,f.updated_at,u.id AS user_id,u.display_name,p.handle,
-            (SELECT COUNT(*) FROM community_post_comments c WHERE c.discussion_id=f.id) AS reply_count,
+            (SELECT COUNT(*) FROM community_post_comments c JOIN users cu ON cu.id=c.user_id WHERE c.discussion_id=f.id AND""" + commenter + "AND" + policy.not_hidden("comment", "c.id") + """) AS reply_count,
             (SELECT COUNT(*) FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.reaction='like') AS like_count,
             EXISTS(SELECT 1 FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.user_id=? AND r.reaction='like') AS is_liked,
             (SELECT COUNT(*) FROM community_post_reposts r WHERE r.discussion_id=f.id) AS repost_count,
             EXISTS(SELECT 1 FROM community_post_reposts r WHERE r.discussion_id=f.id AND r.user_id=?) AS is_reposted
           FROM """ + feed + """ f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id
-          WHERE""" + author + "AND" + policy.not_hidden("post", "f.id"), (user["id"], user["id"], community_id, community_id, *reposter_values, *author_values), ("f.feed_at", "f.feed_key"), page, build=lambda row: json_fields(row, ("mentions", "attachments")))
+          WHERE""" + author + "AND" + policy.not_hidden("post", "f.id"), (*commenter_values, user["id"], user["id"], community_id, community_id, *reposter_values, *author_values), ("f.feed_at", "f.feed_key"), page, build=lambda row: json_fields(row, ("mentions", "attachments")))
 
 
 def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -127,7 +130,8 @@ def edit_discussion(user: Dict[str, Any], discussion_id: str, data: Dict[str, An
             raise PermissionError("You can only edit your own posts.")
         mentions = resolve_mentions(connection, user, post["community_id"], body)
         connection.execute("UPDATE discussions SET title=?,body=?,mentions=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (title, body, json.dumps(mentions), discussion_id))
-        notify_mentions(connection, mentions, user, discussion_id, "post")
+        told = {item["user_id"] for item in json.loads(post["mentions"] or "[]")}
+        notify_mentions(connection, [item for item in mentions if item["user_id"] not in told], user, discussion_id, "post")
     return {"id": discussion_id, "title": title, "body": body, "mentions": mentions, "updated": True}
 
 

@@ -1,6 +1,6 @@
 """Learner profile, catalog, progress, goals, and focus operations."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import json
 import uuid
 from typing import Any, Dict, List, Optional
@@ -45,6 +45,7 @@ def update_profile(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
             name = str(data["display_name"]).strip()
             if not name or len(name) > 100:
                 raise ValueError("Display name is required and must be under 100 characters.")
+            policy.check_text(dict(connection.execute("SELECT age_bracket FROM users WHERE id=?", (user_id,)).fetchone()), name)
             connection.execute("UPDATE users SET display_name=? WHERE id=?", (name, user_id))
         if "preferred_language" in data:
             language = str(data["preferred_language"]).strip()[:12]
@@ -188,7 +189,9 @@ def start_focus(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
             if not enrolled:
                 raise PermissionError("Enroll in a course before attaching it to a focus session.")
     session_id = str(uuid.uuid4())
-    with db() as connection:
+    with db(immediate=True) as connection:
+        # Nobody studies two rounds at once, so a new one replaces a round left open here or on another device.
+        connection.execute("UPDATE study_sessions SET focus_state='cancelled',ended_at=CURRENT_TIMESTAMP WHERE user_id=? AND ended_at IS NULL", (user_id,))
         connection.execute("INSERT INTO study_sessions(id,user_id,course_id,started_at,planned_minutes,focus_state) VALUES(?,?,?,CURRENT_TIMESTAMP,?,'active')", (session_id, user_id, course_id, duration))
         return dict(connection.execute("SELECT id,course_id,started_at,planned_minutes,focus_state,distraction_count FROM study_sessions WHERE id=?", (session_id,)).fetchone())
 
@@ -210,13 +213,17 @@ def update_focus(user_id: str, session_id: str, state: str, timezone: Optional[s
             else:
                 connection.execute("UPDATE study_sessions SET focus_state=?,ended_at=CURRENT_TIMESTAMP WHERE id=?", (state, session_id))
             if state == "completed":
-                _record_focus(connection, user_id, session_id, today_in(timezone))
+                _record_focus(connection, user_id, session_id, timezone)
         return dict(connection.execute("SELECT id,started_at,ended_at,planned_minutes,focus_state,distraction_count FROM study_sessions WHERE id=?", (session_id,)).fetchone())
 
 
-def _record_focus(connection, user_id: str, session_id: str, today: date) -> None:
+def _record_focus(connection, user_id: str, session_id: str, timezone: Optional[str]) -> None:
+    today = today_in(timezone)
+    # A round counts for the day it ran out, even if the laptop was closed and it is saved days later.
+    ended = connection.execute("SELECT MIN(datetime(ended_at),datetime(started_at,'+'||(planned_minutes*60+paused_seconds)||' seconds')) FROM study_sessions WHERE id=?", (session_id,)).fetchone()[0]
+    day = today_in(timezone, datetime.fromisoformat(ended + "+00:00"))
     minutes = connection.execute("SELECT MIN(planned_minutes,MAX(1,CAST(((julianday(ended_at)-julianday(started_at))*86400-paused_seconds)/60 AS INTEGER))) FROM study_sessions WHERE id=?", (session_id,)).fetchone()[0]
-    connection.execute("INSERT INTO streak_records(user_id,record_date,minutes) VALUES(?,?,?) ON CONFLICT(user_id,record_date) DO UPDATE SET minutes=minutes+excluded.minutes", (user_id, today.isoformat(), minutes))
+    connection.execute("INSERT INTO streak_records(user_id,record_date,minutes) VALUES(?,?,?) ON CONFLICT(user_id,record_date) DO UPDATE SET minutes=minutes+excluded.minutes", (user_id, day.isoformat(), minutes))
     streak = _streak(connection, user_id, today)
     connection.execute("UPDATE learner_profiles SET streak_days=? WHERE user_id=?", (streak, user_id))
     for days, badge in ((3, "three_day_streak"), (7, "seven_day_streak")):

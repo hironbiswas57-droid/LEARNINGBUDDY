@@ -32,12 +32,16 @@ _SUBJECT_CUES = {
     "Chemistry": ("chemistry", "chemical", "reaction", "reactant", "product", "molecule", "atom", "electron", "bond", "ionic", "covalent", "acid", "base", "ph", "catalyst", "oxidation", "reduction", "equation", "concentration", "dissolve", "solution", "mixture", "element", "compound", "equilibrium", "stoichiometry"),
     "Physics": ("physics", "physical", "quantum", "mechanics", "thermodynamics", "entropy", "relativity", "optics", "force", "motion", "energy", "kinetic", "potential", "light", "heat", "pressure", "electricity", "electric", "electromagnetism", "wave", "current", "voltage", "mass", "acceleration", "gravity", "momentum", "field", "particle"),
 }
+# These have everyday meanings too, so one of them alone does not decide the subject.
+_EVERYDAY_CUES = {"living", "response", "body", "organ", "product", "base", "solution", "element", "mixture", "reduction", "concentration", "equation", "physical", "force", "motion", "potential",
+                  "light", "heat", "pressure", "current", "mass", "field", "mechanics", "reproduction", "inheritance", "bond", "reaction", "wave", "energy", "compound"}
 
 
 def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
     """Rank subject significance and return only plausible cross-topic links."""
     text = " " + re.sub(r"[^a-z0-9]+", " ", question.casefold()).strip() + " "
     scores = {subject: sum(1 for cue in cues if " " + cue + " " in text) for subject, cues in _SUBJECT_CUES.items()}
+    clear = {subject: any(" " + cue + " " in text for cue in cues if cue not in _EVERYDAY_CUES) or scores[subject] > 1 for subject, cues in _SUBJECT_CUES.items()}
     hinted = subject_hint.strip().title()
     excluded = set()
     for subject in scores:
@@ -47,7 +51,9 @@ def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
             scores[subject] = 0
     biology_markers = ("biological basis", "biological significance", "photosynthesis", "respiration", "enzyme", "metabolism", "metabolic", "digestion", "nervous system", "immune", "living system", "tissue", "organ")
     biological_process = "Biology" not in excluded and any(" " + cue + " " in text for cue in biology_markers)
-    if "Biology" not in excluded and (" cell " in text or " cellular " in text or " organism " in text) and not (" quantum " in text or " mechanics " in text):
+    if re.search(r"\b(?:electrochemical|electrolytic|galvanic|voltaic|fuel|solar|battery|dry)\s+cell\b", text):
+        pass
+    elif "Biology" not in excluded and (" cell " in text or " cellular " in text or " organism " in text) and not (" quantum " in text or " mechanics " in text):
         biological_process = True
     relation_requested = any(term in text for term in ("connect", "connection", "relate", "relation", "relationship", "interact", "affect", "significance", "mechanism"))
     biology_excluded = bool(re.search(r"\b(?:no|not|without|unrelated|irrelevant)\b.{0,35}\b(?:biology|biological|living)\b|\b(?:biology|biological|living)\b.{0,35}\b(?:no|not|unrelated|irrelevant)\b", text))
@@ -55,8 +61,8 @@ def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
         primary = hinted
     elif biological_process:
         primary = "Biology"
-    elif max(scores.values()) > 0:
-        primary = max(scores, key=lambda name: (scores[name], ("Biology", "Chemistry", "Physics").index(name)))
+    elif any(clear[subject] and scores[subject] for subject in scores):
+        primary = max((subject for subject in scores if clear[subject]), key=lambda name: (scores[name], ("Biology", "Chemistry", "Physics").index(name)))
     else:
         primary = ""
 

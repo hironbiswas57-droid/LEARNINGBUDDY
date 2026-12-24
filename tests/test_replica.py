@@ -410,7 +410,7 @@ class FileTests(ReplicaCase):
 
     def test_uploads_stop_before_storage_is_full(self):
         self.boot()
-        with patch.object(storage, "settings", type("Limit", (), {"file_storage_mb": 0, "database_path": settings.database_path})), self.assertRaises(Exception) as caught:
+        with patch.object(storage, "settings", type("Limit", (), {"file_storage_mb": 0, "file_storage_per_person_mb": 60, "database_path": settings.database_path})), self.assertRaises(Exception) as caught:
             storage.save(storage.DOCUMENTS, "b.pdf", io.BytesIO(b"x"))
         self.assertEqual(caught.exception.code, "storage_full")
 

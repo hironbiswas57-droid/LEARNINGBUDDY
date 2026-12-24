@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import StreamingResponse
 
 from ...services import communities, community_files, devices, events, messaging
 from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, upload
@@ -99,7 +100,7 @@ async def upload_file(user: Learner, request: Request):
 
 @router.get("/community/files/{file_id}")
 def file(user: Learner, file_id: str):
-    return data(community_files.community_file(user, file_id))
+    return StreamingResponse(community_files.as_json(*community_files.community_file(user, file_id)), media_type="application/json")
 
 
 @router.get("/communities/{community_id}/members")

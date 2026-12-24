@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import answers, labs, maths, science, stem_guide
-from ..core import Admin, Body, Learner, OptionalLearner, Whole, data
+from ..core import Admin, Body, Learner, OptionalLearner, Paging, Whole, data
 
 router = APIRouter(tags=["library"])
 
@@ -82,3 +82,8 @@ def list_labs():
 @router.post("/learning/labs/{lab_id}/runs")
 def save_lab_run(user: Learner, lab_id: str, body: LabRun):
     return data(labs.save_lab_run(user, lab_id, body.sent()), 201)
+
+
+@router.get("/learning/labs/{lab_id}/runs")
+def list_lab_runs(user: Learner, lab_id: str, page: Paging):
+    return data(labs.lab_runs(user, lab_id, page))

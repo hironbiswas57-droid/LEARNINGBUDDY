@@ -28,8 +28,9 @@ export default function Focus() {
     if (ending.current) return;
     ending.current = true;
     try {
-      if (value.id) await patch(`/focus/sessions/${value.id}`, { state: 'completed' });
+      const saved = value.id ? await patch(`/focus/sessions/${value.id}`, { state: 'completed' }) : null;
       change(null);
+      if (saved && saved.focus_state !== 'completed') return notify('You started another round since then, so this one was not counted.', 'problem');
       notify(`${count(value.minutes, 'minute')} done. Stand up and stretch before the next round.`);
       await refresh('/analytics', '/learners');
     } catch (error) {

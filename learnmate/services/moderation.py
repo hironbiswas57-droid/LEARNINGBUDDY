@@ -95,7 +95,14 @@ def report(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
         inserted = connection.execute(
             "INSERT OR IGNORE INTO moderation_reports(id,reporter_id,target_type,target_id,reason,category,owner_id,snapshot) VALUES(?,?,?,?,?,?,?,?)",
             (str(uuid.uuid4()), user["id"], target_type, target_id, reason, category, owner_id, snapshot)).rowcount
-        if inserted:
+        changed = True
+        if not inserted:
+            earlier = connection.execute("SELECT id,status,snapshot FROM moderation_reports WHERE reporter_id=? AND target_type=? AND target_id=?", (user["id"], target_type, target_id)).fetchone()
+            if earlier["status"] != "open":
+                # A moderator has decided once already, so only new content is hidden again before the next decision.
+                changed, inserted = earlier["snapshot"] != snapshot, 1
+                connection.execute("UPDATE moderation_reports SET status='open',reason=?,category=?,owner_id=?,snapshot=?,created_at=CURRENT_TIMESTAMP,resolved_by=NULL,resolved_at=NULL WHERE id=?", (reason, category, owner_id, snapshot, earlier["id"]))
+        if inserted and changed:
             open_reports = connection.execute("SELECT COUNT(*) FROM moderation_reports WHERE target_type=? AND target_id=? AND status='open'", (target_type, target_id)).fetchone()[0]
             if (category in URGENT or open_reports >= REPORTS_BEFORE_HIDING) and _visibility(connection, target_type, target_id) == "visible":
                 _set_visibility(connection, target_type, target_id, "pending_review")

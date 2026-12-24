@@ -174,10 +174,16 @@
      "focus_sessions": [],
      "goals": [],
      "lab_runs": [],
+     "liked_posts": [],
+     "live_session_attendance": [],
      "live_session_notes": [],
+     "live_session_transcript_consents": [],
      "live_session_transcripts": [],
      "live_sessions_hosted": [],
+     "live_sessions_joined": [],
+     "notes_on_tutor_answers": [],
      "notifications": [],
+     "people_followed": [],
      "posts": [],
      "profile": [
       {
@@ -192,11 +198,15 @@
       }
      ],
      "quiz_attempts": [],
+     "quiz_responses": [],
      "quizzes": [],
      "reports_made": [],
+     "reposts": [],
      "shared_material": [],
+     "signing_devices": [],
      "streaks": [],
      "study_views": [],
+     "tutor_answer_problems": [],
      "tutor_conversations": [],
      "tutor_messages": []
     }
@@ -1735,6 +1745,32 @@
     ]
    },
    "status": 200
+  }
+ },
+ "GET /learning/labs/{id}/runs": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "conclusion": "string",
+      "created_at": "string",
+      "id": "string",
+      "lab_id": "string",
+      "observations": "string",
+      "prediction": "string"
+     }
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
   }
  },
  "GET /learning/quizzes": {

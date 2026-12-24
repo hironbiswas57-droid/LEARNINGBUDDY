@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { post } from '../api/client';
-import { useAction, useData, useDebounced } from '../api/queries';
+import { useAction, useData, useDebounced, usePages } from '../api/queries';
 import { useSession } from '../app/session';
-import { Checked, Cover, Empty, External, Field, Loaded, Panel, SignInFirst, Tabs } from '../components/ui';
-import { minutesAndSeconds, query } from '../lib/format';
+import { Checked, Cover, Empty, External, Field, Loaded, More, Panel, SignInFirst, Tabs } from '../components/ui';
+import { dateAndTime, minutesAndSeconds, query } from '../lib/format';
 import { notify } from '../lib/notify';
 import { SCIENCES } from '../lib/subjects';
 
@@ -31,16 +31,25 @@ export function Experiment() {
   const labs = useData<any[]>('/learning/labs');
   const lab = labs.data?.find(item => item.id === id);
   const [notes, setNotes] = useState(BLANK);
-  const save = useAction(() => post(`/learning/labs/${id!}/runs`, notes), { done: 'Lab notes saved.', onDone: () => setNotes(BLANK) });
+  const save = useAction(() => post(`/learning/labs/${id!}/runs`, notes), { done: 'Lab notes saved.', refresh: [`/learning/labs/${id!}/runs`], onDone: () => setNotes(BLANK) });
   const change = (name: keyof typeof BLANK) => event => setNotes(value => ({ ...value, [name]: event.target.value }));
   return <><Cover title={lab?.title || 'Experiment'}>{lab?.question}</Cover><div><Link to="/labs">All experiments</Link></div>
     <Loaded<any[]> from={labs}>{() => !lab ? <Panel><Empty title="We could not find that experiment" action={<Link to="/labs">See all experiments</Link>} /></Panel> : <div className="split">
       <div className="stack"><div className="hint"><h2>Stay safe</h2><ul className="bullets">{lab.safety_notes.map(text => <li key={text}>{text}</li>)}</ul></div><Panel title="What to do"><ol className="steps">{lab.steps.map(step => <li key={step}>{step}</li>)}</ol></Panel>
         {user ? <Panel title="Your lab notes"><form className="form" onSubmit={event => { event.preventDefault(); save.run(); }}><Field label="What do you think will happen?"><textarea value={notes.prediction} onChange={change('prediction')} maxLength={2000} rows={2} /></Field><Field label="What did you see?"><textarea value={notes.observations} onChange={change('observations')} maxLength={4000} required /></Field><Field label="Why did it happen?"><textarea value={notes.conclusion} onChange={change('conclusion')} maxLength={2000} /></Field><div><button className="button" disabled={save.busy}>Save notes</button></div></form></Panel> : <SignInFirst title="Keep lab notes">Sign in to save your prediction and what you saw.</SignInFirst>}
+        {user && <PastNotes lab={id!} />}
       </div>
       <div className="stack"><Panel title="You need"><ul className="bullets">{lab.materials.map(item => <li key={item}>{item}</li>)}</ul></Panel>{lab.reflection_prompts.length > 0 && <Panel title="Think about"><ul className="bullets">{lab.reflection_prompts.map(text => <li key={text}>{text}</li>)}</ul></Panel>}</div>
     </div>}</Loaded>
   </>;
+}
+
+function PastNotes({ lab }: { lab: string }) {
+  const runs = usePages(`/learning/labs/${lab}/runs`);
+  if (!runs.items.length) return null;
+  return <Panel title="Notes you saved"><div className="rows">{runs.items.map(run => <article key={run.id}><details className="disclosure"><summary>{dateAndTime(run.created_at)}</summary><dl className="stack tight prose">
+    {([['prediction', 'What you expected'], ['observations', 'What you saw'], ['conclusion', 'Why it happened']] as const).map(([key, label]) => run[key] && <div key={key}><dt><strong>{label}</strong></dt><dd className="written">{run[key]}</dd></div>)}
+  </dl></details></article>)}</div><More list={runs} /></Panel>;
 }
 
 function Guides() {

@@ -199,6 +199,7 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/learning/guides")
         self.step("GET", "/learning/labs")
         self.step("POST", "/learning/labs/{id}/runs", self.ann, {"observations": "The puddle shrank."}, id="lab-evaporation")
+        self.step("GET", "/learning/labs/{id}/runs", self.ann, id="lab-evaporation")
         self.step("POST", "/learning/artifacts", self.ann, {"artifact_type": "flashcards", "title": "Cards", "content": {"cards": [{"front": "a", "back": "b"}]}})
         self.step("GET", "/learning/artifacts", self.ann)
         self.step("GET", "/learning/quizzes", self.ann)

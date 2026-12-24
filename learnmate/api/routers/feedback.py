@@ -1,9 +1,9 @@
 """Product feedback from learners."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from ...services import feedback
-from ..core import Admin, Body, Flag, OptionalLearner, Paging, Whole, data
+from ..core import Admin, Body, Flag, OptionalLearner, Paging, Whole, data, limit, visitor
 
 router = APIRouter(tags=["feedback"])
 
@@ -20,7 +20,8 @@ class Status(Body):
 
 
 @router.post("/feedback")
-def submit(user: OptionalLearner, body: NewFeedback):
+def submit(request: Request, user: OptionalLearner, body: NewFeedback):
+    limit("feedback:" + visitor(request, user), 10, 3600)
     return data(feedback.submit(user, body.sent()), 201)
 
 

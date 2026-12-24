@@ -38,6 +38,11 @@ def client_address(peer: str, forwarded_for: str, trusted: Iterable) -> str:
     return current
 
 
+def network(address: str) -> str:
+    """One IPv6 connection owns a whole range of addresses, so count the range as one visitor."""
+    return str(ipaddress.ip_network(address + "/64", strict=False)) if ":" in address else address
+
+
 class RateLimiter:
     def __init__(self, max_keys: int = 20_000):
         self._events: "OrderedDict[str, Deque[float]]" = OrderedDict()

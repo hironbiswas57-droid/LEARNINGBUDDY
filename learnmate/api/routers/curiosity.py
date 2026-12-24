@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import curiosity, events
-from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, tutor
+from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, limit, tutor
 
 router = APIRouter(tags=["curiosity"])
 
@@ -63,11 +63,13 @@ def questions(user: Learner, page: Paging):
 
 @router.post("/curiosity/questions")
 def ask(user: Learner, body: Question):
+    limit("tutor:" + user["id"], 12)
     return data(curiosity.ask(user, body.sent(), tutor), 201)
 
 
 @router.post("/curiosity/untangle")
 def untangle(user: Learner, body: Question):
+    limit("tutor:" + user["id"], 12)
     return data(curiosity.untangle(user, body.sent(), tutor), 201)
 
 

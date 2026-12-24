@@ -28,7 +28,9 @@ OWNED = (
     ("communities", "community_memberships", "user_id"), ("posts", "discussions", "user_id"), ("comments", "community_post_comments", "user_id"),
     ("chat_messages", "community_chat_messages", "sender_id"), ("direct_messages_sent", "community_direct_messages", "sender_id"), ("community_files", "community_files", "uploader_id"),
     ("live_sessions_hosted", "live_sessions", "educator_id"), ("live_session_notes", "session_notes", "user_id"), ("live_session_transcripts", "session_transcripts", "user_id"),
-    ("blocked_people", "user_blocks", "blocker_id"), ("reports_made", "moderation_reports", "reporter_id"), ("notifications", "notifications", "user_id"), ("feedback", "product_feedback", "user_id"),
+    ("reposts", "community_post_reposts", "user_id"), ("liked_posts", "community_post_reactions", "user_id"), ("people_followed", "community_follows", "follower_id"), ("signing_devices", "community_devices", "user_id"),
+    ("live_sessions_joined", "session_participants", "user_id"), ("live_session_attendance", "attendance_records", "user_id"), ("live_session_transcript_consents", "session_transcript_consents", "user_id"),
+    ("notes_on_tutor_answers", "ai_tutor_plan_feedback", "user_id"), ("blocked_people", "user_blocks", "blocker_id"), ("reports_made", "moderation_reports", "reporter_id"), ("notifications", "notifications", "user_id"), ("feedback", "product_feedback", "user_id"),
 )
 _PRIVATE_COLUMNS = {"storage_key", "resolved_by", "reviewer_id", "owner_id", "snapshot"}
 # Records others rely on stay, without the link to this person.
@@ -107,6 +109,9 @@ def export(user: Dict[str, Any]) -> Dict[str, Any]:
             result[section] = [{key: row[key] for key in row.keys() if key not in _PRIVATE_COLUMNS} for row in rows]
         messages = connection.execute("SELECT m.conversation_id,m.role,m.content,m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id WHERE c.user_id=? ORDER BY m.conversation_id,m.seq", (user["id"],))
         result["tutor_messages"] = [dict(row) for row in messages]
+        responses = connection.execute("SELECT r.*,a.assessment_id FROM quiz_responses r JOIN quiz_attempts a ON a.id=r.attempt_id WHERE a.user_id=? ORDER BY r.rowid", (user["id"],))
+        result["quiz_responses"] = [dict(row) for row in responses]
+        result["tutor_answer_problems"] = [dict(row) for row in connection.execute("SELECT * FROM ai_answer_quality_events WHERE reporter_id=? ORDER BY rowid", (user["id"],))]
     return result
 
 
@@ -128,13 +133,15 @@ def delete(user: Dict[str, Any], password: str) -> Dict[str, Any]:
         for table, column in _UNLINK:
             connection.execute("UPDATE {0} SET {1}=NULL WHERE {1}=?".format(table, column), (user["id"],))
         connection.execute("UPDATE audit_logs SET resource_id=NULL WHERE resource_id=?", (user["id"],))
-        connection.execute("UPDATE moderation_reports SET target_id='deleted-account' WHERE target_type='profile' AND target_id=?", (user["id"],))
+        connection.execute("UPDATE moderation_reports SET target_id='deleted-'||id WHERE target_type='profile' AND target_id=?", (user["id"],))
         # Other people's attendance is tied to the rooms this person hosted.
         connection.execute("DELETE FROM attendance_records WHERE session_id IN (SELECT id FROM live_sessions WHERE educator_id=?)", (user["id"],))
         for table, column in _DELETE:
             connection.execute("DELETE FROM %s WHERE %s=?" % (table, column), (user["id"],))
         connection.execute("DELETE FROM users WHERE id=?", (user["id"],))
+        for folder, key in files:
+            storage.forget(connection, folder, key)
         connection.execute("INSERT INTO audit_logs(id,action,resource_type) VALUES(?,'account.deleted','user')", (str(uuid.uuid4()),))
     for folder, key in files:
-        storage.delete(folder, key)
+        storage.discard(folder, key)
     return {"deleted": True}

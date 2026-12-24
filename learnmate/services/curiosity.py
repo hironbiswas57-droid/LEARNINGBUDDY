@@ -55,12 +55,13 @@ def get_articles(user: Dict[str, Any]) -> Dict[str, Any]:
             topics = [row[0] for row in connection.execute("""SELECT topic FROM (
                 SELECT a.topic AS topic, CASE e.event_type WHEN 'save' THEN 2 ELSE 1 END AS weight
                   FROM research_article_events e JOIN research_articles a ON a.id=e.article_id
-                 WHERE e.user_id=? AND e.event_type IN ('view','save')
+                 WHERE e.user_id=? AND (e.event_type='view' OR (e.event_type='save' AND e.rowid=(SELECT MAX(s.rowid) FROM research_article_events s WHERE s.user_id=e.user_id AND s.article_id=e.article_id AND s.event_type IN ('save','unsave'))))
                 UNION ALL
                 SELECT a.topic AS topic, CASE q.helpful WHEN 1 THEN 2 ELSE -1 END AS weight
                   FROM curiosity_questions q JOIN research_articles a ON a.id=q.article_id
                  WHERE q.user_id=? AND q.helpful IS NOT NULL
             ) GROUP BY topic HAVING SUM(weight)>0 ORDER BY SUM(weight) DESC LIMIT 2""", (user["id"], user["id"])).fetchall()]
+        rows = sorted(rows, key=lambda row: topics.index(row["topic"]) if row["topic"] in topics else len(topics))  # The rest keep their order.
         return {"articles": [dict(row) for row in rows], "recommendations_enabled": bool(preference[0]) if preference else False, "recommended_topics": topics}
 
 

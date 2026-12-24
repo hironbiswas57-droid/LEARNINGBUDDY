@@ -29,9 +29,9 @@ export default function RoomPage() {
   if (entered) return <Inside room={entered.room} from={entered.cursor} onLeft={left} />;
   return <><Cover title={room?.title || 'Study room'}>{room && `Hosted by ${room.is_host ? 'you' : room.host}, ${dateAndTime(room.starts_at)}`}</Cover><div><Link to="/rooms">All study rooms</Link></div>
     <Panel>{!room ? rooms.isPending || rooms.hasNextPage ? <Loading /> : <Empty title="This room is not available" action={<Link className="button" to="/rooms">See other rooms</Link>}>It may have ended, or it may be for a different age group.</Empty>
-      : room.is_host || ['accepted', 'joined', 'left'].includes(room.my_status) ? <Empty title={room.is_host ? 'Ready when you are' : 'You can go in'} action={<div className="row"><button type="button" className="button" disabled={enter.busy} onClick={() => enter.run()}>Go in</button><ShareRoom room={room} /></div>}>Your camera and microphone stay off until you turn them on.</Empty>
+      : room.is_host || ['accepted', 'joined'].includes(room.my_status) ? <Empty title={room.is_host ? 'Ready when you are' : 'You can go in'} action={<div className="row"><button type="button" className="button" disabled={enter.busy} onClick={() => enter.run()}>Go in</button><ShareRoom room={room} /></div>}>Your camera and microphone stay off until you turn them on.</Empty>
         : room.my_status === 'requested' ? <Empty title="Waiting for the host">Keep this page open. It changes when they let you in.</Empty>
-          : <Empty title={room.my_status === 'declined' ? 'The host did not let you in this time' : 'Ask to join'} action={<button type="button" className="button" disabled={ask.busy} onClick={() => ask.run()}>Ask to join</button>}>{room.description || 'The host decides who comes in.'}</Empty>}</Panel>
+          : <Empty title={room.my_status === 'declined' ? 'The host did not let you in this time' : room.my_status === 'left' ? 'You left this room' : 'Ask to join'} action={<button type="button" className="button" disabled={ask.busy} onClick={() => ask.run()}>{room.my_status === 'left' ? 'Ask to join again' : 'Ask to join'}</button>}>{room.description || 'The host decides who comes in.'}</Empty>}</Panel>
   </>;
 }
 
@@ -171,7 +171,7 @@ function Transcript({ path, state, me, onChange }: { path: `/live-sessions/${str
   useEffect(() => () => speech.current?.stop(), []);
   const [choice, setChoice] = useState<boolean | null>(null); // Shown at once, before the server confirms it.
   const consent = useAction((granted: boolean) => { setChoice(granted); if (!granted) speech.current?.stop(); return post(`${path}/consent`, { granted }); }, { onDone: onChange, onError: error => { setChoice(null); notify(error.message, 'problem'); } });
-  const save = useAction(() => post(`${path}/transcripts`, { transcript: text.trim() }), { done: 'Transcript saved for everyone in the room.', onDone: () => { setText(''); onChange(); } });
+  const save = useAction(() => post(`${path}/transcripts`, { transcript: text.trim() }), { done: 'Transcript saved for everyone who has been in the room.', onDone: () => { setText(''); onChange(); } });
   function listen() {
     if (listening) return speech.current?.stop();
     const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -186,7 +186,7 @@ function Transcript({ path, state, me, onChange }: { path: `/live-sessions/${str
   }
   return <details className="panel disclosure"><summary>Transcript</summary><div className="stack">
     <label className="check"><input type="checkbox" checked={choice ?? agreed} disabled={consent.busy} onChange={event => consent.run(event.target.checked)} /><span>I agree to being included in a transcript of this room<small role="status">{allowed ? 'Everyone has agreed, so a transcript can start.' : 'A transcript can only start once everyone who has been in the room agrees.'}</small></span></label>
-    {allowed && <><div><button type="button" className="button quiet" aria-pressed={listening} onClick={listen}><Icon name="mic" />{listening ? 'Stop listening' : 'Turn my speech into text'}</button></div><label className="field"><span>Transcript</span><textarea value={text} onChange={event => setText(event.target.value)} maxLength={50000} /><small>Your browser may send your voice to its own speech service.</small></label><div><button type="button" className="button" disabled={!text.trim() || save.busy} onClick={() => save.run()}>Save transcript</button></div></>}
+    {allowed && <><div><button type="button" className="button quiet" aria-pressed={listening} onClick={listen}><Icon name="mic" />{listening ? 'Stop listening' : 'Turn my speech into text'}</button></div><label className="field"><span>Transcript</span><textarea value={text} onChange={event => setText(event.target.value)} maxLength={30000} /><small>Your browser may send your voice to its own speech service.</small></label><div><button type="button" className="button" disabled={!text.trim() || save.busy} onClick={() => save.run()}>Save transcript</button></div></>}
     {state?.transcripts?.length > 0 && <ul className="rows">{state.transcripts.map(item => <li key={item.id}><p>{item.transcript}</p><small>{when(item.created_at)}</small></li>)}</ul>}
   </div></details>;
 }

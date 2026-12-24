@@ -28,15 +28,15 @@ def iso_date(value: Any, name: str) -> str:
     return parsed.isoformat()
 
 
-def today_in(timezone_name: Optional[str]) -> date:
-    """Today's date where the learner is, falling back to UTC for an unknown zone."""
+def today_in(timezone_name: Optional[str], moment: Optional[datetime] = None) -> date:
+    """Today's date where the learner is, or the date there at a moment. An unknown zone counts as UTC."""
     zone: Any = timezone.utc
     if timezone_name and len(timezone_name) <= 64:
         try:
             zone = ZoneInfo(timezone_name)
         except (KeyError, ValueError, OSError):
             pass
-    return datetime.now(zone).date()
+    return (moment or datetime.now(timezone.utc)).astimezone(zone).date()
 
 
 def json_fields(row: Dict[str, Any], fields: tuple) -> Dict[str, Any]:

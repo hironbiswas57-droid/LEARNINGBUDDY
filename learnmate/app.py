@@ -94,11 +94,11 @@ def prepare() -> None:
     load_content()
     if copy:
         copy.begin()
+    moderation.bootstrap_admin()  # After copying has started, so the new admin is copied too.
 
 
 def load_content() -> None:
     migrate()
-    moderation.bootstrap_admin()
     seed()
     curiosity.seed_catalog()
     catalog.seed_catalog()

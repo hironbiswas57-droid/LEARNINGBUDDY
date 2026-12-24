@@ -10,6 +10,7 @@ from typing import Any, Dict
 from ..config import settings
 from ..db import db
 from ..security import issue_token, password_hash, password_matches, read_token
+from . import policy
 from .errors import ServiceError
 
 
@@ -55,11 +56,13 @@ def register(data: Dict[str, Any]) -> Dict[str, Any]:
         raise AuthError("guardian_consent_required", "Accounts for children under 13 require a guardian consent workflow before registration.", 403)
     if role != "LEARNER":
         raise AuthError("role_assignment_restricted", "Public registration is currently limited to learner accounts. Other roles require an authorized provisioning workflow.", 403)
+    policy.check_text({"age_bracket": age_bracket}, name)
     user_id = str(uuid.uuid4())
-    with db() as connection:
+    encoded = password_hash(password)  # Slow on purpose, so it happens before other people have to wait.
+    with db(immediate=True) as connection:
         if connection.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             raise AuthError("email_unavailable", "An account with that email already exists.", 409)
-        connection.execute("INSERT INTO users(id,email,password_hash,display_name,role,age_bracket,age_confirmed) VALUES(?,?,?,?,?,?,1)", (user_id, email, password_hash(password), name, role, age_bracket))
+        connection.execute("INSERT INTO users(id,email,password_hash,display_name,role,age_bracket,age_confirmed) VALUES(?,?,?,?,?,?,1)", (user_id, email, encoded, name, role, age_bracket))
         if role == "LEARNER":
             connection.execute("INSERT INTO learner_profiles(user_id) VALUES(?)", (user_id,))
         connection.execute("INSERT INTO audit_logs(id,actor_id,action,resource_type,resource_id) VALUES(?,?,?,?,?)", (str(uuid.uuid4()), user_id, "account.registered", "user", user_id))

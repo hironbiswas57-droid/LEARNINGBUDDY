@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 REVIEW_SECONDS = 14  # Kept free for the review when a draft is slow.
 _REFERS_BACK = re.compile(r"\b(it|its|this|that|these|those|they|them|same|there)\b|\bwhat about\b|\band then\b")
 _CONTINUES = re.compile(r"\s*(what about|and then|why is that|how does that)\b")
+# Requests about the last answer, such as "Give me one hint", which name no topic of their own.
+_ABOUT_ANSWER = re.compile(r"\b(?:hints?|(?:more|very) (?:simply|slowly|detail)|simpler|(?:another|one more|an) example|ask me|quiz me|test me|small steps|i understood|go on|continue|carry on|say more|tell me more|shorter)\b")
 _PERSONAL = re.compile(r"\b(?:i|i'm|i've|my|mine|me|we|our|us)\b|@|\d{6,}", re.I)
 _WITHHELD = "### Review needed\nI could not confirm a reliable answer to this question yet. Please share the specific problem or the step you want to check."
 
@@ -135,9 +137,27 @@ def _preview_answer(question: str, items: List[Dict[str, Any]], plan: Dict[str, 
         title, definition or "A useful idea to explore.", "\n".join(connectors), conclusion))
 
 
-def _is_follow_up(question: str, history: List[Dict[str, str]]) -> bool:
-    text = question.casefold()
-    return bool(history and _REFERS_BACK.search(text) and (len(relevance.terms(question)) <= 3 or _CONTINUES.match(text)))
+def _is_follow_up(question: str) -> bool:
+    """Whether a question needs the one before it to make sense."""
+    text, topics = question.casefold(), relevance.terms(question)
+    return not topics or bool(_REFERS_BACK.search(text) and (len(topics) <= 3 or _CONTINUES.match(text))) or _only_about_answer(question)
+
+
+def _only_about_answer(question: str) -> bool:
+    return not relevance.terms(question) or bool(_ABOUT_ANSWER.search(question.casefold()) and len(relevance.terms(question)) <= 4 and not re.search(r"\b(?:of|about|for)\s+(?!it\b|this\b|that\b)\w+", question.casefold()))
+
+
+def _search_text(question: str, history: List[Dict[str, str]]) -> str:
+    """What to look up. A follow-up keeps the last question that named a topic."""
+    if not history or not _is_follow_up(question):
+        return question
+    parts = [] if _only_about_answer(question) else [question]
+    for entry in reversed(history):
+        if entry["role"] == "user" and not _only_about_answer(entry["content"]):
+            parts.append(entry["content"])
+            if not _is_follow_up(entry["content"]):
+                break
+    return " ".join(reversed(parts)).strip()[-1000:] or question
 
 
 def _own_conversation(connection, user: Dict[str, Any], conversation_id: str) -> None:
@@ -152,11 +172,7 @@ class TutorService:
 
     def prepare(self, user: Dict[str, Any], question: str, history: List[Dict[str, str]], subject_hint: str = "", mode: str = "tutor", use_my_documents: bool = False) -> Lesson:
         """Decide what the question is about and find sources that really cover it."""
-        follow_up = _is_follow_up(question, history)
-        search = question
-        if follow_up:
-            earlier = next((entry["content"] for entry in reversed(history) if entry["role"] == "user"), "")
-            search = (earlier + " " + question).strip()[-1000:]
+        search = _search_text(question, history)
         plan = science.intent_plan(search, subject_hint)
         maths_hint = subject_hint.strip().casefold() in {"math", "maths", "mathematics"}
         is_maths = maths.is_math_question(search, subject_hint) and (not plan["primary_subject"] or maths_hint)
@@ -172,7 +188,7 @@ class TutorService:
                 materials = science.web_references(search, limit=3)
             except Exception as exc:
                 log.info("Reference lookup failed (%s).", type(exc).__name__)  # An outage elsewhere must not interrupt tutoring.
-        return Lesson(question, search, user.get("age_bracket", "adult"), mode, plan, history[-4:] if follow_up else [], materials, private,
+        return Lesson(question, search, user.get("age_bracket", "adult"), mode, plan, history[-4:], materials, private,
                       maths.retrieve(search) if is_maths else [], stem_guide.guidance(search, plan["primary_subject"]))
 
     def _messages(self, lesson: Lesson, note: str = "") -> List[Dict[str, str]]:
@@ -214,7 +230,8 @@ class TutorService:
     def _review(self, lesson: Lesson, answer: str, deadline: Optional[Deadline] = None) -> Dict[str, str]:
         if not self.client.ready() or not settings.reviewer_model:
             return {"status": "unavailable", "reason": "No reviewer model is configured."}
-        content = "Learner age group: %s\n\n%s\n\n%s\n\n%s" % (lesson.age, sources.block("question", "Question", lesson.question), lesson.reference_text() or "No reference material supplied.", sources.block("draft", "Draft answer", answer))
+        earlier = "\n\n".join("%s: %s" % ("Learner" if entry["role"] == "user" else "Assistant", entry["content"][:1500]) for entry in lesson.history[-2:])
+        content = "Learner age group: %s\n\n%s%s\n\n%s\n\n%s" % (lesson.age, sources.block("earlier", "Earlier in this conversation", earlier) + "\n\n" if earlier else "", sources.block("question", "Question", lesson.question), lesson.reference_text() or "No reference material supplied.", sources.block("draft", "Draft answer", answer))
         try:
             raw = self.client.chat(settings.reviewer_model, [{"role": "system", "content": _REVIEW}, {"role": "user", "content": content}], temperature=0, purpose="review", deadline=deadline, max_tokens=250)
             result = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
@@ -272,8 +289,9 @@ class TutorService:
                 if review["status"] != "approved":
                     answer, used, review = _WITHHELD, [], {**review, "status": "rejected"}
             result = self._save(user, lesson, conversation_id, answer, used, review, first_reason)
-        except AIUnavailable:  # Leaving early still counts, or closing the page would make every question free.
-            if day:
+        except Exception as exc:
+            # Leaving early or deleting the conversation meanwhile still counts, or it would make every question free.
+            if day and not isinstance(exc, LookupError):
                 ai_usage.give_back(user["id"], day)
             raise
         if review["status"] == "approved":
@@ -307,6 +325,7 @@ class TutorService:
     def forget(user: Dict[str, Any], conversation_id: str) -> Dict[str, Any]:
         with db(immediate=True) as connection:
             _own_conversation(connection, user, conversation_id)
+            connection.execute("DELETE FROM curiosity_questions WHERE conversation_id=? AND user_id=?", (conversation_id, user["id"]))
             connection.execute("DELETE FROM ai_conversations WHERE id=?", (conversation_id,))
         return {"id": conversation_id, "deleted": True}
 
@@ -319,7 +338,9 @@ class TutorService:
         reviewed = bool(lesson.materials) and not lesson.maths and not lesson.private and all(item.get("verification_status") == "human_reviewed_contribution" for item in lesson.materials)
         status = "verified" if review["status"] == "approved" and reviewed else "unverified"
         with db(immediate=True) as connection:
-            if not conversation_id:
+            if conversation_id:
+                _own_conversation(connection, user, conversation_id)
+            else:
                 connection.execute("INSERT INTO ai_conversations(id,user_id,title) VALUES(?,?,?)", (thread_id, user["id"], lesson.question[:60]))
             for entry_id, role, content, label in ((user_message_id, "user", lesson.question, None), (message_id, "assistant", answer, status)):
                 connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content,verification_status,seq) SELECT ?,?,?,?,?,COALESCE(MAX(seq),0)+1 FROM ai_messages WHERE conversation_id=?", (entry_id, thread_id, role, content, label, thread_id))
