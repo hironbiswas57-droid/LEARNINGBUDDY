@@ -2,7 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query
 
-from ...services import live_sessions
+from ...services import events, live_sessions
 from ..core import Body, Flag, Learner, OptionalLearner, Paging, Whole, data
 
 router = APIRouter(prefix="/live-sessions", tags=["live sessions"])
@@ -45,7 +45,9 @@ def sessions(user: OptionalLearner, page: Paging):
 
 @router.post("")
 def create(user: Learner, body: NewSession):
-    return data(live_sessions.create_live_session(user, body.sent()), 201)
+    result = live_sessions.create_live_session(user, body.sent())
+    events.publish("sessions")
+    return data(result, 201)
 
 
 @router.get("/ice-config")
@@ -55,32 +57,44 @@ def ice_config(user: Learner):
 
 @router.post("/{session_id}/join")
 def ask_to_join(user: Learner, session_id: str):
-    return data(live_sessions.join_live_session(user, session_id), 201)
+    result = live_sessions.join_live_session(user, session_id)
+    events.publish("session:" + session_id, "sessions")
+    return data(result, 201)
 
 
 @router.post("/{session_id}/participants/{participant_id}/decision")
 def decide(user: Learner, session_id: str, participant_id: str, body: Decision):
-    return data(live_sessions.session_decide(user, session_id, participant_id, body.decision))
+    result = live_sessions.session_decide(user, session_id, participant_id, body.decision)
+    events.publish("session:" + session_id, "sessions")
+    return data(result)
 
 
 @router.post("/{session_id}/enter")
 def enter(user: Learner, session_id: str):
-    return data(live_sessions.session_join_accepted(user, session_id))
+    result = live_sessions.session_join_accepted(user, session_id)
+    events.publish("session:" + session_id, "sessions")
+    return data(result)
 
 
 @router.post("/{session_id}/leave")
 def leave(user: Learner, session_id: str):
-    return data(live_sessions.session_leave(user, session_id))
+    result = live_sessions.session_leave(user, session_id)
+    events.publish("session:" + session_id, "sessions")
+    return data(result)
 
 
 @router.post("/{session_id}/end")
 def end(user: Learner, session_id: str):
-    return data(live_sessions.end_live_session(user, session_id))
+    result = live_sessions.end_live_session(user, session_id)
+    events.publish("session:" + session_id, "sessions")
+    return data(result)
 
 
 @router.post("/{session_id}/consent")
 def consent(user: Learner, session_id: str, body: Consent):
-    return data(live_sessions.session_consent(user, session_id, body.granted))
+    result = live_sessions.session_consent(user, session_id, body.granted)
+    events.publish("session:" + session_id)
+    return data(result)
 
 
 @router.get("/{session_id}/room-state")
@@ -90,7 +104,9 @@ def room_state(user: Learner, session_id: str, after: int = Query(0, ge=0, le=2*
 
 @router.post("/{session_id}/signals")
 def signal(user: Learner, session_id: str, body: Signal):
-    return data(live_sessions.session_signal(user, session_id, body.sent()), 201)
+    result = live_sessions.session_signal(user, session_id, body.sent())
+    events.publish("session:" + session_id)
+    return data(result, 201)
 
 
 @router.get("/{session_id}/notes")
@@ -105,4 +121,6 @@ def save_notes(user: Learner, session_id: str, body: Notes):
 
 @router.post("/{session_id}/transcripts")
 def transcript(user: Learner, session_id: str, body: Transcript):
-    return data(live_sessions.session_transcript(user, session_id, body.sent()), 201)
+    result = live_sessions.session_transcript(user, session_id, body.sent())
+    events.publish("session:" + session_id)
+    return data(result, 201)

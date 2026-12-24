@@ -49,7 +49,8 @@ def deliver_next(senders: Dict[str, Callable[[Dict[str, Any]], bool]], now: Opti
 
 
 class Worker:
-    def __init__(self, senders: Dict[str, Callable[[Dict[str, Any]], bool]], every: float = 5):
+    def __init__(self, senders: Dict[str, Callable[[Dict[str, Any]], bool]], every: float = 5, hourly: Callable[[], Any] = lambda: None):
+        self._hourly, self._hourly_due = hourly, 0.0
         self._senders, self._every, self._stopping = senders, every, threading.Event()
         self._thread = threading.Thread(target=self._run, name="outbox", daemon=True)
 
@@ -65,5 +66,8 @@ class Worker:
             try:
                 while not self._stopping.is_set() and deliver_next(self._senders):
                     pass
+                if time.monotonic() >= self._hourly_due:
+                    self._hourly_due = time.monotonic() + 3600
+                    self._hourly()
             except Exception as exc:
-                log.error("The outbox could not run: %s.", type(exc).__name__)
+                log.error("Background work failed: %s.", type(exc).__name__)

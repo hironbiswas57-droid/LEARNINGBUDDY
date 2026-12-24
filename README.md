@@ -236,19 +236,19 @@ Do not deploy this repository as a Render Static Site for the full app. The land
 - CI installs Python and Node dependencies, builds the React workspace, runs the Python test suite, and builds the Docker image.
 - Render is configured with `autoDeployTrigger: checksPass`. After a change is merged or pushed to `main`, Render deploys the same Dockerfile only after repository checks pass.
 - The Dockerfile uses Node 22 to compile `frontend/` into `static/react-build/`, then packages that output with the Python app. This keeps the deployed workspace bundle in sync with frontend source changes.
-- The Docker build is the Render build command; the image starts with `python -m learnmate`. The Blueprint sets the health check to `/api/v1/health`.
+- The Docker build is the Render build command; the image starts with `python -m learnmate`. The Blueprint sets the health check to `/api/v1/health/ready`.
 
-You can also create a Web Service manually by choosing the **Docker** runtime, the repository root as its context, and `./Dockerfile` as its Dockerfile. Use `/api/v1/health` as the health check. Render uses the Dockerfile's `CMD`; no separate Python build or start command is needed.
+You can also create a Web Service manually by choosing the **Docker** runtime, the repository root as its context, and `./Dockerfile` as its Dockerfile. Use `/api/v1/health/ready` as the health check. Render uses the Dockerfile's `CMD`; no separate Python build or start command is needed.
 
 After deployment, the public landing page is `/` and the workspace is `/workspace`. Check `/api/v1/health` for the API.
 
-Render free web services use ephemeral storage and can spin down when idle. This version uses SQLite, so its data may be lost on restarts or redeploys. Use a persistent database before relying on learner records.
+Render's free plan clears the disk on every restart. **Set `FIRESTORE_CREDENTIALS` before collecting real learner data.** The app then keeps a durable copy of accounts, study data, and files on the free Firebase plan, and restores it when it starts. [Data storage](docs/data-model.md) explains the setup, limits, and backups. Without this setting, data is lost on every restart.
 
 ### Moderation
 
 Set `LEARNMATE_BOOTSTRAP_ADMIN_EMAIL` and `LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters) before the first start. The app creates that admin once and never promotes an existing account. Admins and moderators see a **Safety desk** in the workspace, where they review reports and read the decision log. Admins can also make a confirmed adult account a moderator there.
 
-Teen and adult accounts are kept apart in communities, messages, and live rooms, based on the age group each person states. Ages are not verified. On ephemeral storage, reports and decisions are lost on restart.
+Teen and adult accounts are kept apart in communities, messages, and live rooms, based on the age group each person states. Ages are not verified. Without `FIRESTORE_CREDENTIALS`, reports and decisions are lost on restart.
 
 Outside development the app refuses to start with the default `JWT_SECRET`. Set `TRUSTED_PROXIES` when the app runs behind a proxy, so rate limits use the visitor's own address.
 
@@ -290,7 +290,7 @@ LEARNINGBUDDY/
 
 ## Prototype boundaries
 
-Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The landing page remains intact; its showcase interactions remain browser-side demonstrations. The service is a single-node MVP using SQLite and in-memory rate limiting. Render's free service has ephemeral storage, so learner records and PDF bytes can disappear on restart/redeploy; use managed PostgreSQL and private object storage before collecting real learner data. The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
+Authentication, learner records, course progress, curation feedback, lab notes, PDFs/responses, generated artifacts, quiz attempts, community posts, tutor conversations, and Curiosity use the Python API. The landing page remains intact; its showcase interactions remain browser-side demonstrations. The service is a single-node MVP using SQLite and in-memory rate limiting. Hosted data needs `FIRESTORE_CREDENTIALS` to survive a restart; see [Data storage](docs/data-model.md). The full set of production requirements and incomplete boundaries are documented in `docs/architecture.md`.
 
 ### Repository forks and fork owners
 

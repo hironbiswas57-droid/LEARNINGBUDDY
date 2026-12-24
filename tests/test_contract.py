@@ -100,8 +100,8 @@ class ContractTests(ApiTestCase):
         self.other_responses()
         known = {re.sub(r"{\w+}", "{}", key) for key in self.seen}
         routes = {"%s %s" % (method.upper(), re.sub(r"{\w+}", "{}", path.removeprefix("/api/v1"))) for path, methods in app.build_app().openapi()["paths"].items() for method in methods}
-        # The PDF download is not JSON; test_accounts covers it.
-        self.assertEqual(sorted(routes - known), ["GET /documents/{}/file"], "routes without a recorded contract")
+        # These do not return JSON. test_accounts and test_events cover them.
+        self.assertEqual(sorted(routes - known), ["GET /documents/{}/file", "GET /events"], "routes without a recorded contract")
         self.assertNotIn("rate_limited", json.dumps(self.seen))
         if os.getenv("UPDATE_CONTRACT"):
             RECORD.parent.mkdir(exist_ok=True)

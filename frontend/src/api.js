@@ -76,6 +76,27 @@ export async function apiAll(path) {
   return items;
 }
 
+/** Reads server-sent events until the server ends the stream. The token goes in a header, never in the address. */
+export async function openStream(path, signal, onEvent, retry = true) {
+  const session = readSession();
+  const response = await fetch(API + path, { signal, headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {} });
+  if (response.status === 401 && retry && session?.refresh) {
+    await refreshSession(session);
+    return openStream(path, signal, onEvent, false);
+  }
+  if (!response.ok || !response.body) throw new ApiError('Live updates are unavailable.', response.status, 'stream');
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return undefined;
+    text += value;
+    const blocks = text.split('\n\n');
+    text = blocks.pop();
+    blocks.map(block => /^event: (.+)$/m.exec(block)?.[1]).filter(Boolean).forEach(onEvent);
+  }
+}
+
 export const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });
 
 export function sendFile(path, file, fields) {

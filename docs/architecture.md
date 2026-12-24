@@ -7,7 +7,7 @@ This implementation picks a small local stack because the supplied prompt left a
 | Concern | First version | Replaceable target |
 |---|---|---|
 | HTTP API | Python standard-library threaded HTTP server | ASGI framework behind the same service modules |
-| Database | SQLite with numbered SQL migrations | PostgreSQL for multi-instance operation |
+| Database | SQLite with numbered SQL migrations, copied to Firestore when hosted | A shared database, only if more than one server is needed |
 | Authentication | PBKDF2-SHA256 passwords, signed HS256 access/refresh tokens | Managed identity or OAuth adapters |
 | Web client | Static HTML, CSS, and JavaScript | Independent frontend deployment |
 | AI | Mock provider by default; OpenAI-compatible adapter | Provider interface for LLM and reviewer |
@@ -74,7 +74,7 @@ The mock tutor is deliberately not an answer verifier. The browser and API prese
 
 ## 4. Data model and ER diagram
 
-This section describes the current SQLite schema. [The planned Firestore data model](data-model.md) replaces it for hosted deployments in Phase 3.
+This section describes the SQLite schema. [Data storage](data-model.md) explains how the hosted app keeps a durable copy in Firestore.
 
 The initial migration creates normalized relational tables across all requested domains. The app actively reads and writes identity, learner profiles, courses, lessons, enrollments, lesson completions, goals, study sessions, AI conversations/messages/review logs, daily activity, audit records, research articles and per-learner reading events/preferences, curiosity question/solution history, and teen room messages/reports. Other ESD domain tables remain groundwork without public workflows.
 
@@ -205,7 +205,7 @@ Validation, request size limits, JSON envelopes, and per-account and per-address
 
 ## 7. Real-time event contract (planned)
 
-The Curiosity chat currently reloads messages through ordinary API requests; no WebSocket server or live-presence signal is enabled. A future gateway should authenticate the same signed session at connection time and validate room eligibility and moderation state on every event. Proposed names from the prompt:
+Open pages follow `GET /api/v1/events`, a stream of server-sent events. An event only says that a topic changed. The page then reloads it through the normal routes, which check access again. If the stream is unavailable, pages refresh on a timer.
 
 | Event | Direction | Authorization check |
 |---|---|---|
@@ -245,7 +245,7 @@ The app reads `.env` or process environment values. `.env.example` documents the
 | 1. Foundation | Auth, profile preferences, RBAC checks, relational migration, core API | Core local slice shipped; consent and recovery are open |
 | 2. Learning core | Tutor/reviewer adapters, catalog, lessons, progress | Basic tutor flow and lesson progress shipped; RAG and assessments open |
 | 3. Engagement | Daily goals, focus history, streak and achievements | Goals and focus records shipped; challenge scheduler and streak automation open |
-| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Age separation, reports, blocks, and a moderation queue are implemented; WebSockets and video integrations remain open |
+| 4. Collaboration | Communities, safe messaging, Meet/Zoom | Age separation, reports, blocks, and a moderation queue are implemented; live updates use server-sent events |
 | 5. Automation | Transcripts, summaries, notes, RAG | Planned |
 | 6. Professional ecosystem | Skills, projects, certificates, job simulations | Schema groundwork only |
 | 7. Marketplace and analytics | Listings, payments, advanced reporting | Schema groundwork only |

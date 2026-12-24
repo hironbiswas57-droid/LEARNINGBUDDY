@@ -1,78 +1,79 @@
-# Data model
+# Data storage
 
-This document describes how LearnMate will store user data from Phase 3 onwards. Hosted deployments will use Firestore. The Windows app will keep SQLite, so it works offline.
+LearnMate keeps its data in SQLite. The hosted app also keeps a durable copy in Firestore, because its disk is cleared whenever it restarts. The Windows app uses SQLite alone and works offline.
 
-Nothing here is live yet. The app still uses the SQLite tables in `learnmate/migrations/`.
+Everything here runs on free plans: one Render web service and the Firebase Spark plan.
 
-## Storage interface
+## How it works
 
-Services will use one small document interface instead of SQL:
+1. **SQLite answers every request.** Reading a page never uses Firestore quota.
+2. **Triggers note which rows changed.** Every two seconds, if anything changed, a background thread writes those rows to a log in Firestore as one compressed entry.
+3. **A snapshot replaces the log** after 300 entries and once a day. The last snapshot of each of the previous seven days is kept as a backup.
+4. **A new server loads the snapshot and the log after it,** then starts answering requests.
 
-| Operation | Purpose |
+| Firestore path | Holds |
 |---|---|
-| `get(path)` | Read one document |
-| `create(path, data)` | Write a document that must not exist yet |
-| `set`, `update`, `delete` | Change one document |
-| `query(collection, filters, order, limit, after)` | Read one page of a collection |
-| `count(collection, filters)` | Count matches |
-| `transaction(function)` | Make several reads and writes that succeed or fail together |
+| `learnmate/{namespace}` | Which server may write, the latest log entry, and the list of snapshots |
+| `learnmate/{namespace}/log/{number}` | Changed rows |
+| `learnmate/{namespace}/snapshots/{id}-{part}` | A complete copy, split into parts of up to 1 MB |
+| `learnmate/{namespace}/files/{name}-{part}` | PDFs and community files, split the same way and loaded when someone opens them |
 
-Two adapters implement it, one for SQLite and one for Firestore. The same contract tests run against both. The SQLite adapter also applies Firestore's stricter rules, so code that works on a desktop cannot fail when hosted.
+The code is in `learnmate/replica.py` and `learnmate/firestore.py`.
 
-The science, maths and STEM libraries are read-only. They stay in a SQLite search index that ships with the app.
+## Why not query Firestore directly?
 
-## What the trial showed
+The free plan allows 50,000 reads and 20,000 writes a day. Opening a community chat reads about 60 records, so a few hundred learners would use up the day's reads. Copying changes in batches uses almost no reads and lets the existing queries, search, and Windows app stay as they are.
 
-The trial used the Firestore emulator 1.19.8 and `google-cloud-firestore` 2.34.3.
+The cost is that **only one server can run at a time**. Render's free plan has one server anyway. To run several, move to a shared database first.
 
-| Question | Result | What it means here |
-|---|---|---|
-| Can two people register the same email at once? | No. In a race of 10, one account was created | Unique values use a lookup document |
-| Can a room go over capacity? | No. 3 of 10 joined a room with 3 places, but the race took 12 seconds | Avoid many people writing to one document |
-| Can a transaction read after it writes? | No, it raises an error | Do every read first, in both adapters |
-| Do cursor pages skip or repeat items? | No | Keep the cursors from Phase 2 |
-| How fast do listeners report a change? | 4 to 13 ms on the emulator | Listeners can replace polling |
-| Can a document exceed 1 MiB? | No, the write is refused | Store files and extracted text elsewhere |
-| Does deleting a document delete what is under it? | Only with a recursive delete | Delete child records explicitly |
+## What is guaranteed
 
-The client and its dependencies take up to 88 MB, so the Windows app will leave them out.
-
-The emulator does not show real network delay, cost, or missing indexes. Those need checking on a staging project before launch.
-
-## Collections
-
-| Path | Holds |
+| Situation | Result |
 |---|---|
-| `users/{user}` | Account, profile, preferences, age group, role |
-| `users/{user}/…` | `goals`, `focus`, `days` (streaks), `enrolments`, `lessons`, `artifacts`, `questions`, `notifications`, `blocks`, `devices`, `attempts`, `credentials` |
-| `unique/{kind}:{value}` | Lookup for emails, handles and device keys |
-| `sessions/{session}` | Sign-in sessions |
-| `password_resets/{hash}` | Reset links |
-| `conversations/{conversation}/messages/{message}` | Tutor messages with their sources |
-| `documents/{document}/chunks/{number}` | PDF details and extracted text |
-| `quizzes/{quiz}` | Quiz and its questions |
-| `communities/{community}/{members,posts,chat,files}` | Community content |
-| `communities/{community}/posts/{post}/{comments,likes,reposts}` | Activity on a post |
-| `dm_threads/{community}:{person}:{person}/messages/{message}` | Private messages, with the two people in sorted order |
-| `study_rooms/{room}/messages/{message}` | Study circles |
-| `live_sessions/{session}/{participants,signals,notes,transcripts}` | Video rooms |
-| `reports/{report}`, `moderation/{type}:{id}` | Reports and the visibility of reported content |
-| `audit_log/{entry}`, `outbox/{job}`, `feedback/{item}` | Operations |
-| `training/{contribution}/examples/{example}` | Contributed study material |
+| Normal restart, sleep, or deployment | Nothing is lost. The old server stops accepting changes, copies the last ones, and hands over |
+| The server is killed without warning | Changes from about the last two seconds can be lost |
+| Firestore cannot be reached | The app keeps working and tries again. Those changes are at risk if the server also restarts |
+| Firestore cannot be read during startup | The server does not start, so it never shows an empty app |
+| Most of the day's free writes are used | Copies are spaced out, so more than two seconds can be at risk |
+| Two servers run at once | Only the newer one can save |
 
-## Rules
+During a deployment, people may see "LearnMate is updating" for a few seconds when they save something.
 
-1. **Audience is stored on every social record.** Age separation is then part of the query and cannot be forgotten later.
-2. **Blocks are applied after reading.** Firestore cannot check a block list inside a query. The server loads the blocks in both directions, filters the page, and reads more if the page came up short.
-3. **Repeatable actions have fixed IDs.** A like is stored under the person's ID, so liking twice changes nothing.
-4. **Order uses time and then a unique ID.** IDs increase over time, so items saved in the same moment keep their order.
-5. **Display names are copied** next to messages and posts. Changing a name updates the copies in the background.
-6. **Counts are stored only where a list shows them,** and change in the same transaction as the item. Large community totals use a count query.
-7. **Only the server reads or writes data.** Firestore rules refuse every direct client request.
-8. **Temporary records carry `expires_at`.** The server ignores expired records and does not rely on them having been deleted, because automatic deletion can lag.
+Not copied: the study library, which is built into each release, plus call signals and web excerpts, which expire within minutes.
 
-## Before launch
+## Limits
 
-- [ ] List every composite index in `firestore.indexes.json` and check it on staging
-- [ ] Measure reads per screen and set a budget alert
-- [ ] Import a copy of real data and compare counts and checksums
+- Firestore's free plan stores 1 GiB. Uploads stop at `FILE_STORAGE_MB`, 700 by default.
+- Deleted data leaves the log and snapshots as they are replaced. Backups keep it for up to seven saved days.
+- Request limits are kept in memory and start again after a restart.
+
+## Set up
+
+1. Create a Firebase project on the free Spark plan. In **Firestore Database**, create a database in production mode. Its region cannot be changed later.
+2. In **Project settings → Service accounts**, generate a new private key.
+3. In Render, set `FIRESTORE_CREDENTIALS` to the full contents of that JSON file. Keep the file out of the repository.
+4. Deploy, then run `python -m learnmate.transfer status` with the same setting to see that a snapshot exists.
+5. Publish the rules that refuse direct access: `firebase deploy --only firestore:rules --project your-project-id`.
+
+Use a different `FIRESTORE_NAMESPACE`, such as `staging`, for each copy of the app that shares a project. It defaults to `LEARNMATE_ENV`.
+
+## Back up and restore
+
+```bash
+python -m learnmate.transfer status
+python -m learnmate.transfer export backup.db
+python -m learnmate.transfer export monday.db --backup 2026-01-26
+python -m learnmate.transfer import backup.db --replace
+```
+
+An export also saves the uploaded files beside the database. An import checks what it stored, keeps the replaced data as a backup, and never changes the file you give it. Restart the service after an import.
+
+To move existing data from the Windows app or an older server into hosted storage, import its `learnmate.db`.
+
+## Tests
+
+`tests/test_replica.py` covers restarts, handover, outages, repeated writes, upgrades, backups, and quota use. CI also runs the main cases against the Firestore emulator. To do that locally:
+
+```bash
+npx firebase-tools emulators:exec --only firestore --project learnmate-local "python -m unittest tests.test_replica"
+```

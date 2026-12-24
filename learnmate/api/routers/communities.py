@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from ...services import communities, community_files, devices, messaging
+from ...services import communities, community_files, devices, events, messaging
 from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, upload
 
 router = APIRouter(tags=["communities"])
@@ -119,7 +119,9 @@ def chat(user: Learner, community_id: str, page: Paging):
 
 @router.post("/communities/{community_id}/chat")
 def send_chat(user: Learner, community_id: str, body: Message):
-    return data(messaging.community_chat(user, community_id, body.sent()), 201)
+    result = messaging.community_chat(user, community_id, body.sent())
+    events.publish("chat:" + community_id, *("notifications:" + person["user_id"] for person in result["mentions"]))
+    return data(result, 201)
 
 
 @router.get("/communities/{community_id}/direct-messages/{peer_id}")
@@ -129,7 +131,9 @@ def direct_messages(user: Learner, community_id: str, peer_id: str, page: Paging
 
 @router.post("/communities/{community_id}/direct-messages/{peer_id}")
 def send_direct_message(user: Learner, community_id: str, peer_id: str, body: Message):
-    return data(messaging.direct_messages(user, peer_id, community_id, body.sent()), 201)
+    result = messaging.direct_messages(user, peer_id, community_id, body.sent())
+    events.publish(events.messages_topic(community_id, user["id"], peer_id), "notifications:" + peer_id)
+    return data(result, 201)
 
 
 @router.post("/communities/{community_id}/join")

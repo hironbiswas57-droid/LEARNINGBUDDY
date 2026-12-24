@@ -18,7 +18,7 @@ from .api.routers import ROUTERS
 from .config import check_startup, settings
 from .db import migrate
 from .seed import seed
-from .services import integrations, catalog, curiosity, maths, moderation, science, stem_guide
+from .services import catalog, cleanup, curiosity, integrations, maths, moderation, science, stem_guide
 from .services.errors import ServiceError
 from .services.outbox import Worker
 
@@ -52,7 +52,7 @@ def _missing(_request, exc: LookupError):
 @asynccontextmanager
 async def _lifespan(app):
     anyio.to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
-    worker = Worker(integrations.SENDERS) if app.state.background else None
+    worker = Worker(integrations.SENDERS, hourly=cleanup.run) if app.state.background else None
     if worker:
         worker.start()
     yield
@@ -111,4 +111,4 @@ def serve() -> None:
     prepare()
     print("LearnMate AI is starting on http://%s:%s" % (settings.host, settings.port), flush=True)
     uvicorn.run(build_app(background=True), host=settings.host, port=settings.port, http="h11", access_log=False, server_header=False,
-                proxy_headers=False, timeout_keep_alive=65, timeout_graceful_shutdown=20, log_config=None)
+                proxy_headers=False, timeout_keep_alive=65, timeout_graceful_shutdown=8, log_config=None)

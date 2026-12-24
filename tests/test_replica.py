@@ -18,7 +18,7 @@ from unittest.mock import patch
 from learnmate import app, db as database, library, replica, transfer
 from learnmate.config import SettingsError, load, settings
 from learnmate.db import db
-from learnmate.services import outbox, storage
+from learnmate.services import cleanup, outbox, storage
 from learnmate.services.integrations import SENDERS
 from tests.support import ApiTestCase
 
@@ -394,6 +394,19 @@ class FileTests(ReplicaCase):
         self.assertTrue(outbox.deliver_next(SENDERS))
         self.assertFalse(storage.path_for(storage.DOCUMENTS, "a.pdf").exists())
         self.assertFalse(storage.path_for(storage.DOCUMENTS, "missing.pdf").exists())
+
+    def test_expired_records_are_removed(self):
+        self.boot()
+        ann = self.person()
+        with db() as connection:
+            connection.execute("INSERT INTO sessions(id,user_id,refresh_hash,expires_at) VALUES('old',?,'x',1)", (ann["id"],))
+            for item, kind, read, age in (("a", "community_dm", None, "-91 days"), ("b", "moderation_notice", None, "-91 days"), ("c", "community_dm", None, "-1 day")):
+                connection.execute("INSERT INTO notifications(id,user_id,kind,title,read_at,created_at) VALUES(?,?,?,'t',?,datetime('now',?))", (item, ann["id"], kind, read, age))
+        self.assertEqual(cleanup.run(), 2)
+        self.assertEqual(cleanup.run(), 0)
+        self.assertEqual(self.ok("GET", "/auth/me", ann)["id"], ann["id"])
+        with db() as connection:
+            self.assertEqual([row[0] for row in connection.execute("SELECT id FROM notifications ORDER BY id")], ["b", "c"])
 
     def test_uploads_stop_before_storage_is_full(self):
         self.boot()
