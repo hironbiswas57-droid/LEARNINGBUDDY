@@ -1,25 +1,60 @@
 const API = '/api/v1';
+const STORE = 'learnmate-session';
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+
+export class ApiError extends Error {
+  constructor(message, status, code) { super(message); this.status = status; this.code = code; }
+}
+
 export const readSession = () => {
-  try { return JSON.parse(sessionStorage.getItem('learnmate-session') || 'null'); }
+  try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); }
   catch { return null; }
 };
+export function saveSession(value) {
+  sessionStorage.setItem(STORE, JSON.stringify({ user: value.user, token: value.tokens.access_token, refresh: value.tokens.refresh_token }));
+}
+export function updateSessionUser(user) {
+  const current = readSession();
+  if (current?.token) sessionStorage.setItem(STORE, JSON.stringify({ ...current, user }));
+}
+export function clearSession() { sessionStorage.removeItem(STORE); }
+
+async function send(path, options) {
+  let response;
+  try { response = await fetch(API + path, options); }
+  catch { throw new ApiError('LearnMate could not be reached. Check your connection and try again.', 0, 'network'); }
+  return { response, payload: await response.json().catch(() => ({})) };
+}
+
+// Refresh tokens work once, so every request that needs a new one waits for the same refresh.
+let refreshing = null;
+function refreshSession(expired) {
+  if (readSession()?.token !== expired.token) return Promise.resolve();
+  refreshing ||= send('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: expired.refresh }) })
+    .then(({ response, payload }) => {
+      if (response.ok && payload.data) return saveSession(payload.data);
+      if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('learnmate:signed-out')); }
+      throw new ApiError(payload.error?.message || 'Your session could not be renewed. Please try again.', response.status, payload.error?.code);
+    })
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
 
 export async function api(path, options = {}, retry = true) {
   const session = readSession();
-  const headers = { ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}), ...(options.headers || {}) };
-  const response = await fetch(API + path, { ...options, headers });
-  const payload = await response.json().catch(() => ({}));
+  const headers = {
+    ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+    ...(timezone ? { 'X-Timezone': timezone } : {}),
+    ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+    ...options.headers,
+  };
+  const { response, payload } = await send(path, { ...options, headers });
   if (response.status === 401 && retry && session?.refresh) {
-    const rotated = await fetch(API + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: session.refresh }) }).then(r => r.json()).catch(() => ({}));
-    if (rotated.data) {
-      sessionStorage.setItem('learnmate-session', JSON.stringify({ user: rotated.data.user, token: rotated.data.tokens.access_token, refresh: rotated.data.tokens.refresh_token }));
-      return api(path, options, false);
-    }
+    await refreshSession(session);
+    return api(path, options, false);
   }
-  if (!response.ok) throw new Error(payload.error?.message || 'That did not work. Please try again.');
+  if (!response.ok) throw new ApiError(payload.error?.message || 'That did not work. Please try again.', response.status, payload.error?.code);
   return payload.data;
 }
 
-export function saveSession(value) {
-  sessionStorage.setItem('learnmate-session', JSON.stringify({ user: value.user, token: value.tokens.access_token, refresh: value.tokens.refresh_token }));
-}
+export const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });

@@ -7,7 +7,6 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 

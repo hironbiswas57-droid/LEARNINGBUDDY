@@ -38,6 +38,7 @@ class AuthenticationTests(unittest.TestCase):
             "email": "learner@example.test",
             "display_name": "Test Learner",
             "password": "correct horse battery",
+            "age_bracket": "adult",
         })
         self.assertEqual(registered["user"]["email"], "learner@example.test")
         self.assertTrue(auth.authenticate(registered["tokens"]["access_token"]))

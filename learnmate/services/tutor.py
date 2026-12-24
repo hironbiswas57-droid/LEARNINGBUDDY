@@ -1,8 +1,8 @@
 """Provider-neutral tutor and reviewer orchestration."""
 
+import http.client
 import json
 import re
-import urllib.error
 import urllib.request
 import uuid
 from typing import Any, Dict, Optional
@@ -10,20 +10,30 @@ from typing import Any, Dict, Optional
 from ..config import settings
 from ..db import db
 from . import maths, science, stem_guide, studio
+from .errors import AIUnavailable
 
 
 class OpenAICompatibleClient:
     def chat(self, model: str, messages: list, temperature: float = 0.4) -> str:
         if not settings.llm_api_key or not settings.llm_base_url or not model:
-            raise RuntimeError("AI provider credentials and model are not configured.")
+            print("AI provider credentials or model are not configured.")
+            raise AIUnavailable()
         payload = {"model": model, "messages": messages}
         if "generativelanguage.googleapis.com" not in settings.llm_base_url:
             payload["temperature"] = temperature
         body = json.dumps(payload).encode("utf-8")
         request = urllib.request.Request(settings.llm_base_url.rstrip("/") + "/chat/completions", data=body, headers={"Authorization": "Bearer " + settings.llm_api_key, "Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(request, timeout=35) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        return payload["choices"][0]["message"]["content"].strip()
+        try:
+            with urllib.request.urlopen(request, timeout=35) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            answer = payload["choices"][0]["message"]["content"].strip()
+        except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+            # Log the kind of failure only. Provider errors can repeat the learner's question.
+            print("AI provider request failed: %s %s" % (type(exc).__name__, getattr(exc, "code", "")))
+            raise AIUnavailable() from exc
+        if not answer:
+            raise AIUnavailable()
+        return answer
 
 
 class TutorService:
@@ -121,8 +131,8 @@ class TutorService:
             raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw, flags=re.I)
             result = json.loads(raw)
             return {"status": "approved" if result.get("approved") is True else "rejected", "reason": str(result.get("reason", ""))[:500]}
-        except (Exception, json.JSONDecodeError) as exc:
-            return {"status": "unavailable", "reason": str(exc)[:250] or "Reviewer service unavailable."}
+        except (AIUnavailable, ValueError, AttributeError):
+            return {"status": "unavailable", "reason": "The automatic review could not be completed."}
 
     def reply(self, user: Dict[str, Any], question: str, conversation_id: Optional[str] = None, subject_hint: str = "", mode: str = "tutor", use_my_documents: bool = False) -> Dict[str, Any]:
         question = question.strip()
@@ -136,11 +146,8 @@ class TutorService:
                 thread_id = conversation_id
             else:
                 thread_id = str(uuid.uuid4())
-                connection.execute("INSERT INTO ai_conversations(id,user_id,title) VALUES(?,?,?)", (thread_id, user["id"], question[:60]))
-            history = [{"role": row["role"], "content": row["content"]} for row in connection.execute("SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 10", (thread_id,)).fetchall()]
+            history = [{"role": row["role"], "content": row["content"]} for row in connection.execute("SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY seq DESC LIMIT 10", (thread_id,)).fetchall()]
             history.reverse()
-            user_message_id = str(uuid.uuid4())
-            connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content) VALUES(?,?,?,?)", (user_message_id, thread_id, "user", question))
         age_bracket = user.get("age_bracket", "adult")
         search_question = question
         query_terms = re.findall(r"[a-z0-9]+", question.casefold())
@@ -196,9 +203,13 @@ class TutorService:
         ) and not math_materials and not private_materials else "unverified"
         source_materials = [item for item in materials if not item.get("_web_reference")]
         retrieval_id = str(uuid.uuid4())
-        with db() as connection:
-            message_id = str(uuid.uuid4())
-            connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content,verification_status) VALUES(?,?,?,?,?)", (message_id, thread_id, "assistant", answer, answer_status))
+        user_message_id, message_id = str(uuid.uuid4()), str(uuid.uuid4())
+        # The question and answer are saved together, so an outage never leaves half an exchange.
+        with db(immediate=True) as connection:
+            if not conversation_id:
+                connection.execute("INSERT INTO ai_conversations(id,user_id,title) VALUES(?,?,?)", (thread_id, user["id"], question[:60]))
+            for entry_id, role, content, status in ((user_message_id, "user", question, None), (message_id, "assistant", answer, answer_status)):
+                connection.execute("INSERT INTO ai_messages(id,conversation_id,role,content,verification_status,seq) SELECT ?,?,?,?,?,COALESCE(MAX(seq),0)+1 FROM ai_messages WHERE conversation_id=?", (entry_id, thread_id, role, content, status, thread_id))
             if first_review["status"] == "rejected":
                 stem_guide.record_review_issue(connection, message_id, plan["primary_subject"], search_question, first_review["reason"])
             connection.execute("INSERT INTO ai_verification_logs(id,message_id,status,reviewer,notes) VALUES(?,?,?,?,?)", (str(uuid.uuid4()), message_id, review["status"], settings.reviewer_model or "unconfigured", review["reason"]))
