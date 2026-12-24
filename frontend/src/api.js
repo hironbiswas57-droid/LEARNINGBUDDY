@@ -76,6 +76,23 @@ export async function apiAll(path) {
   return items;
 }
 
+/** Calls onEvent(name, data) for each server-sent event until the server ends the stream. */
+async function readEvents(response, onEvent) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    text += value;
+    const blocks = text.split('\n\n');
+    text = blocks.pop();
+    for (const block of blocks) {
+      const name = /^event: (.+)$/m.exec(block)?.[1];
+      if (name) onEvent(name, /^data: (.*)$/m.exec(block)?.[1]);
+    }
+  }
+}
+
 /** Reads server-sent events until the server ends the stream. The token goes in a header, never in the address. */
 export async function openStream(path, signal, onEvent, retry = true) {
   const session = readSession();
@@ -85,16 +102,33 @@ export async function openStream(path, signal, onEvent, retry = true) {
     return openStream(path, signal, onEvent, false);
   }
   if (!response.ok || !response.body) throw new ApiError('Live updates are unavailable.', response.status, 'stream');
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return undefined;
-    text += value;
-    const blocks = text.split('\n\n');
-    text = blocks.pop();
-    blocks.map(block => /^event: (.+)$/m.exec(block)?.[1]).filter(Boolean).forEach(onEvent);
+  return readEvents(response, onEvent);
+}
+
+/** Asks the study assistant. onProgress('text', piece) and onProgress('checking') report how far the answer is. */
+export async function askTutor(question, onProgress, retry = true) {
+  const session = readSession();
+  const response = await fetch(`${API}/ai/tutor/messages/stream`, {
+    method: 'POST', body: JSON.stringify(question),
+    headers: { 'Content-Type': 'application/json', ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) },
+  });
+  if (response.status === 401 && retry && session?.refresh) {
+    await refreshSession(session);
+    return askTutor(question, onProgress, false);
   }
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null))?.error;
+    throw new ApiError(problem?.message || 'The study assistant could not answer. Please try again.', response.status, problem?.code);
+  }
+  let result = null;
+  await readEvents(response, (name, data) => {
+    const value = JSON.parse(data || '{}');
+    if (name === 'done') result = value;
+    else if (name === 'error') throw new ApiError(value.message, 503, value.code);
+    else onProgress(name, value.text);
+  });
+  if (!result) throw new ApiError('The connection was lost before the answer was ready. Please ask again.', 0, 'interrupted');
+  return result;
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });

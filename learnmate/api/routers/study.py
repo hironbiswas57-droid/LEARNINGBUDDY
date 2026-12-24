@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from ...services import quizzes, study_views
-from ..core import Body, Learner, OptionalLearner, Paging, data
+from ..core import Body, Learner, OptionalLearner, Paging, data, limit, tutor
 
 router = APIRouter(tags=["study"])
 
@@ -44,7 +44,8 @@ def list_quizzes(user: OptionalLearner, page: Paging):
 
 @router.post("/learning/quizzes/generate")
 def generate_quiz(user: Learner, body: NewQuiz):
-    return data(quizzes.generate_quiz(user, body.sent()), 201)
+    limit("tutor:" + user["id"], 12)
+    return data(quizzes.generate_quiz(user, body.sent(), tutor.client), 201)
 
 
 @router.get("/learning/quizzes/{assessment_id}/questions")

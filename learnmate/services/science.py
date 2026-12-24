@@ -2,7 +2,6 @@
 
 import json
 import re
-import sqlite3
 import time
 import urllib.parse
 import urllib.request
@@ -12,10 +11,12 @@ from urllib.parse import urlparse
 
 from ..config import ROOT
 from ..db import db
+from . import relevance
 from .paging import FIRST, Listing, Page, fetch
 
 
 DATA_DIR = ROOT / "data"
+MINIMUM_RELEVANCE = 0.55  # Chosen on the "tune" half of tests/evaluation.
 _BIOLOGY_IMPORT = {
     "source_dataset": "k12_biology_sql_dataset.json",
     "subject": "Biology",
@@ -214,66 +215,36 @@ def resource(material_id: str) -> Dict[str, Any]:
 
 
 def retrieve(question: str, subject_hint: str = "", limit: int = 4) -> List[Dict[str, Any]]:
-    stop_words = {"what", "when", "where", "which", "would", "could", "should", "about", "explain", "help", "please", "that", "this", "with", "from", "does", "your", "have", "make", "more", "the", "and", "for", "how", "why", "can", "you", "are", "was", "were", "into", "its", "their", "them", "then", "give", "tell", "describe"}
-    terms = list(dict.fromkeys(word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{1,}", question.casefold())
-                               if word not in stop_words and (len(word) >= 3 or word in {"ph", "co2", "o2", "h2"})))
-    if not terms:
+    """Find study material that is really about the question, or nothing. A subject is preferred, not required."""
+    wanted = relevance.terms(question)[:16]
+    if not wanted:
         return []
-    subject = subject_hint.strip().title()
-    if subject not in ("Biology", "Physics", "Chemistry"):
-        match = re.search(r"\b(biology|physics|chemistry)\b", question, re.I)
-        subject = match.group(1).title() if match else ""
+    preferred = subject_hint.strip().title()
     with db() as connection:
-        clauses = ["is_active=1"]
-        values = []
-        if subject:
-            clauses.append("subject=?")
-            values.append(subject)
-        rows = connection.execute("SELECT rowid,id,subject,title,topic,subtopic,level,summary,explanation,structured_content,source_title,source_url,verification_status FROM learning_materials WHERE " + " AND ".join(clauses), values).fetchall()
-        fts_ranks = {}
-        # Quote every user token so punctuation and FTS operators stay data, not query syntax.
-        fts_query = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms[:24])
-        try:
-            fts_sql = ("SELECT m.rowid, bm25(learning_materials_fts,12.0,5.0,4.0,8.0,1.0,3.0) AS rank "
-                       "FROM learning_materials_fts JOIN learning_materials m ON m.rowid=learning_materials_fts.rowid "
-                       "WHERE learning_materials_fts MATCH ? AND m.is_active=1")
-            fts_values: List[Any] = [fts_query]
-            if subject:
-                fts_sql += " AND m.subject=?"
-                fts_values.append(subject)
-            fts_sql += " ORDER BY rank LIMIT 60"
-            fts_ranks = {row["rowid"]: index + 1 for index, row in enumerate(connection.execute(fts_sql, fts_values).fetchall())}
-        except sqlite3.OperationalError:
-            # Keep the tutor available if FTS indexing is unavailable on a custom SQLite build.
-            fts_ranks = {}
+        total = connection.execute("SELECT COUNT(*) FROM learning_materials").fetchone()[0]
+
+        # Terms contain only letters and digits, so they cannot change the meaning of the search.
+        def count(term):
+            return connection.execute("SELECT COUNT(*) FROM learning_materials_fts WHERE learning_materials_fts MATCH ?", ('"%s"*' % term,)).fetchone()[0]
+        weights = relevance.rarity(wanted, count, total)
+        rows = connection.execute(
+            """SELECT m.id,m.subject,m.title,m.topic,m.subtopic,m.level,m.summary,m.explanation,m.structured_content,m.source_title,m.source_url,m.verification_status
+               FROM learning_materials_fts JOIN learning_materials m ON m.rowid=learning_materials_fts.rowid
+               WHERE learning_materials_fts MATCH ? AND m.is_active=1 ORDER BY bm25(learning_materials_fts,12.0,5.0,4.0,8.0,1.0,3.0) LIMIT 40""",
+            (" OR ".join('"%s"*' % term for term in wanted),)).fetchall()
     ranked = []
-    lexical_scores = {}
-    row_items = {}
     for row in rows:
-        item = dict(row)
-        rowid = item.pop("rowid")
-        structured = json.loads(item.pop("structured_content") or "{}")
-        item["structured_content"] = structured
-        fields = [item["title"].casefold(), item["topic"].casefold(), item["subtopic"].casefold(), item["summary"].casefold(),
-                  " ".join(str(structured.get(key, "")) for key in ("key_terms", "curriculum_keywords", "equations", "check_for_understanding", "common_misconceptions")).casefold(),
-                  item["explanation"].casefold()]
-        score = sum((7 if term in fields[0] else 0) + (4 if term in fields[1] else 0) + (3 if term in fields[2] else 0) + (2 if term in fields[3] else 0) + (3 if term in fields[4] else 0) + (1 if term in fields[5] else 0) for term in set(terms))
-        if question.casefold() in fields[0] or item["title"].casefold() in question.casefold():
-            score += 8
-        if score:
-            lexical_scores[rowid] = score
-        row_items[rowid] = item
-    lexical_order = sorted(lexical_scores, key=lambda rowid: (-lexical_scores[rowid], row_items[rowid]["title"]))
-    lexical_ranks = {rowid: index + 1 for index, rowid in enumerate(lexical_order)}
-    candidates = set(fts_ranks) | set(lexical_ranks)
-    for rowid in candidates:
-        # Reciprocal-rank fusion balances field-weighted exact matches with FTS5 BM25.
-        fused = (1.0 / (60 + fts_ranks[rowid]) if rowid in fts_ranks else 0.0)
-        fused += (1.0 / (60 + lexical_ranks[rowid]) if rowid in lexical_ranks else 0.0)
-        row_items[rowid]["_retrieval_score"] = round(fused * 1000, 4)
-        ranked.append((fused, row_items[rowid]))
+        item = _list_fields(row)
+        score = relevance.covered(weights, " ".join((item["title"], item["topic"], item["subtopic"], item["summary"])), item["explanation"])
+        title = relevance.terms(item["title"])
+        focus = len([word for word in title if relevance.present(wanted, word)]) / (len(title) or 1)
+        # A question that compares two ideas names each of them completely but covers neither alone.
+        if score < (MINIMUM_RELEVANCE if focus < 1 else 0.4):
+            continue
+        item["_retrieval_score"] = round(score, 4)
+        ranked.append((score + 0.4 * focus + (0.1 if item["subject"] == preferred else 0), item))
     ranked.sort(key=lambda pair: (-pair[0], pair[1]["title"]))
-    return [item for _, item in ranked[:max(1, min(limit, 8))]]
+    return [item for score, item in ranked[:max(1, min(limit, 8))] if score >= ranked[0][0] * 0.7]
 
 
 def reading_links(materials: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, str]]:
@@ -293,9 +264,15 @@ def reading_links(materials: List[Dict[str, Any]], limit: int = 5) -> List[Dict[
     return result
 
 
+def _web_score(wanted: List[str], title: str, excerpt: str) -> float:
+    return round(relevance.covered({term: 1.0 for term in wanted}, title + " " + excerpt), 4)
+
+
 def web_references(question: str, limit: int = 3) -> List[Dict[str, Any]]:
-    """Fetch brief Wikipedia extracts as a fallback and cache them for one day."""
-    terms = {word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", question.casefold())}
+    """Fetch relevant Wikipedia extracts as a fallback and cache them for one day. Only the question's key words are sent."""
+    wanted = relevance.terms(question)[:8]
+    if not wanted:
+        return []
     now = int(time.time())
     with db() as connection:
         connection.execute("DELETE FROM training_temp WHERE expires_at <= ?", (now,))
@@ -304,17 +281,16 @@ def web_references(question: str, limit: int = 3) -> List[Dict[str, Any]]:
         )]
     ranked = []
     for item in cached:
-        words = set(item["keywords"].casefold().split()) | set(item["title"].casefold().split())
-        score = len(terms & words)
-        if score:
+        score = _web_score(wanted, item["title"], item["excerpt"])
+        if score >= MINIMUM_RELEVANCE:
             ranked.append((score, item))
     ranked.sort(key=lambda row: (-row[0], row[1]["title"]))
-    if ranked and ranked[0][0] >= min(2, max(1, len(terms))):
+    if ranked:
         return [{"id": row["id"], "title": row["title"], "subject": row["subject"], "summary": row["excerpt"],
                  "explanation": row["excerpt"], "source_url": row["source_url"], "topic": row["title"],
                  "_retrieval_score": score, "_web_reference": True} for score, row in ranked[:max(1, min(limit, 3))]]
 
-    query = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": question[:240],
+    query = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": " ".join(wanted),
                                     "gsrlimit": max(1, min(limit, 3)), "prop": "extracts|info", "inprop": "url",
                                     "exintro": 1, "explaintext": 1, "exchars": 1100, "format": "json"})
     request = urllib.request.Request("https://en.wikipedia.org/w/api.php?" + query,
@@ -330,12 +306,15 @@ def web_references(question: str, limit: int = 3) -> List[Dict[str, Any]]:
             url = str(page.get("fullurl", "")).strip()
             if not title or not excerpt or not url.startswith("https://en.wikipedia.org/"):
                 continue
+            score = _web_score(wanted, title, excerpt)
+            if score < MINIMUM_RELEVANCE:
+                continue
             page_terms = {word for word in re.findall(r"[a-zA-Z][a-zA-Z0-9-]{2,}", (title + " " + excerpt).casefold())}
             key = str(uuid.uuid4())
             connection.execute("INSERT INTO training_temp(id,title,subject,excerpt,source_url,keywords,expires_at) VALUES(?,?,?,?,?,?,?)",
                                (key, title, "Science", excerpt, url, " ".join(sorted(page_terms)), now + 86400))
             output.append({"id": key, "title": title, "subject": "Science", "summary": excerpt, "explanation": excerpt,
-                           "source_url": url, "topic": title, "_retrieval_score": 1, "_web_reference": True})
+                           "source_url": url, "topic": title, "_retrieval_score": score, "_web_reference": True})
     return output
 
 
