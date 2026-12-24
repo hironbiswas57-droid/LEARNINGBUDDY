@@ -333,27 +333,30 @@ Quiz attempts use `assessments`, `questions`, `quiz_attempts`, and `quiz_respons
 
 ## 16. Frontend layout and screen map
 
-The public landing page at `/` remains the original static experience and its assets are preserved. `/workspace` mounts the React 18/Vite application; Tailwind provides utility classes and the authored stylesheet supplies the editorial component system. The React workspace retains the existing artwork (`mind-garden`, `hero-wide`, `astronaut-generated`, and `collective-thinking`) and pointer-position spotlight/tilt, while respecting `prefers-reduced-motion`.
+The look comes from a school exercise book: cool ruled paper, blue-black ink, a pink margin, and coloured covers. Each part of the workspace has a cover colour, and the current page is marked in highlighter yellow. Headings use Gabarito and text uses Atkinson Hyperlegible Next. Both fonts are served by the app. Colours and spacing are defined once, at the top of `frontend/src/styles/base.css`.
 
-| View | Desktop composition | Mobile behavior | Main state and action |
-|---|---|---|---|
-| Overview | Sidebar, weekly stat row, illustrated learning hero, active courses and Curiosity entry | Sidebar becomes a slide-in drawer; stats become two columns | Continue a lesson, start a curiosity question, open study tools |
-| My learning | Course cards and lesson panel with progress | One-column course cards and inline lesson list | Enroll, complete lesson, refresh progress |
-| Curiosity | Warm illustrated banner, three bright sub-tabs, research cards, solution deck, chat | Tabs wrap; discovery cards and chat stack | Read/save source, ask, submit helpful feedback, post to eligible room |
-| Answer library | Search/filter, verification label, full structured solution and citations | Filters stack; answer details remain expandable | Search, inspect evidence, vote helpful/needs work |
-| Guides & labs | Guide cards and experiment deck; guided-lab dialog | Cards stack; dialog scrolls within viewport | Read strategy, record prediction/observations/conclusion |
-| PDF Vault | Upload/shelf beside response notebook and insight summary | Shelf then response panel | Upload, select PDF, save response, inspect recurring terms |
-| Study tools | Source/topic editor, retained artwork, bright five-tab bar, generation board, saved artifacts | Generation tabs wrap, artwork and board stack | Build/switch view, flip cards, run focus timer, save artifact |
-| Assessments | Quiz cards, question form, result/explanations | Full-width question flow | Submit answers and review explanations |
-| Communities | Group cards, joined discussion composer and feed | Feed follows group selection | Join, post, inspect community discussions |
-| Live sessions | Host form and upcoming room list, then in-page WebRTC room dialog | Room video, controls, admission, notes, transcript stack for narrow screens | Schedule, request entry, accept/decline, join, camera/mic/screen-share controls, private notes, consent-gated transcript capture/export |
-| AI study buddy | Tutor chat beside hint starters | Chat and starters stack | Ask, receive answer and verification status |
+| Area | Screens |
+|---|---|
+| Learn (blue) | `/`, `/courses`, `/courses/:id`, `/tutor/:id`, `/answers`, `/curiosity/:tab` |
+| Practise (green) | `/focus`, `/quizzes/:id`, `/labs/:tab`, `/labs/experiments/:id`, `/study-views`, `/notes/:id`, `/career/:id` |
+| Together (plum) | `/communities/:id`, `/communities/:id/chat`, `/communities/:id/messages/:person`, `/rooms/:id` |
+| You (slate) | `/goals`, `/account`, `/notifications`, `/feedback`, `/journeys`, `/staff/…` |
 
-Visual system: warm off-white reading surfaces, deep green ink, blue learning canvases, and controlled yellow/red accent cards. The five generator tabs use distinct blue, coral, yellow, teal, and violet backgrounds. Use Manrope for display text and DM Sans for interface/body copy; all actions have visible focus states, labeled inputs, and reduced-motion fallbacks. Pointer motion is decorative and never carries information.
+Addresses are under `/workspace`. Links from before screens had addresses, such as `/workspace?section=pdfs`, still work.
 
-## 17. React/Tailwind implementation and API boundary
+On a phone, a bar at the bottom holds the four most used screens and a menu with the rest. Every screen is checked for accessibility (WCAG 2.2 AA rules in axe) and sideways scrolling at 375 and 1280 pixels. Automated checks find only some problems, so test new screens with a keyboard and a screen reader too.
 
-The frontend source is in `frontend/src/main.jsx`, `frontend/src/api.js`, and `frontend/src/styles.css`. `npm run build --prefix frontend` writes the deployable same-origin bundle to `static/react-build/`; `/workspace` loads that bundle. The Python API remains the only runtime application server. The current Render build installs Python requirements and compiles the Python package; the generated frontend bundle is checked in so Render does not need a Node runtime. Rebuild the bundle whenever frontend source changes.
+## 17. Frontend code
+
+`frontend/` is React and TypeScript, built with Vite.
+
+- `src/app/`: routes, page frame, and the signed-in person. Each screen's code loads when it is first opened.
+- `src/features/`: one file per screen or group of screens.
+- `src/components/`: shared parts, such as dialogs, chat, and reporting.
+- `src/api/`: every request. `schema.d.ts` is generated from the server. TanStack Query keeps loaded data and reloads what a change affects.
+- `src/lib/call.ts`: video calls. Either side can change the call at any time, and each connection has its own id, so messages for an old connection are ignored after a reload.
+
+The server returns the same page for every `/workspace` address. Built files have a new name whenever they change, so browsers keep them for a year, and the page itself is always checked for a new version. `static/learnmate-sw.js` stores the page and the files it used, for offline use.
 
 ## Imported academic science datasets
 

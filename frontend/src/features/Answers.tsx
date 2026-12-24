@@ -1,0 +1,44 @@
+import { useSearchParams } from 'react-router';
+import { patch, post } from '../api/client';
+import { useAction, useData, useDebounced } from '../api/queries';
+import { useSession } from '../app/session';
+import { notify } from '../lib/notify';
+import { Checked, Cover, Empty, External, Field, Loaded, Panel } from '../components/ui';
+import { count, query } from '../lib/format';
+
+const PATH = '/curation/answers';
+export default function Answers() {
+  const [filters, setFilters] = useSearchParams();
+  const q = filters.get('q') || '';
+  const subject = filters.get('subject') || '';
+  const change = (name: string) => event => setFilters(now => { const next = new URLSearchParams(now); if (event.target.value) next.set(name, event.target.value); else next.delete(name); return next; }, { replace: true });
+  const everything = useData<any[]>(PATH);
+  const subjects = [...new Set((everything.data || []).map(item => item.subject))].sort();
+  const search = query({ q: useDebounced(q), subject });
+  const answers = useData<any[]>(search ? `${PATH}?${search}` : PATH);
+  return <><Cover title="Answer library">Worked explanations with their sources. The best-checked ones come first.</Cover>
+    <div className="filters"><Field label="Search"><input type="search" value={q} onChange={change('q')} placeholder="A topic or a question" /></Field><Field label="Subject"><select value={subject} onChange={change('subject')}><option value="">Every subject</option>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field></div>
+    <Panel><Loaded<any[]> from={answers} empty={<Empty title="No answers match">Try a shorter search, or ask the study assistant instead.</Empty>}>{list => <div className="rows">{list.map(item => <Entry key={item.id} item={item} />)}</div>}</Loaded></Panel>
+  </>;
+}
+
+function Entry({ item }: { item: any }) {
+  const { user } = useSession();
+  const vote = useAction((value: 1 | -1) => post(`${PATH}/${item.id}/feedback`, { vote: value }), { done: 'Thank you. Reviewers can see your vote.', refresh: [PATH] });
+  const verify = useAction((status: string) => patch(`/admin/answers/${item.id}/verification`, { status }), { done: 'Check status saved.', refresh: [PATH] });
+  const say = (value: 1 | -1) => user ? vote.run(value) : notify('Sign in to vote on answers.', 'problem');
+  return <article className="stack tight">
+    <div className="row"><span className="tag">{item.subject}</span><Checked status={item.verification_status} /></div>
+    <h2>{item.question}</h2><p className="prose">{item.restatement}</p>
+    <details className="disclosure"><summary>Read the full explanation</summary><div className="stack prose">
+      {[...item.prerequisites, ...item.assumptions].length > 0 && <div><h3>It helps to know</h3><ul className="bullets">{[...item.prerequisites, ...item.assumptions].map(text => <li key={text}>{text}</li>)}</ul></div>}
+      <ol className="steps">{item.steps.map(step => <li key={step}>{step}</li>)}</ol>
+      <p className="quote"><strong>{item.final_takeaway}</strong></p>
+      {item.pitfalls.length > 0 && <div><h3>Easy mistakes</h3><ul className="bullets">{item.pitfalls.map(text => <li key={text}>{text}</li>)}</ul></div>}
+      <div><h3>Sources</h3><ul className="bullets">{item.sources.map(source => <li key={source.url}><External href={source.url}>{source.label}</External></li>)}</ul></div>
+    </div></details>
+    <div className="row"><span className="muted">Did this help?</span><button type="button" className="button quiet small" aria-pressed={item.my_vote === 1} disabled={vote.busy} onClick={() => say(1)}>Yes ({item.helpful_count})</button><button type="button" className="button quiet small" aria-pressed={item.my_vote === -1} disabled={vote.busy} onClick={() => say(-1)}>Needs work ({item.needs_work_count})</button>
+      {user?.role === 'ADMIN' && <label className="row">Check status <select style={{ width: 'auto' }} value={item.verification_status} disabled={verify.busy} onChange={event => verify.run(event.target.value)}><option value="unverified">Not checked</option><option value="ai_reviewed">Checked by AI</option><option value="community_verified">Checked by the community</option><option value="expert_verified">Checked by an expert</option></select></label>}
+    </div><p className="hidden-text">{count(item.helpful_count, 'person', 'people')} found this helpful.</p>
+  </article>;
+}

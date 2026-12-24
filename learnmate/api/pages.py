@@ -13,20 +13,27 @@ from ..services.errors import ServiceError
 from .core import API_PREFIX, data, error
 
 STATIC = ROOT / "static"
+WORKSPACE = STATIC / "react-build" / "index.html"
 PAGES = {
     "/": ROOT / "index.html", "/index.html": ROOT / "index.html",
-    "/workspace": STATIC / "index.html", "/workspace/": STATIC / "index.html",
     "/docs": STATIC / "docs.html", "/architecture": ROOT / "docs" / "architecture.md",
     "/research": ROOT / "docs" / "research" / "index.html", "/research/": ROOT / "docs" / "research" / "index.html",
 }
 FOLDERS = (("/research/", ROOT / "docs" / "research"), ("/data/", ROOT / "data"), ("/assets/", ROOT / "assets"), ("/", STATIC))
-CONTENT_TYPES = {".md": "text/markdown; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8"}
+# Set here because Windows takes types from its registry, which may call scripts plain text. Browsers refuse to run those.
+CONTENT_TYPES = {
+    ".md": "text/markdown; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8",
+    ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4",
+}
 CONTENT_SECURITY_POLICY = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self' https://*.vapi.ai wss://*.vapi.ai; font-src 'self' data: https://fonts.gstatic.com"
 
 webhooks = APIRouter()
 
 
 def _find(path: str):
+    if path == "/workspace" or path.startswith("/workspace/"):
+        return WORKSPACE  # The workspace reads the rest of the address itself.
     if path in PAGES:
         return PAGES[path]
     prefix, folder = next((prefix, folder) for prefix, folder in FOLDERS if path.startswith(prefix))
@@ -38,6 +45,11 @@ def _find(path: str):
     if root not in target.parents or (prefix == "/data/" and target.suffix.lower() != ".json"):
         return None
     return target
+
+
+def _caching(path: str) -> str:
+    """Built files have a new name whenever they change, so they never need checking again."""
+    return "public, max-age=31536000, immutable" if path.startswith("/react-build/assets/") else "no-cache"
 
 
 async def fallback(scope, receive, send):
@@ -53,10 +65,10 @@ async def fallback(scope, receive, send):
     else:
         target = _find(path)
         if target is None or not target.is_file():
-            response = error(404, "not_found", "File not found.")
+            response = error(503, "not_built", "The workspace has not been built. Run: npm run build --prefix frontend") if target == WORKSPACE else error(404, "not_found", "File not found.")
         else:
             content_type = CONTENT_TYPES.get(target.suffix) or mimetypes.guess_type(str(target))[0] or "application/octet-stream"
-            response = FileResponse(target, media_type=content_type, headers={"Content-Security-Policy": CONTENT_SECURITY_POLICY})
+            response = FileResponse(target, media_type=content_type, headers={"Content-Security-Policy": CONTENT_SECURITY_POLICY, "Cache-Control": _caching(path)})
     await response(scope, receive, send)
 
 

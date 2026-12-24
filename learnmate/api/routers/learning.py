@@ -88,6 +88,11 @@ def change_goal(user: Learner, goal_id: str, body: GoalChange):
     return data(learning.update_goal(user["id"], goal_id, body.completed))
 
 
+@router.delete("/goals/{goal_id}")
+def delete_goal(user: Learner, goal_id: str):
+    return data(learning.delete_goal(user["id"], goal_id))
+
+
 @router.post("/focus/sessions")
 def start_focus(user: Learner, body: NewFocus):
     return data(learning.start_focus(user["id"], body.sent()), 201)

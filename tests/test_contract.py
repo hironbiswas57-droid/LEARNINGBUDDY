@@ -150,6 +150,9 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/goals", self.ann)
         self.step("PATCH", "/goals/{id}", self.ann, {"completed": True}, id=goal["id"])
         self.step("DELETE", "/goals")
+        extra = self.call("POST", "/goals", self.ann, {"title": "Extra"})[1]["id"]
+        self.assertEqual(self.call("DELETE", "/goals/" + extra, self.bob)[0], 404)
+        self.step("DELETE", "/goals/{id}", self.ann, id=extra)
         focus = self.step("POST", "/focus/sessions", self.ann, {"planned_minutes": 25})
         self.step("PATCH", "/focus/sessions/{id}", self.ann, {"state": "paused"}, id=focus["id"])
         self.step("GET", "/analytics/overview", self.ann)
@@ -160,6 +163,10 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/ai/tutor/messages/{id}/subject-feedback", self.ann, {"helpful": True}, id=message)
         self.step("POST", "/ai/tutor/messages/{id}/quality-feedback", self.ann, {"issue": next(iter(stem_guide.ISSUES))}, id=message)
         self.step("GET", "/ai/tutor/conversations/{id}/retrievals", self.ann, id=conversation)
+        self.step("GET", "/ai/tutor/conversations", self.ann)
+        self.step("GET", "/ai/tutor/conversations/{id}/messages", self.ann, id=conversation)
+        extra = self.call("POST", "/ai/tutor/messages", self.ann, {"message": "What is a leaf?"})[1]["conversation_id"]
+        self.step("DELETE", "/ai/tutor/conversations/{id}", self.ann, id=extra)
         document = self.step("POST", "/documents", self.ann, {"title": "Plants", "subject": "Biology", "tags": ["leaf"], "contribute_for_refinement": True, "rights_confirmed": True}, content=make_pdf(NOTES))
         self.step("GET", "/documents", self.ann)
         self.step("POST", "/documents/{id}/responses", self.ann, {"prompt": "What stores energy?", "response": "Glucose stores the energy.", "page_number": 1, "contribute_for_refinement": True}, id=document["id"])

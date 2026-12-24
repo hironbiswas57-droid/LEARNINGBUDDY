@@ -152,6 +152,20 @@ class TutorTests(ApiTestCase):
         self.assertEqual(self.ask(person, "Why is the sky blue?")[0], 201)
         self.assertEqual(self.saved(person), (1, 2))
 
+    def test_saved_conversations_belong_to_one_person(self):
+        person, other = self.person(), self.person()
+        first = self.ask(person, "What is gravity?")[1]["conversation_id"]
+        second = self.ask(person, "What is an atom?")[1]["conversation_id"]
+        self.ask(person, "And a proton?", second)
+        listed = self.call("GET", "/ai/tutor/conversations", person)[1]
+        self.assertEqual({(row["id"], row["title"], row["message_count"]) for row in listed}, {(first, "What is gravity?", 2), (second, "What is an atom?", 4)})
+        self.assertEqual([row["role"] for row in self.call("GET", "/ai/tutor/conversations/%s/messages" % second, person)[1]], ["user", "assistant"] * 2)
+        self.assertEqual(self.call("GET", "/ai/tutor/conversations", other)[1], [])
+        for method, path in (("GET", "/ai/tutor/conversations/%s/messages"), ("DELETE", "/ai/tutor/conversations/%s")):
+            self.assertEqual(self.call(method, path % second, other)[0], 404)
+        self.assertEqual(self.call("DELETE", "/ai/tutor/conversations/%s" % second, person)[0], 200)
+        self.assertEqual(self.saved(person), (1, 2))
+
     def test_messages_keep_their_order(self):
         person = self.person()
         conversation = None

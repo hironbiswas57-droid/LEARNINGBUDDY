@@ -4,8 +4,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build \
-    && test -s /build/static/react-build/learnmate.js \
-    && test -s /build/static/react-build/learnmate.css
+    && test -s /build/static/react-build/index.html
 
 FROM python:3.11-slim AS app
 ENV PYTHONDONTWRITEBYTECODE=1 \

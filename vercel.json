@@ -1,12 +1,27 @@
 {
   "version": 2,
-  "installCommand": "npm install --prefix frontend",
+  "installCommand": "npm ci --prefix frontend",
   "buildCommand": "npm run build --prefix frontend && node scripts/build-vercel.mjs",
   "outputDirectory": "vercel-output",
   "rewrites": [
     {
       "source": "/api/:path*",
       "destination": "https://learnmate-ai-fullstack.onrender.com/api/:path*"
+    },
+    {
+      "source": "/workspace/:path*",
+      "destination": "/workspace/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/react-build/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }
