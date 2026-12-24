@@ -342,9 +342,14 @@ class LiveRoomTests(ApiTestCase):
 
 
 class StartupTests(ApiTestCase):
+    # With the Firestore emulator, the second start also restores from storage.
+    overrides = {"firestore_namespace": "startup-" + uuid.uuid4().hex[:8]}
+
     def test_app_starts_twice_with_its_library(self):
-        app.prepare()
-        app.prepare()
+        for _ in range(2):
+            app.prepare()
+            if database.replica:
+                database.replica.stop()
         self.assertTrue(self.ok("GET", "/learning/resources?q=energy"))
         self.assertTrue(all(item for item in self.ok("GET", "/learning/dataset-status")))
         answer = self.ok("POST", "/ai/tutor/messages", self.person(), {"message": "Solve x + 2 = 5", "subject": "Mathematics"})
