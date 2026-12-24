@@ -100,8 +100,8 @@ class ContractTests(ApiTestCase):
         self.other_responses()
         known = {re.sub(r"{\w+}", "{}", key) for key in self.seen}
         routes = {"%s %s" % (method.upper(), re.sub(r"{\w+}", "{}", path.removeprefix("/api/v1"))) for path, methods in app.build_app().openapi()["paths"].items() for method in methods}
-        # These do not return JSON. test_accounts and test_events cover them.
-        self.assertEqual(sorted(routes - known), ["GET /documents/{}/file", "GET /events"], "routes without a recorded contract")
+        # These do not return JSON. test_accounts, test_events, and test_ai cover them.
+        self.assertEqual(sorted(routes - known), ["GET /documents/{}/file", "GET /events", "POST /ai/tutor/messages/stream"], "routes without a recorded contract")
         self.assertNotIn("rate_limited", json.dumps(self.seen))
         if os.getenv("UPDATE_CONTRACT"):
             RECORD.parent.mkdir(exist_ok=True)
@@ -174,6 +174,7 @@ class ContractTests(ApiTestCase):
         self.step("PATCH", "/admin/ai-training/examples/{id}", self.admin, {"decision": "approve"}, denied=self.bob, id=example)
         self.step("GET", "/admin/ai-training/export", self.admin, denied=self.bob)
         self.step("GET", "/admin/ai-training/subject-feedback", self.admin, denied=self.bob)
+        self.step("GET", "/admin/ai-usage", self.admin, denied=self.bob)
         self.step("DELETE", "/ai/training/contributions/{id}", self.ann, id=contribution)
 
     def library_and_quizzes(self):

@@ -116,6 +116,7 @@
       "role": "string"
      },
      "achievements": [],
+     "ai_questions_by_day": [],
      "answer_votes": [],
      "article_activity": [],
      "blocked_people": [],
@@ -343,6 +344,26 @@
     "meta": {
      "next_cursor": "null"
     }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/ai-usage": {
+  "allowed": {
+   "body": {
+    "data": []
    },
    "status": 200
   },
@@ -2209,17 +2230,22 @@
     "data": {
      "answer": "string",
      "conversation_id": "string",
+     "grounding": {
+      "message": "string",
+      "status": "string"
+     },
      "message_id": "string",
      "private_sources": [],
-     "reading_links": [
+     "reading_links": [],
+     "retrieval_id": "string",
+     "sources": [
       {
-       "label": "string",
+       "cited": "boolean",
        "ref": "string",
        "subject": "string",
-       "url": "string"
+       "title": "string"
       }
      ],
-     "retrieval_id": "string",
      "subject_plan": {
       "biology_first": "boolean",
       "hierarchy": [
@@ -2804,7 +2830,15 @@
      "conversation_id": "string",
      "id": "string",
      "question": "string",
-     "reading_links": [],
+     "reading_links": [
+      {
+       "cited": "boolean",
+       "label": "string",
+       "ref": "string",
+       "subject": "string",
+       "url": "string"
+      }
+     ],
      "solution_deck": {
       "explanation": "string",
       "start_here": "string",
@@ -2813,13 +2847,21 @@
      },
      "subject_plan": {
       "biology_first": "boolean",
-      "hierarchy": [],
+      "hierarchy": [
+       {
+        "rank": "number",
+        "role": "string",
+        "subject": "string"
+       }
+      ],
       "omit_unrelated_subjects": "boolean",
       "omitted_subjects": [
        "string"
       ],
       "primary_subject": "string",
-      "subject_order": []
+      "subject_order": [
+       "string"
+      ]
      },
      "verification": {
       "reason": "string",
@@ -2861,7 +2903,15 @@
      "conversation_id": "string",
      "id": "string",
      "question": "string",
-     "reading_links": [],
+     "reading_links": [
+      {
+       "cited": "boolean",
+       "label": "string",
+       "ref": "string",
+       "subject": "string",
+       "url": "string"
+      }
+     ],
      "solution_deck": {
       "explanation": "string",
       "start_here": "string",
@@ -2870,13 +2920,21 @@
      },
      "subject_plan": {
       "biology_first": "boolean",
-      "hierarchy": [],
+      "hierarchy": [
+       {
+        "rank": "number",
+        "role": "string",
+        "subject": "string"
+       }
+      ],
       "omit_unrelated_subjects": "boolean",
       "omitted_subjects": [
        "string"
       ],
       "primary_subject": "string",
-      "subject_order": []
+      "subject_order": [
+       "string"
+      ]
      },
      "verification": {
       "reason": "string",
@@ -3139,6 +3197,7 @@
     "data": {
      "assessment_type": "string",
      "id": "string",
+     "method": "string",
      "question_count": "number",
      "title": "string",
      "verification_status": "string"
@@ -3161,9 +3220,13 @@
      "correct": "number",
      "review": [
       {
+       "answer": "string",
        "correct": "boolean",
        "explanation": "string",
-       "question_id": "string"
+       "prompt": "string",
+       "question_id": "string",
+       "response": "string",
+       "source_quote": "string"
       }
      ],
      "score": "number",
@@ -3179,9 +3242,13 @@
      "correct": "number",
      "review": [
       {
+       "answer": "string",
        "correct": "boolean",
        "explanation": "string",
-       "question_id": "string"
+       "prompt": "string",
+       "question_id": "string",
+       "response": "string",
+       "source_quote": "string"
       }
      ],
      "score": "number",

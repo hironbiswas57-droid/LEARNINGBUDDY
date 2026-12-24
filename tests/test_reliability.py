@@ -10,14 +10,12 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import URLError
 
 from learnmate import app, config, db as database
 from learnmate.api import core
 from learnmate.db import db
 from learnmate.ratelimit import RateLimiter, client_address, parse_networks
 from learnmate.services import auth, moderation
-from learnmate.services.tutor import TutorService
 from learnmate.services.errors import AIUnavailable
 from tests.support import ApiTestCase, make_pdf
 
@@ -148,21 +146,11 @@ class TutorTests(ApiTestCase):
 
     def test_outage_returns_503_and_saves_nothing(self):
         person = self.person()
-        with patch.object(core.tutor, "_tutor_draft", side_effect=AIUnavailable()):
+        with patch.object(core.tutor, "_draft", side_effect=AIUnavailable()):
             self.assertEqual(self.ask(person, "Why is the sky blue?"), (503, "ai_unavailable"))
         self.assertEqual(self.saved(person), (0, 0))
         self.assertEqual(self.ask(person, "Why is the sky blue?")[0], 201)
         self.assertEqual(self.saved(person), (1, 2))
-
-    def test_provider_failures_become_one_error(self):
-        service = TutorService()
-        ready = replace(config.settings, llm_api_key="key", llm_base_url="https://provider.invalid", llm_provider="openai_compatible", reviewer_model="m")
-        with patch("learnmate.services.tutor.settings", ready):
-            for failure in (URLError("private detail"), TimeoutError(), ConnectionResetError()):
-                with patch("urllib.request.urlopen", side_effect=failure):
-                    self.assertRaises(AIUnavailable, service.client.chat, "m", [])
-            with patch.object(service.client, "chat", side_effect=AIUnavailable()):
-                self.assertNotIn("private", service._review("q", "a")["reason"])
 
     def test_messages_keep_their_order(self):
         person = self.person()

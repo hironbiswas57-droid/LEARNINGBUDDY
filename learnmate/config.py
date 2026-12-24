@@ -31,6 +31,7 @@ def _load_local_env() -> None:
 DEFAULT_JWT_SECRET = "local-development-only-change-me"
 ENVIRONMENTS = ("development", "test", "staging", "production")
 _CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+_CLOUDFLARE_FALLBACK = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
 
 
 class SettingsError(RuntimeError):
@@ -50,6 +51,9 @@ class Settings:
     llm_api_key: str
     llm_model: str
     reviewer_model: str
+    llm_fallback_model: str
+    ai_timeout_seconds: int
+    ai_questions_per_day: int
     llm_base_url: str
     request_rate_per_minute: int
     trusted_proxies: str
@@ -140,6 +144,8 @@ def load(env: Mapping[str, str]) -> Settings:
         access_token_minutes=number("JWT_ACCESS_EXPIRY_MINUTES", 20, 1, 1440), refresh_token_days=number("JWT_REFRESH_EXPIRY_DAYS", 14, 1, 365),
         llm_provider=provider, llm_api_key=(text("CLOUDFLARE_API_TOKEN") or text("Learnmate_AI_API_key")) if cloudflare else own_key,
         llm_model=model, reviewer_model=text("REVIEWER_MODEL", model), llm_base_url=base_url,
+        llm_fallback_model=text("LLM_FALLBACK_MODEL", _CLOUDFLARE_FALLBACK if cloudflare else ""),
+        ai_timeout_seconds=number("AI_TIMEOUT_SECONDS", 50, 5, 300), ai_questions_per_day=number("AI_QUESTIONS_PER_DAY", 20, 1, 100_000),
         request_rate_per_minute=number("REQUEST_RATE_PER_MINUTE", 120, 1, 100_000), trusted_proxies=trusted_proxies,
         bootstrap_admin_email=admin_email, bootstrap_admin_password=admin_password,
         webrtc_turn_url=url("WEBRTC_TURN_URL", schemes="turns?"), webrtc_turn_shared_secret=text("WEBRTC_TURN_SHARED_SECRET"),

@@ -8,5 +8,6 @@ class ServiceError(Exception):
 
 
 class AIUnavailable(ServiceError):
-    def __init__(self) -> None:
-        super().__init__("ai_unavailable", "The study assistant is unavailable right now. Your question was not saved, so you can safely try again.", 503)
+    def __init__(self, busy: bool = False) -> None:
+        reason = "The study assistant is busy or has reached today's free limit." if busy else "The study assistant is unavailable right now."
+        super().__init__("ai_unavailable", reason + " Your question was not saved, so you can safely try again later.", 503)

@@ -23,6 +23,7 @@ OWNED = (
     ("curiosity_room_messages", "curiosity_room_messages", "user_id"), ("article_activity", "research_article_events", "user_id"), ("answer_votes", "answer_feedback", "user_id"),
     ("documents", "learning_documents", "user_id"), ("document_notes", "document_responses", "user_id"), ("shared_material", "ai_training_contributions", "user_id"),
     ("study_views", "generated_artifacts", "user_id"), ("quizzes", "assessments", "created_by"), ("quiz_attempts", "quiz_attempts", "user_id"), ("lab_runs", "lab_runs", "user_id"),
+    ("ai_questions_by_day", "ai_usage_people", "user_id"),
     ("career_attempts", "career_simulation_attempts", "user_id"), ("career_badges", "career_credentials", "user_id"),
     ("communities", "community_memberships", "user_id"), ("posts", "discussions", "user_id"), ("comments", "community_post_comments", "user_id"),
     ("chat_messages", "community_chat_messages", "sender_id"), ("direct_messages_sent", "community_direct_messages", "sender_id"), ("community_files", "community_files", "uploader_id"),

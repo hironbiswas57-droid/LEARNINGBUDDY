@@ -1,11 +1,18 @@
 """Tutor conversations, answer feedback, and the review of contributed study material."""
 
-from fastapi import APIRouter
+import json
+import logging
+from typing import Any, Dict, Iterator, Tuple
 
-from ...services import science, stem_guide, training
-from ..core import Admin, Body, Flag, Learner, Paging, data, tutor
+from fastapi import APIRouter
+from starlette.responses import StreamingResponse
+
+from ...services import ai_usage, science, stem_guide, training
+from ...services.errors import ServiceError
+from ..core import Admin, Body, Flag, Learner, Paging, data, limit, tutor
 
 router = APIRouter(tags=["tutor"])
+log = logging.getLogger(__name__)
 
 
 class Question(Body):
@@ -31,7 +38,33 @@ class Review(Body):
 
 @router.post("/ai/tutor/messages")
 def ask(user: Learner, body: Question):
+    limit("tutor:" + user["id"], 12)
     return data(tutor.reply(user, body.message, body.conversation_id or None, body.subject, use_my_documents=body.use_my_documents), 201)
+
+
+def _as_events(first: Tuple[str, Dict[str, Any]], rest: Iterator[Tuple[str, Dict[str, Any]]]) -> Iterator[str]:
+    kind, value = first
+    try:
+        while True:
+            yield "event: %s\ndata: %s\n\n" % (kind, json.dumps(value))
+            kind, value = next(rest)
+    except StopIteration:
+        return
+    except ServiceError as exc:
+        yield "event: error\ndata: %s\n\n" % json.dumps({"code": exc.code, "message": exc.message})
+    except Exception as exc:
+        log.error("A tutor stream failed (%s).", type(exc).__name__)
+        yield "event: error\ndata: %s\n\n" % json.dumps({"code": "internal_error", "message": "Something went wrong. Please try again."})
+    finally:
+        rest.close()
+
+
+@router.post("/ai/tutor/messages/stream")
+def ask_and_follow(user: Learner, body: Question):
+    """The same as asking, but sends `start`, `text`, `checking`, and `done` events while the answer is prepared."""
+    limit("tutor:" + user["id"], 12)
+    events = tutor.answer(user, body.message, body.conversation_id or None, body.subject, use_my_documents=body.use_my_documents, stream=True)
+    return StreamingResponse(_as_events(next(events), events), media_type="text/event-stream", headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})
 
 
 @router.post("/ai/tutor/messages/{message_id}/subject-feedback")
@@ -92,3 +125,9 @@ def export_examples(_admin: Admin):
 @router.get("/admin/ai-training/subject-feedback")
 def subject_feedback_queue(_admin: Admin, page: Paging):
     return data(training.subject_feedback_queue(page))
+
+
+@router.get("/admin/ai-usage")
+def usage(_admin: Admin):
+    """Daily totals of calls, failures, tokens, and response times. Nothing about who asked or what."""
+    return data(ai_usage.report())

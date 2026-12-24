@@ -183,7 +183,7 @@ The public landing page at `/` is retained. The React workspace and Python API a
 - Subject strategy guides, safe guided experiments with saved learner observations, age-eligible communities and discussions, and study-session listings with attendance records.
 - Private PDF Vault with text extraction through `pypdf`, stored response notes, and recurring-keyword insights. PDF uploads are limited to 8 MB and 250 pages.
 - Five interactive study views: mind maps, flashcards, summary notes, knowledge graphs, and a focus helper. Learner-provided material is transformed in the browser and saved as an unverified artifact.
-- Seeded assessments plus a source-order draft quiz generator built from a learner's own notes. This generator is extractive and deterministic; it does not claim AI question quality.
+- Seeded assessments, plus quizzes made from a learner's own notes. Every question is tied to a line in the notes. See [how answers and quizzes are made and measured](docs/ai-quality.md).
 
 Live sessions now include small browser WebRTC rooms, host accept/decline controls, single-host and multi-host layouts, private session notes, and consent-gated transcript capture. Peer connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Teacher/tutor discovery, booking, payments, and real-time community sockets remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
 
@@ -266,7 +266,7 @@ The K–12 mathematics examples are indexed as unverified reference passages for
 
 The [STEM teaching guide](docs/stem-teaching-guide.md) uses structural patterns from the tutoring examples and recurring answer feedback to tailor explanations.
 
-For Cloudflare Workers AI, set `LLM_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `LLM_MODEL` in the deployment environment. `REVIEWER_MODEL` can select a separate reviewer and defaults to `LLM_MODEL`. Other OpenAI-compatible providers remain supported through `LLM_BASE_URL` and `LLM_API_KEY`. Unreviewed reference material remains labeled unverified.
+For Cloudflare Workers AI, set `LLM_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `LLM_MODEL` in the deployment environment. `REVIEWER_MODEL` can select a separate reviewer and defaults to `LLM_MODEL`. Other OpenAI-compatible providers remain supported through `LLM_BASE_URL` and `LLM_API_KEY`. Unreviewed reference material remains labeled unverified. [AI limits and failures](docs/ai-quality.md#limits-and-failures) explains the daily allowance, time limit, and fallback model.
 
 Curiosity questions and generated replies are retained in the learner's account. When an external compatible model is configured, the question is sent to that provider to generate a response. Reading and answer-feedback suggestions are off by default and can be enabled in the Curiosity section; the resulting topic summaries use only that learner's own article activity and do not update model weights or train a shared model. Curiosity rooms are restricted to teen accounts and posts are visible to signed-in teens. Avoid sharing identifying or sensitive information.
 
