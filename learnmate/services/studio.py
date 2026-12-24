@@ -16,7 +16,8 @@ from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 from ..config import settings
 from ..db import db
-from . import integrations, training
+from . import integrations, policy, training
+from .validation import integer
 
 
 _ANSWERS = [
@@ -115,10 +116,19 @@ def vote_answer(user: Dict[str, Any], answer_id: str, vote: int, note: str = "")
             raise LookupError("Curated answer not found.")
         connection.execute("INSERT INTO answer_feedback(answer_id,user_id,vote,note) VALUES(?,?,?,?) ON CONFLICT(answer_id,user_id) DO UPDATE SET vote=excluded.vote,note=excluded.note,created_at=CURRENT_TIMESTAMP", (answer_id, user["id"], vote, str(note)[:500]))
         counts = connection.execute("SELECT SUM(CASE WHEN vote=1 THEN 1 ELSE 0 END) AS yes,SUM(CASE WHEN vote=-1 THEN 1 ELSE 0 END) AS no FROM answer_feedback WHERE answer_id=?", (answer_id,)).fetchone()
-        total = (counts["yes"] or 0) + (counts["no"] or 0)
-        status = "community_verified" if (counts["yes"] or 0) >= 3 and (counts["yes"] or 0) / max(total, 1) >= 0.8 else "ai_reviewed"
-        connection.execute("UPDATE curated_answers SET verification_status=CASE WHEN verification_status='expert_verified' THEN verification_status ELSE ? END WHERE id=?", (status, answer_id))
+        # Votes are a signal for reviewers. Only a reviewer changes the verification status.
+        status = connection.execute("SELECT verification_status FROM curated_answers WHERE id=?", (answer_id,)).fetchone()[0]
         return {"saved": True, "helpful_count": counts["yes"] or 0, "needs_work_count": counts["no"] or 0, "verification_status": status}
+
+
+def set_answer_verification(reviewer: Dict[str, Any], answer_id: str, status: str) -> Dict[str, Any]:
+    if status not in ("expert_verified", "community_verified", "ai_reviewed", "unverified"):
+        raise ValueError("Choose a listed verification status.")
+    with db() as connection:
+        if not connection.execute("UPDATE curated_answers SET verification_status=? WHERE id=?", (status, answer_id)).rowcount:
+            raise LookupError("Curated answer not found.")
+        connection.execute("INSERT INTO audit_logs(id,actor_id,action,resource_type,resource_id,detail) VALUES(?,?,'answer.verification_changed','curated_answer',?,?)", (str(uuid.uuid4()), reviewer["id"], answer_id, status))
+    return {"id": answer_id, "verification_status": status}
 
 
 def guides() -> List[Dict[str, Any]]:
@@ -146,7 +156,7 @@ def save_lab_run(user: Dict[str, Any], lab_id: str, data: Dict[str, Any]) -> Dic
 
 def _insights(text: str) -> Dict[str, Any]:
     words = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]{3,}", text)]
-    stop = {"that", "this", "with", "from", "have", "were", "they", "their", "because", "about", "there", "which", "would", "could", "should", "what", "when", "where", "into", "then", "than", "also", "some", "more", "most", "very", "your", "them", "will", "does", "each", "such", "like", "been", "were", "while", "after", "before", "these", "those"}
+    stop = {"that", "this", "with", "from", "have", "were", "they", "their", "because", "about", "there", "which", "would", "could", "should", "what", "when", "where", "into", "then", "than", "also", "some", "more", "most", "very", "your", "them", "will", "does", "each", "such", "like", "been", "while", "after", "before", "these", "those"}
     terms = [{"term": term, "count": count} for term, count in Counter(w for w in words if w not in stop).most_common(8)]
     return {"key_terms": terms, "word_count": len(words), "response_length": len(text), "review_hint": "Compare your explanation with the source evidence and note any claim you still want to check."}
 
@@ -157,12 +167,15 @@ def _extract_pdf(data: bytes) -> tuple:
     except ImportError as exc:
         raise RuntimeError("PDF extraction is unavailable until the pypdf dependency is installed.") from exc
     from io import BytesIO
-    reader = PdfReader(BytesIO(data), strict=False)
-    if len(reader.pages) > 250:
+    try:
+        reader = PdfReader(BytesIO(data), strict=False)
+        page_count = len(reader.pages)
+        pages = [page.extract_text() or "" for page in reader.pages] if page_count <= 250 else []
+    except Exception as exc:  # pypdf raises many unrelated types for damaged or locked files
+        raise ValueError("This PDF could not be read. It may be damaged or password protected.") from exc
+    if page_count > 250:
         raise ValueError("PDFs are limited to 250 pages.")
-    pages = [page.extract_text() or "" for page in reader.pages]
-    text = "\n\n".join(pages)[:150000]
-    return len(reader.pages), text
+    return page_count, "\n\n".join(pages)[:150000]
 
 
 def _document_chunks(text: str, chunk_words: int = 180, overlap_words: int = 32) -> List[str]:
@@ -282,6 +295,9 @@ def save_document_response(user: Dict[str, Any], document_id: str, data: Dict[st
     prompt = str(data.get("prompt", "")).strip()[:1000]
     if not response or len(response) > 5000:
         raise ValueError("A response of 1 to 5000 characters is required.")
+    page_number = data.get("page_number")
+    if page_number is not None:
+        page_number = integer(page_number, "Page number", 1, 250)
     response_id = str(uuid.uuid4())
     insight = _insights(response)
     with db() as connection:
@@ -291,7 +307,7 @@ def save_document_response(user: Dict[str, Any], document_id: str, data: Dict[st
         contribution = connection.execute("SELECT id,status FROM ai_training_contributions WHERE document_id=? AND user_id=?", (document_id, user["id"])).fetchone()
         if contribution and contribution["status"] != "revoked" and len(prompt) < 5:
             raise ValueError("Add the question your response answers before saving a refinement candidate.")
-        connection.execute("INSERT INTO document_responses(id,document_id,user_id,page_number,prompt,selected_text,response,insights) VALUES(?,?,?,?,?,?,?,?)", (response_id, document_id, user["id"], data.get("page_number"), prompt or "My notes and response", str(data.get("selected_text", ""))[:3000], response, json.dumps(insight)))
+        connection.execute("INSERT INTO document_responses(id,document_id,user_id,page_number,prompt,selected_text,response,insights) VALUES(?,?,?,?,?,?,?,?)", (response_id, document_id, user["id"], page_number, prompt or "My notes and response", str(data.get("selected_text", ""))[:3000], response, json.dumps(insight)))
         if contribution and contribution["status"] in ("pending_review", "approved_for_retrieval"):
             connection.execute("INSERT INTO ai_training_examples(id,contribution_id,response_id,prompt,completion) VALUES(?,?,?,?,?)",
                                (str(uuid.uuid4()), contribution["id"], response_id, prompt, response))
@@ -405,14 +421,15 @@ def submit_quiz(user: Optional[Dict[str, Any]], assessment_id: str, responses: D
 
 
 def communities(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    age = 16 if user and user.get("age_bracket") == "teen" else (25 if user else 13)
+    age = policy.age(user) if user and policy.can_browse(user) else 13
     with db() as connection:
         rows = connection.execute("SELECT c.id,c.name,c.description,c.kind,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d WHERE d.community_id=c.id) AS discussion_count,(SELECT COUNT(*) FROM community_chat_messages m WHERE m.community_id=c.id) AS chat_count,(SELECT COUNT(*) FROM community_memberships m WHERE m.community_id=c.id AND m.status='active') AS member_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY CASE c.kind WHEN 'general' THEN 0 ELSE 1 END,c.name", (user["id"] if user else "", age, age)).fetchall()
         return [dict(row) for row in rows]
 
 
 def join_community(user: Dict[str, Any], community_id: str) -> Dict[str, Any]:
-    age = 16 if user.get("age_bracket") == "teen" else 25
+    policy.require_social(user)
+    age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM communities WHERE id=? AND age_min<=? AND age_max>=?", (community_id, age, age)).fetchone():
             raise LookupError("Community not found for this learner.")
@@ -421,14 +438,17 @@ def join_community(user: Dict[str, Any], community_id: str) -> Dict[str, Any]:
 
 
 def discussions(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]:
+    policy.require_social(user)
+    author, author_values = policy.visible_author(user)
+    reposter, reposter_values = policy.visible_author(user, "ru")
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM community_memberships WHERE community_id=? AND user_id=? AND status='active'", (community_id, user["id"])).fetchone():
+        if not policy.is_member(connection, user, community_id):
             raise PermissionError("Join this community before opening its discussions.")
         rows = connection.execute("""WITH feed AS (
             SELECT d.*,d.created_at AS feed_at,NULL AS reposted_by,NULL AS reposted_by_name,d.id AS feed_key FROM discussions d WHERE d.community_id=?
             UNION ALL
             SELECT d.*,r.created_at AS feed_at,r.user_id AS reposted_by,ru.display_name AS reposted_by_name,d.id||'-repost-'||r.user_id AS feed_key
-              FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=?
+              FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=? AND""" + reposter + """
           )
           SELECT f.id,f.feed_key,f.feed_at,f.reposted_by,f.reposted_by_name,f.title,f.body,f.mentions,f.attachments,f.created_at,f.updated_at,u.id AS user_id,u.display_name,p.handle,
             (SELECT COUNT(*) FROM community_post_comments c WHERE c.discussion_id=f.id) AS reply_count,
@@ -436,7 +456,8 @@ def discussions(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]
             EXISTS(SELECT 1 FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.user_id=? AND r.reaction='like') AS is_liked,
             (SELECT COUNT(*) FROM community_post_reposts r WHERE r.discussion_id=f.id) AS repost_count,
             EXISTS(SELECT 1 FROM community_post_reposts r WHERE r.discussion_id=f.id AND r.user_id=?) AS is_reposted
-          FROM feed f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id ORDER BY f.feed_at DESC LIMIT 50""", (community_id, community_id, user["id"], user["id"])).fetchall()
+          FROM feed f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id
+          WHERE""" + author + "AND" + policy.not_hidden("post", "f.id") + "ORDER BY f.feed_at DESC LIMIT 50", (community_id, community_id, *reposter_values, user["id"], user["id"], *author_values)).fetchall()
         return [{**dict(row), "mentions": json.loads(row["mentions"] or "[]"), "attachments": json.loads(row["attachments"] or "[]")} for row in rows]
 
 
@@ -445,11 +466,13 @@ def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, A
     attachment_ids = data.get("attachments", [])
     if not title or len(title) > 180 or len(body) > 5000 or not isinstance(attachment_ids, list) or len(attachment_ids) > 5 or (not body and not attachment_ids):
         raise ValueError("A post needs a title, text under 5000 characters, or an attachment (up to 5 files).")
+    policy.require_social(user)
+    policy.check_text(user, title, body)
     discussion_id = str(uuid.uuid4())
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM community_memberships WHERE community_id=? AND user_id=? AND status='active'", (community_id, user["id"])).fetchone():
+        if not policy.is_member(connection, user, community_id):
             raise PermissionError("Join this community before posting.")
-        mentions = _resolve_community_mentions(connection, community_id, body)
+        mentions = _resolve_community_mentions(connection, user, community_id, body)
         attachments = _claim_community_files(connection, community_id, user["id"], attachment_ids, "post", discussion_id)
         connection.execute("INSERT INTO discussions(id,community_id,user_id,title,body,mentions,attachments) VALUES(?,?,?,?,?,?,?)", (discussion_id, community_id, user["id"], title, body, json.dumps(mentions), json.dumps(attachments)))
         _notify_mentions(connection, mentions, user, discussion_id, "post")
@@ -474,6 +497,8 @@ def update_community_profile(user: Dict[str, Any], bio: str) -> Dict[str, Any]:
     bio = str(bio or "").strip()
     if len(bio) > 500:
         raise ValueError("Your profile bio must be under 500 characters.")
+    policy.require_social(user)
+    policy.check_text(user, bio)
     with db() as connection:
         profile = _ensure_community_profile(connection, user["id"], user["display_name"])
         connection.execute("UPDATE community_profiles SET bio=? WHERE user_id=?", (bio, user["id"]))
@@ -481,11 +506,13 @@ def update_community_profile(user: Dict[str, Any], bio: str) -> Dict[str, Any]:
 
 
 def community_members(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]:
-    age = 16 if user.get("age_bracket") == "teen" else 25
+    policy.require_social(user)
+    visible, values = policy.visible_author(user)
+    age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone():
             raise PermissionError("Join this community before viewing its members.")
-        rows = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at,EXISTS(SELECT 1 FROM community_follows f WHERE f.community_id=m.community_id AND f.follower_id=? AND f.followed_user_id=u.id) AS is_following,(SELECT COUNT(*) FROM community_follows f WHERE f.community_id=m.community_id AND f.followed_user_id=u.id) AS follower_count FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.age_bracket=? ORDER BY u.display_name COLLATE NOCASE", (user["id"], community_id, user.get("age_bracket", "adult"))).fetchall()
+        rows = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at,EXISTS(SELECT 1 FROM community_follows f WHERE f.community_id=m.community_id AND f.follower_id=? AND f.followed_user_id=u.id) AS is_following,(SELECT COUNT(*) FROM community_follows f WHERE f.community_id=m.community_id AND f.followed_user_id=u.id) AS follower_count FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id") + "ORDER BY u.display_name COLLATE NOCASE", (user["id"], community_id, *values)).fetchall()
         result = []
         for row in rows:
             profile = _ensure_community_profile(connection, row["id"], row["display_name"])
@@ -494,8 +521,10 @@ def community_members(user: Dict[str, Any], community_id: str) -> List[Dict[str,
 
 
 def _discussion_access(connection, user: Dict[str, Any], discussion_id: str):
-    age = 16 if user.get("age_bracket") == "teen" else 25
-    row = connection.execute("SELECT d.id,d.community_id,d.user_id,d.title,d.body,d.mentions FROM discussions d JOIN community_memberships m ON m.community_id=d.community_id AND m.user_id=? AND m.status='active' JOIN communities c ON c.id=d.community_id WHERE d.id=? AND c.age_min<=? AND c.age_max>=?", (user["id"], discussion_id, age, age)).fetchone()
+    policy.require_social(user)
+    visible, values = policy.visible_author(user)
+    age = policy.age(user)
+    row = connection.execute("SELECT d.id,d.community_id,d.user_id,d.title,d.body,d.mentions FROM discussions d JOIN community_memberships m ON m.community_id=d.community_id AND m.user_id=? AND m.status='active' JOIN communities c ON c.id=d.community_id JOIN users u ON u.id=d.user_id WHERE d.id=? AND c.age_min<=? AND c.age_max>=? AND" + visible + "AND" + policy.not_hidden("post", "d.id"), (user["id"], discussion_id, age, age, *values)).fetchone()
     if not row:
         raise LookupError("This post is not available in your community.")
     return row
@@ -505,11 +534,12 @@ def edit_discussion(user: Dict[str, Any], discussion_id: str, data: Dict[str, An
     title, body = str(data.get("title", "")).strip(), str(data.get("body", "")).strip()
     if not title or len(title) > 180 or len(body) > 5000:
         raise ValueError("A post needs a title under 180 characters and text under 5000 characters.")
+    policy.check_text(user, title, body)
     with db() as connection:
         post = _discussion_access(connection, user, discussion_id)
         if post["user_id"] != user["id"]:
             raise PermissionError("You can only edit your own posts.")
-        mentions = _resolve_community_mentions(connection, post["community_id"], body)
+        mentions = _resolve_community_mentions(connection, user, post["community_id"], body)
         connection.execute("UPDATE discussions SET title=?,body=?,mentions=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (title, body, json.dumps(mentions), discussion_id))
         _notify_mentions(connection, mentions, user, discussion_id, "post")
     return {"id": discussion_id, "title": title, "body": body, "mentions": mentions, "updated": True}
@@ -519,7 +549,8 @@ def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Opti
     with db() as connection:
         post = _discussion_access(connection, user, discussion_id)
         if data is None:
-            rows = connection.execute("SELECT c.id,c.body,c.created_at,u.id AS user_id,u.display_name,p.handle FROM community_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE c.discussion_id=? ORDER BY c.created_at,c.id LIMIT 100", (discussion_id,)).fetchall()
+            visible, values = policy.visible_author(user)
+            rows = connection.execute("SELECT c.id,c.body,c.created_at,u.id AS user_id,u.display_name,p.handle FROM community_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE c.discussion_id=? AND" + visible + "AND" + policy.not_hidden("comment", "c.id") + "ORDER BY c.created_at,c.rowid LIMIT 100", (discussion_id, *values)).fetchall()
             result = []
             for row in rows:
                 profile = _ensure_community_profile(connection, row["user_id"], row["display_name"])
@@ -528,6 +559,7 @@ def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Opti
         body = str(data.get("body", "")).strip()
         if not body or len(body) > 2000:
             raise ValueError("A comment must contain 1–2000 characters.")
+        policy.check_text(user, body)
         comment_id = str(uuid.uuid4())
         connection.execute("INSERT INTO community_post_comments(id,discussion_id,user_id,body) VALUES(?,?,?,?)", (comment_id, discussion_id, user["id"], body))
         owner = post["user_id"]
@@ -550,6 +582,7 @@ def react_to_community_post(user: Dict[str, Any], discussion_id: str, like: bool
 
 def repost_community_post(user: Dict[str, Any], discussion_id: str, data: Dict[str, Any]):
     caption = str(data.get("caption", "")).strip()[:500]
+    policy.check_text(user, caption)
     with db() as connection:
         _discussion_access(connection, user, discussion_id)
         connection.execute("INSERT OR IGNORE INTO community_post_reposts(discussion_id,user_id,caption) VALUES(?,?,?)", (discussion_id, user["id"], caption))
@@ -561,10 +594,11 @@ def repost_community_post(user: Dict[str, Any], discussion_id: str, data: Dict[s
 def follow_community_member(user: Dict[str, Any], community_id: str, target_id: str, follow: bool):
     if target_id == user["id"]:
         raise ValueError("You cannot follow your own profile.")
+    policy.require_social(user)
     with db() as connection:
-        age = 16 if user.get("age_bracket") == "teen" else 25
+        age = policy.age(user)
         members = connection.execute("SELECT u.id FROM community_memberships a JOIN community_memberships b ON a.community_id=b.community_id JOIN users u ON u.id=b.user_id JOIN communities c ON c.id=a.community_id WHERE a.community_id=? AND a.user_id=? AND a.status='active' AND b.user_id=? AND b.status='active' AND u.age_bracket=? AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], target_id, user.get("age_bracket", "adult"), age, age)).fetchall()
-        if len(members) != 1:
+        if len(members) != 1 or not policy.can_interact(connection, user, target_id):
             raise PermissionError("Follow only learners in a community you share.")
         if follow:
             connection.execute("INSERT OR IGNORE INTO community_follows(community_id,follower_id,followed_user_id) VALUES(?,?,?)", (community_id, user["id"], target_id))
@@ -575,7 +609,12 @@ def follow_community_member(user: Dict[str, Any], community_id: str, target_id: 
 
 
 def community_profile(user: Dict[str, Any], profile_id: str) -> Dict[str, Any]:
+    if profile_id != user["id"]:
+        policy.require_social(user)
     with db() as connection:
+        hidden = connection.execute("SELECT 1 FROM content_moderation WHERE target_type='profile' AND target_id=?", (profile_id,)).fetchone()
+        if profile_id != user["id"] and (hidden or not policy.can_interact(connection, user, profile_id)):
+            raise LookupError("This learner profile is not available to you.")
         if profile_id != user["id"] and not connection.execute("""SELECT 1 FROM community_memberships a JOIN community_memberships b ON a.community_id=b.community_id JOIN users target ON target.id=b.user_id WHERE a.user_id=? AND a.status='active' AND b.user_id=? AND b.status='active' AND target.age_bracket=?""", (user["id"], profile_id, user.get("age_bracket", "adult"))).fetchone():
             raise LookupError("This learner profile is not available to you.")
         row = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio FROM users u LEFT JOIN community_profiles p ON p.user_id=u.id WHERE u.id=? AND u.is_active=1", (profile_id,)).fetchone()
@@ -585,14 +624,14 @@ def community_profile(user: Dict[str, Any], profile_id: str) -> Dict[str, Any]:
         return {**dict(row), **profile}
 
 
-def _resolve_community_mentions(connection, community_id: str, text: str) -> List[Dict[str, str]]:
+def _resolve_community_mentions(connection, user: Dict[str, Any], community_id: str, text: str) -> List[Dict[str, str]]:
     handles = set(re.findall(r"@([a-z0-9][a-z0-9-]{1,31})", text.casefold()))
     if not handles:
         return []
     result = []
     for handle in handles:
         row = connection.execute("SELECT u.id,u.display_name,p.handle FROM community_profiles p JOIN users u ON u.id=p.user_id JOIN community_memberships m ON m.user_id=u.id WHERE p.handle=? AND m.community_id=? AND m.status='active'", (handle, community_id)).fetchone()
-        if row:
+        if row and policy.can_interact(connection, user, row["id"]):
             result.append({"user_id": row["id"], "display_name": row["display_name"], "handle": row["handle"]})
     return result
 
@@ -636,7 +675,10 @@ def register_community_device(user: Dict[str, Any], data: Dict[str, Any]) -> Dic
         existing = connection.execute("SELECT user_id,fingerprint FROM community_devices WHERE device_id=?", (device_id,)).fetchone()
         if existing and (existing["user_id"] != user["id"] or existing["fingerprint"] != fingerprint):
             raise PermissionError("This device identifier is already registered to another key or account.")
-        connection.execute("INSERT INTO community_devices(device_id,user_id,public_key_jwk,fingerprint) VALUES(?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET public_key_jwk=excluded.public_key_jwk", (device_id, user["id"], jwk_json, fingerprint))
+        if not existing and connection.execute("SELECT 1 FROM community_devices WHERE user_id=? AND fingerprint=?", (user["id"], fingerprint)).fetchone():
+            raise ValueError("This signing key is already registered under another device identifier.")
+        # Registering again from a signed-in account makes a revoked device active.
+        connection.execute("INSERT INTO community_devices(device_id,user_id,public_key_jwk,fingerprint) VALUES(?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET revoked_at=NULL", (device_id, user["id"], jwk_json, fingerprint))
         return {"device_id": device_id, "fingerprint": fingerprint, "algorithm": "ECDSA P-256 / SHA-256"}
 
 
@@ -684,6 +726,8 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[st
     file_name = re.split(r"[/\\]", str(data.get("file_name", "")))[-1].strip()[:120]
     suffix = Path(file_name).suffix.casefold()
     mime_type = str(data.get("mime_type", "")).casefold()
+    policy.require_social(user)
+    policy.check_text(user, file_name)
     if suffix not in _COMMUNITY_FILE_TYPES or _COMMUNITY_FILE_TYPES[suffix] != mime_type:
         raise ValueError("This file type is not supported. Use an image, audio, video, PDF, or text file.")
     try:
@@ -697,7 +741,7 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[st
         raise ValueError("The file hash did not match its contents.")
     signed_payload = json.dumps({"community_id": community_id, "device_id": device_id, "file_name": file_name, "mime_type": mime_type, "size": len(content), "sha256": digest}, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     with db() as connection:
-        age = 16 if user.get("age_bracket") == "teen" else 25
+        age = policy.age(user)
         if not connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone():
             raise PermissionError("Join this community before sharing a file.")
         device = connection.execute("SELECT public_key_jwk,fingerprint FROM community_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL", (device_id, user["id"])).fetchone()
@@ -732,12 +776,14 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[st
 
 
 def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
+    policy.require_social(user)
     with db() as connection:
         row = connection.execute("""SELECT f.*,d.fingerprint FROM community_files f JOIN community_devices d ON d.device_id=f.device_id
             JOIN community_memberships m ON m.community_id=f.community_id AND m.user_id=? AND m.status='active'
             WHERE f.id=? AND f.attached_to_id IS NOT NULL AND
             (f.attached_to_type<>'direct_message' OR EXISTS(SELECT 1 FROM community_direct_messages dm WHERE dm.id=f.attached_to_id AND (dm.sender_id=? OR dm.recipient_id=?)))""", (user["id"], file_id, user["id"], user["id"])).fetchone()
-        if not row:
+        hidden = connection.execute("SELECT 1 FROM content_moderation WHERE (target_type='file' AND target_id=?) OR (target_type=? AND target_id=?)", (file_id, row["attached_to_type"], row["attached_to_id"])).fetchone() if row else None
+        if not row or hidden or not policy.is_member(connection, user, row["community_id"]) or not policy.can_interact(connection, user, row["uploader_id"]):
             raise LookupError("Community file not found.")
         storage = Path(settings.database_path).parent / "community_uploads" / row["storage_key"]
         if not storage.is_file():
@@ -749,8 +795,8 @@ def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
 
 
 def _community_can_chat(connection, user: Dict[str, Any], community_id: str) -> bool:
-    age = 16 if user.get("age_bracket") == "teen" else 25
-    return bool(connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone())
+    policy.require_social(user)
+    return policy.is_member(connection, user, community_id)
 
 
 def community_chat(user: Dict[str, Any], community_id: str, data: Optional[Dict[str, Any]] = None) -> Any:
@@ -758,7 +804,8 @@ def community_chat(user: Dict[str, Any], community_id: str, data: Optional[Dict[
         if not _community_can_chat(connection, user, community_id):
             raise PermissionError("Join this community before using its chat.")
         if data is None:
-            rows = connection.execute("SELECT m.id,m.body,m.mentions,m.attachments,m.created_at,u.id AS user_id,u.display_name,p.handle FROM community_chat_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? ORDER BY m.created_at DESC,m.id DESC LIMIT 60", (community_id,)).fetchall()
+            visible, values = policy.visible_author(user)
+            rows = connection.execute("SELECT m.id,m.body,m.mentions,m.attachments,m.created_at,u.id AS user_id,u.display_name,p.handle FROM community_chat_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND" + visible + "AND" + policy.not_hidden("chat", "m.id") + "ORDER BY m.created_at DESC,m.rowid DESC LIMIT 60", (community_id, *values)).fetchall()
             result = []
             for row in reversed(rows):
                 profile = _ensure_community_profile(connection, row["user_id"], row["display_name"])
@@ -768,8 +815,9 @@ def community_chat(user: Dict[str, Any], community_id: str, data: Optional[Dict[
         file_ids = data.get("attachments", [])
         if len(body) > 4000 or not isinstance(file_ids, list) or len(file_ids) > 5 or (not body and not file_ids):
             raise ValueError("A chat message needs text under 4000 characters or an attachment (up to 5 files).")
+        policy.check_text(user, body)
         message_id = str(uuid.uuid4())
-        mentions = _resolve_community_mentions(connection, community_id, body)
+        mentions = _resolve_community_mentions(connection, user, community_id, body)
         attachments = _claim_community_files(connection, community_id, user["id"], file_ids, "chat", message_id)
         connection.execute("INSERT INTO community_chat_messages(id,community_id,sender_id,body,mentions,attachments) VALUES(?,?,?,?,?,?)", (message_id, community_id, user["id"], body, json.dumps(mentions), json.dumps(attachments)))
         _notify_mentions(connection, mentions, user, message_id, "chat message")
@@ -780,16 +828,16 @@ def direct_messages(user: Dict[str, Any], peer_id: str, community_id: str, data:
     with db() as connection:
         if peer_id == user["id"] or not _community_can_chat(connection, user, community_id) or not connection.execute("SELECT 1 FROM community_memberships WHERE community_id=? AND user_id=? AND status='active'", (community_id, peer_id)).fetchone():
             raise PermissionError("Direct messages are available between members of the same community.")
-        peer = connection.execute("SELECT id,display_name,age_bracket FROM users WHERE id=? AND is_active=1", (peer_id,)).fetchone()
-        if not peer or peer["age_bracket"] != user.get("age_bracket"):
-            raise PermissionError("Direct messages are limited to learners in the same age group.")
+        if not policy.can_interact(connection, user, peer_id):
+            raise PermissionError("You cannot exchange direct messages with this learner.")
         if data is None:
-            rows = connection.execute("SELECT d.id,d.community_id,d.sender_id,d.recipient_id,d.body,d.attachments,d.created_at,d.read_at,u.display_name,p.handle FROM community_direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE d.community_id=? AND ((d.sender_id=? AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=?)) ORDER BY d.created_at DESC LIMIT 60", (community_id, user["id"], peer_id, peer_id, user["id"])).fetchall()
+            rows = connection.execute("SELECT d.id,d.community_id,d.sender_id,d.recipient_id,d.body,d.attachments,d.created_at,d.read_at,u.display_name,p.handle FROM community_direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE d.community_id=? AND ((d.sender_id=? AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=?)) AND" + policy.not_hidden("direct_message", "d.id") + "ORDER BY d.created_at DESC,d.rowid DESC LIMIT 60", (community_id, user["id"], peer_id, peer_id, user["id"])).fetchall()
             return [{**dict(row), "attachments": json.loads(row["attachments"] or "[]")} for row in reversed(rows)]
         body = str(data.get("body", "")).strip()
         file_ids = data.get("attachments", [])
         if len(body) > 4000 or not isinstance(file_ids, list) or len(file_ids) > 5 or (not body and not file_ids):
             raise ValueError("A direct message needs text under 4000 characters or an attachment (up to 5 files).")
+        policy.check_text(user, body)
         message_id = str(uuid.uuid4())
         attachments = _claim_community_files(connection, community_id, user["id"], file_ids, "direct_message", message_id)
         connection.execute("INSERT INTO community_direct_messages(id,community_id,sender_id,recipient_id,body,attachments) VALUES(?,?,?,?,?,?)", (message_id, community_id, user["id"], peer_id, body, json.dumps(attachments)))
@@ -797,26 +845,72 @@ def direct_messages(user: Dict[str, Any], peer_id: str, community_id: str, data:
         return {"id": message_id, "community_id": community_id, "sender_id": user["id"], "recipient_id": peer_id, "body": body, "attachments": attachments, "display_name": user["display_name"]}
 
 
+# Browsers slow timers in background tabs to about once a minute, so allow two missed polls.
+ROOM_TIMEOUT = "-150 seconds"
+ROOM_IDLE = "-15 minutes"
+ROOM_NO_SHOW = "-24 hours"
+
+
+def _sweep_rooms(connection) -> None:
+    """Release places held by people who disconnected, and finish rooms nobody is using."""
+    connection.execute("""UPDATE session_participants SET status='left',timed_out=1,updated_at=CURRENT_TIMESTAMP
+        WHERE status='joined' AND COALESCE(last_seen_at,updated_at)<datetime('now',?)
+        AND session_id IN (SELECT id FROM live_sessions WHERE status='live')""", (ROOM_TIMEOUT,))
+    connection.execute("""UPDATE live_sessions SET status='completed',ends_at=COALESCE(ends_at,CURRENT_TIMESTAMP)
+        WHERE status='live' AND MAX(datetime(starts_at),COALESCE(last_active_at,'')) <datetime('now',?)
+        AND NOT EXISTS(SELECT 1 FROM session_participants p WHERE p.session_id=live_sessions.id AND p.status='joined')""", (ROOM_IDLE,))
+    connection.execute("UPDATE live_sessions SET status='completed' WHERE status='scheduled' AND datetime(starts_at)<datetime('now',?)", (ROOM_NO_SHOW,))
+
+
+def _open_room(connection, user: Dict[str, Any], session_id: str):
+    """Find an open room this person may take part in."""
+    policy.require_social(user)
+    visible, values = policy.visible_author(user)
+    row = connection.execute("SELECT l.id,l.capacity,l.status,l.hosting_mode,l.educator_id FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.id=? AND l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id"), (session_id, *values)).fetchone()
+    if not row:
+        raise LookupError("This study room is not available.")
+    return row
+
+
+def _require_place(connection, session, user_id: str) -> None:
+    taken = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status IN ('joined','accepted') AND user_id<>?", (session["id"], user_id)).fetchone()[0]
+    if taken >= session["capacity"]:
+        raise ValueError("This study room is full.")
+
+
+def _require_no_blocks(connection, user: Dict[str, Any], session_id: str) -> None:
+    people = connection.execute("SELECT user_id FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchall()
+    if any(not policy.can_interact(connection, user, row["user_id"]) for row in people):
+        raise PermissionError("This study room is not available to you.")
+
+
 def live_sessions(user: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     with db() as connection:
-        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') ORDER BY l.starts_at LIMIT 50", (user["id"] if user else "", user["id"] if user else "")).fetchall()
-        return [dict(row) for row in rows]
+        _sweep_rooms(connection)
+        known = bool(user and policy.can_browse(user))
+        viewer = user if known else {"id": "", "age_bracket": "adult"}
+        visible, values = policy.visible_author(viewer)
+        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id") + "ORDER BY l.starts_at LIMIT 50", (viewer["id"], viewer["id"], *values)).fetchall()
+        # Guests can see what is on, but not who is hosting it.
+        return [dict(row) if known else {**dict(row), "host": "a LearnMate learner", "host_id": None} for row in rows]
 
 
 def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     title = str(data.get("title", "")).strip()
-    starts_at = str(data.get("starts_at", "")).strip()
     description = str(data.get("description", "")).strip()[:1000]
     if not title or len(title) > 160:
         raise ValueError("Session title is required and must be under 160 characters.")
     try:
-        datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
-    except ValueError as exc:
+        start = datetime.fromisoformat(str(data.get("starts_at", "")).strip().replace("Z", "+00:00"))
+        starts_at = (start if start.tzinfo else start.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OverflowError) as exc:
         raise ValueError("starts_at must be an ISO 8601 date and time.") from exc
-    capacity = max(2, min(int(data.get("capacity", 6)), 6))
+    capacity = integer(data.get("capacity", 6), "Capacity", 2, 6, clamp=True)
     hosting_mode = str(data.get("hosting_mode", "single_host"))
     if hosting_mode not in ("single_host", "multi_host"):
         raise ValueError("hosting_mode must be single_host or multi_host.")
+    policy.require_social(user)
+    policy.check_text(user, title, description)
     session_id = str(uuid.uuid4())
     with db() as connection:
         connection.execute("INSERT INTO live_sessions(id,educator_id,provider,provider_meeting_id,starts_at,title,description,capacity,status,hosting_mode) VALUES(?,?,'webrtc',NULL,?,?,?,?, 'scheduled',?)", (session_id, user["id"], starts_at, title, description, capacity, hosting_mode))
@@ -825,81 +919,103 @@ def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str,
 
 
 def join_live_session(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
-    with db() as connection:
-        session = connection.execute("SELECT id,capacity,status,educator_id FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
-        if not session:
-            raise LookupError("This session is not available to join.")
+    with db(immediate=True) as connection:
+        _sweep_rooms(connection)
+        session = _open_room(connection, user, session_id)
         if session["educator_id"] == user["id"]:
-            connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'joined') ON CONFLICT(session_id,user_id) DO UPDATE SET status='joined',updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
-            return {"requested": False, "host": True, "status": "joined", "session_id": session_id}
-        current = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+            return {"requested": False, "host": True, "status": "accepted", "session_id": session_id}
+        _require_no_blocks(connection, user, session_id)
+        current = connection.execute("SELECT status,timed_out FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        if current and current["status"] == "left" and current["timed_out"]:
+            return {"requested": False, "status": "accepted", "session_id": session_id}
         if current and current["status"] in ("requested", "accepted", "joined"):
             return {"requested": current["status"] == "requested", "status": current["status"], "session_id": session_id}
-        count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchone()[0]
-        if count >= session["capacity"]:
-            raise ValueError("This study room has reached its six-person limit.")
-        connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'requested') ON CONFLICT(session_id,user_id) DO UPDATE SET status='requested',requested_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
+        _require_place(connection, session, user["id"])
+        connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'requested') ON CONFLICT(session_id,user_id) DO UPDATE SET status='requested',timed_out=0,requested_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
         return {"requested": True, "status": "requested", "session_id": session_id}
 
 
 def session_decide(user: Dict[str, Any], session_id: str, participant_id: str, decision: str) -> Dict[str, Any]:
     if decision not in ("accept", "decline"):
         raise ValueError("decision must be accept or decline.")
-    with db() as connection:
-        session = connection.execute("SELECT educator_id,capacity FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
-        if not session:
-            raise LookupError("Study room not found.")
+    with db(immediate=True) as connection:
+        _sweep_rooms(connection)
+        session = _open_room(connection, user, session_id)
         if session["educator_id"] != user["id"]:
             raise PermissionError("Only the host can accept or decline join requests.")
         target = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, participant_id)).fetchone()
         if not target or target["status"] != "requested":
             raise LookupError("There is no pending request for this learner.")
         if decision == "accept":
-            count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchone()[0]
-            if count >= session["capacity"]:
-                raise ValueError("This study room has reached capacity.")
+            if not policy.can_interact(connection, user, participant_id):
+                raise PermissionError("This learner cannot join your study room.")
+            _require_place(connection, session, participant_id)
         state = "accepted" if decision == "accept" else "declined"
         connection.execute("UPDATE session_participants SET status=?,updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (state, session_id, participant_id))
         return {"session_id": session_id, "user_id": participant_id, "status": state}
 
 
 def session_join_accepted(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
-    with db() as connection:
-        session = connection.execute("SELECT capacity,status FROM live_sessions WHERE id=? AND status IN ('scheduled','live')", (session_id,)).fetchone()
-        if not session:
-            raise LookupError("Study room is not open.")
-        participant = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
-        if not participant or participant["status"] not in ("accepted", "joined"):
+    with db(immediate=True) as connection:
+        _sweep_rooms(connection)
+        session = _open_room(connection, user, session_id)
+        participant = connection.execute("SELECT status,timed_out FROM session_participants WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        returning = participant and participant["status"] == "left" and participant["timed_out"]
+        if session["educator_id"] != user["id"] and not returning and (not participant or participant["status"] not in ("accepted", "joined")):
             raise PermissionError("Wait for the host to accept your join request.")
-        count = connection.execute("SELECT COUNT(*) FROM session_participants WHERE session_id=? AND status='joined'", (session_id,)).fetchone()[0]
-        if participant["status"] != "joined" and count >= session["capacity"]:
-            raise ValueError("This study room has reached capacity.")
-        connection.execute("UPDATE session_participants SET status='joined',updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
+        _require_no_blocks(connection, user, session_id)
+        _require_place(connection, session, user["id"])
+        connection.execute("INSERT INTO session_participants(session_id,user_id,status,last_seen_at) VALUES(?,?,'joined',CURRENT_TIMESTAMP) ON CONFLICT(session_id,user_id) DO UPDATE SET status='joined',timed_out=0,last_seen_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
         connection.execute("INSERT INTO attendance_records(session_id,user_id,joined_at,left_at) VALUES(?,?,CURRENT_TIMESTAMP,NULL) ON CONFLICT(session_id,user_id) DO UPDATE SET joined_at=CURRENT_TIMESTAMP,left_at=NULL", (session_id, user["id"]))
-        connection.execute("UPDATE live_sessions SET status='live' WHERE id=? AND status='scheduled'", (session_id,))
-        return {"joined": True, "session_id": session_id}
+        connection.execute("UPDATE live_sessions SET status='live',last_active_at=CURRENT_TIMESTAMP WHERE id=?", (session_id,))
+        cursor = connection.execute("SELECT COALESCE(MAX(id),0) FROM session_signals WHERE session_id=?", (session_id,)).fetchone()[0]
+        return {"joined": True, "session_id": session_id, "cursor": cursor}
 
 
 def session_leave(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
     with db() as connection:
-        row = connection.execute("UPDATE session_participants SET status='left',updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"]))
+        row = connection.execute("UPDATE session_participants SET status='left',timed_out=0,updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"]))
         if not row.rowcount:
             raise LookupError("You are not in this study room.")
         connection.execute("UPDATE attendance_records SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
         return {"left": True, "session_id": session_id}
 
 
+def end_live_session(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    with db() as connection:
+        if not connection.execute("UPDATE live_sessions SET status='completed',ends_at=CURRENT_TIMESTAMP WHERE id=? AND educator_id=? AND status IN ('scheduled','live')", (session_id, user["id"])).rowcount:
+            raise LookupError("You are not hosting an open study room with this link.")
+        connection.execute("UPDATE session_participants SET status='left',timed_out=0,updated_at=CURRENT_TIMESTAMP WHERE session_id=? AND status IN ('joined','accepted','requested')", (session_id,))
+        connection.execute("UPDATE attendance_records SET left_at=CURRENT_TIMESTAMP WHERE session_id=? AND left_at IS NULL", (session_id,))
+        return {"ended": True, "session_id": session_id}
+
+
+def _require_in_room(connection, user: Dict[str, Any], session_id: str):
+    session = _open_room(connection, user, session_id)
+    if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
+        raise PermissionError("Join this room before connecting.")
+    return session
+
+
+def _consent(connection, session_id: str) -> Dict[str, bool]:
+    """Consent of everyone who has been in the room, including people who already left."""
+    rows = connection.execute("SELECT a.user_id,COALESCE(c.granted,0) AS granted FROM attendance_records a LEFT JOIN session_transcript_consents c ON c.session_id=a.session_id AND c.user_id=a.user_id WHERE a.session_id=?", (session_id,)).fetchall()
+    return {row["user_id"]: bool(row["granted"]) for row in rows}
+
+
 def session_room_state(user: Dict[str, Any], session_id: str, after_id: int = 0) -> Dict[str, Any]:
     with db() as connection:
-        member = connection.execute("SELECT p.status,l.hosting_mode,l.educator_id,l.status AS session_status FROM session_participants p JOIN live_sessions l ON l.id=p.session_id WHERE p.session_id=? AND p.user_id=?", (session_id, user["id"])).fetchone()
-        if not member or member["status"] != "joined":
-            raise PermissionError("Join this room before connecting.")
-        people = connection.execute("SELECT p.user_id AS id,u.display_name,p.status,p.updated_at FROM session_participants p JOIN users u ON u.id=p.user_id WHERE p.session_id=? AND p.status IN ('joined','requested') ORDER BY p.requested_at", (session_id,)).fetchall()
+        session = _require_in_room(connection, user, session_id)
+        connection.execute("UPDATE session_participants SET last_seen_at=CURRENT_TIMESTAMP WHERE session_id=? AND user_id=?", (session_id, user["id"]))
+        connection.execute("UPDATE live_sessions SET last_active_at=CURRENT_TIMESTAMP WHERE id=?", (session_id,))
+        _sweep_rooms(connection)
+        consent = _consent(connection, session_id)
+        people = connection.execute("SELECT p.user_id AS id,u.display_name,p.status,p.updated_at FROM session_participants p JOIN users u ON u.id=p.user_id WHERE p.session_id=? AND p.status IN ('joined','requested') ORDER BY p.requested_at,p.rowid", (session_id,)).fetchall()
         signals = connection.execute("SELECT id,sender_id,signal_type,payload FROM session_signals WHERE session_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 80", (session_id, user["id"], max(0, after_id))).fetchall()
         cursor = max([after_id] + [row["id"] for row in signals])
         notes = connection.execute("SELECT notes,updated_at FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
-        transcript = connection.execute("SELECT id,user_id,transcript,created_at FROM session_transcripts WHERE session_id=? ORDER BY created_at DESC LIMIT 20", (session_id,)).fetchall()
-        return {"session_id": session_id, "hosting_mode": member["hosting_mode"], "host_id": member["educator_id"], "participants": [dict(row) for row in people], "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": [dict(row) for row in transcript]}
+        transcript = connection.execute("SELECT id,user_id,transcript,created_at FROM session_transcripts WHERE session_id=? ORDER BY created_at DESC,rowid DESC LIMIT 20", (session_id,)).fetchall()
+        return {"session_id": session_id, "hosting_mode": session["hosting_mode"], "host_id": session["educator_id"], "participants": [{**dict(row), "transcript_consent": consent.get(row["id"], False)} for row in people], "transcript_allowed": bool(consent) and all(consent.values()), "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": [dict(row) for row in transcript]}
 
 
 def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -910,17 +1026,26 @@ def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) 
     if len(encoded) > 24000:
         raise ValueError("Signaling message is too large.")
     with db() as connection:
-        statuses = connection.execute("SELECT user_id,status FROM session_participants WHERE session_id=? AND user_id IN (?,?)", (session_id, user["id"], peer_id)).fetchall()
-        if len(statuses) != 2 or any(row["status"] != "joined" for row in statuses):
+        _require_in_room(connection, user, session_id)
+        peer = connection.execute("SELECT status FROM session_participants WHERE session_id=? AND user_id=?", (session_id, peer_id)).fetchone()
+        if peer_id == user["id"] or not peer or peer["status"] != "joined" or not policy.can_interact(connection, user, peer_id):
             raise PermissionError("Both learners must be in the room before signaling.")
+        connection.execute("DELETE FROM session_signals WHERE created_at<datetime('now','-10 minutes')")
         connection.execute("INSERT INTO session_signals(session_id,sender_id,recipient_id,signal_type,payload) VALUES(?,?,?,?,?)", (session_id, user["id"], peer_id, kind, encoded))
     return {"sent": True}
 
 
+def session_consent(user: Dict[str, Any], session_id: str, granted: bool) -> Dict[str, Any]:
+    with db() as connection:
+        _require_in_room(connection, user, session_id)
+        connection.execute("INSERT INTO session_transcript_consents(session_id,user_id,granted) VALUES(?,?,?) ON CONFLICT(session_id,user_id) DO UPDATE SET granted=excluded.granted,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"], int(granted)))
+        consent = _consent(connection, session_id)
+        return {"transcript_consent": granted, "transcript_allowed": bool(consent) and all(consent.values())}
+
+
 def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = None) -> Dict[str, Any]:
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
-            raise PermissionError("Only current room participants can access these notes.")
+        _require_in_room(connection, user, session_id)
         if notes is not None:
             notes = notes.strip()
             if len(notes) > 20000:
@@ -931,14 +1056,14 @@ def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = 
 
 
 def session_transcript(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
-    text, consent = str(data.get("transcript", "")).strip(), data.get("consent_confirmed")
+    text = str(data.get("transcript", "")).strip()
     if not text or len(text) > 30000:
         raise ValueError("Add transcript text up to 30,000 characters.")
-    if consent is not True:
-        raise ValueError("Confirm that everyone in the room agreed before saving a transcript.")
     transcript_id = str(uuid.uuid4())
     with db() as connection:
-        if not connection.execute("SELECT 1 FROM session_participants WHERE session_id=? AND user_id=? AND status='joined'", (session_id, user["id"])).fetchone():
-            raise PermissionError("Only current room participants can save a transcript.")
+        _require_in_room(connection, user, session_id)
+        consent = _consent(connection, session_id)
+        if not consent or not all(consent.values()):
+            raise PermissionError("Everyone who has been in this room needs to agree before a transcript is saved.")
         connection.execute("INSERT INTO session_transcripts(id,session_id,user_id,transcript,consent_confirmed) VALUES(?,?,?,?,1)", (transcript_id, session_id, user["id"], text))
         return {"id": transcript_id, "transcript": text, "created_at": datetime.now(timezone.utc).isoformat()}

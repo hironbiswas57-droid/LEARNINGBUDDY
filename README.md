@@ -185,7 +185,7 @@ The public landing page at `/` is retained. The React workspace and Python API a
 - Five interactive study views: mind maps, flashcards, summary notes, knowledge graphs, and a focus helper. Learner-provided material is transformed in the browser and saved as an unverified artifact.
 - Seeded assessments plus a source-order draft quiz generator built from a learner's own notes. This generator is extractive and deterministic; it does not claim AI question quality.
 
-Live sessions now include small browser WebRTC rooms, host accept/decline controls, single-host and multi-host layouts, private session notes, and consent-gated transcript capture. Peer connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Teacher/tutor discovery, booking, payments, staffed moderation, and real-time community sockets remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
+Live sessions now include small browser WebRTC rooms, host accept/decline controls, single-host and multi-host layouts, private session notes, and consent-gated transcript capture. Peer connections use browser signaling over authenticated Python APIs and STUN by default; set TURN credentials in production for users behind restrictive networks. This direct peer-to-peer prototype is capped at six participants and is not an SFU-scale conferencing service. Teacher/tutor discovery, booking, payments, and real-time community sockets remain future work. See [docs/architecture.md](docs/architecture.md) for details and boundaries.
 
 ## Run locally
 
@@ -211,6 +211,14 @@ Open <http://127.0.0.1:8000/>. Use `/workspace` for the account-based dashboard.
 
 This sample account is only seeded in development. Register a learner account to use the production deployment.
 
+### Tests
+
+```sh
+pip install -r requirements.txt -r requirements-dev.txt
+python -m unittest discover -s tests
+ruff check learnmate tests desktop
+```
+
 ## Deploy the full-stack version to Render
 
 The root [`render.yaml`](render.yaml) defines a Docker **Web Service** that serves the landing page, the React workspace, and the Python API from one origin. Use **New → Blueprint** in Render and select this repository. Review the proposed service settings, then apply the Blueprint.
@@ -230,6 +238,14 @@ You can also create a Web Service manually by choosing the **Docker** runtime, t
 After deployment, the public landing page is `/` and the workspace is `/workspace`. Check `/api/v1/health` for the API.
 
 Render free web services use ephemeral storage and can spin down when idle. This version uses SQLite, so its data may be lost on restarts or redeploys. Use a persistent database before relying on learner records.
+
+### Moderation
+
+Set `LEARNMATE_BOOTSTRAP_ADMIN_EMAIL` and `LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters) before the first start. The app creates that admin once and never promotes an existing account. Admins and moderators see a **Safety desk** in the workspace, where they review reports and read the decision log. Admins can also make a confirmed adult account a moderator there.
+
+Teen and adult accounts are kept apart in communities, messages, and live rooms, based on the age group each person states. Ages are not verified. On ephemeral storage, reports and decisions are lost on restart.
+
+Outside development the app refuses to start with the default `JWT_SECRET`. Set `TRUSTED_PROXIES` when the app runs behind a proxy, so rate limits use the visitor's own address.
 
 ## Optional tutor and reviewer configuration
 

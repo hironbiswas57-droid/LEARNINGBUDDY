@@ -19,9 +19,12 @@ def connect() -> sqlite3.Connection:
 
 
 @contextmanager
-def db() -> Iterator[sqlite3.Connection]:
+def db(immediate: bool = False) -> Iterator[sqlite3.Connection]:
+    """Open a transaction. Use immediate=True when a check and a write must not be interleaved."""
     connection = connect()
     try:
+        if immediate:
+            connection.execute("BEGIN IMMEDIATE")
         yield connection
         connection.commit()
     except Exception:
@@ -39,5 +42,5 @@ def migrate() -> None:
         for migration in sorted(migration_dir.glob("[0-9]*.sql")):
             version = int(migration.name.split("_", 1)[0])
             if version not in applied:
-                connection.executescript(migration.read_text(encoding="utf-8"))
-                connection.execute("INSERT INTO schema_migrations(version) VALUES (?)", (version,))
+                # One transaction per file, so a failed migration leaves nothing half applied.
+                connection.executescript("BEGIN IMMEDIATE;\n%s\n;INSERT INTO schema_migrations(version) VALUES (%d);\nCOMMIT;" % (migration.read_text(encoding="utf-8"), version))

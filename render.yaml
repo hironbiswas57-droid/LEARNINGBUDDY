@@ -28,3 +28,9 @@ services:
         value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
       - key: JWT_SECRET
         generateValue: true
+      - key: TRUSTED_PROXIES
+        value: private,cloudflare
+      - key: LEARNMATE_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: LEARNMATE_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

@@ -1,11 +1,11 @@
 """Curiosity research, learner scoped recommendations, and discussion rooms."""
 
 import json
-import re
 import uuid
 from typing import Any, Dict, Optional
 
 from ..db import db
+from . import moderation, policy
 from .tutor import TutorService
 
 
@@ -137,32 +137,33 @@ def feedback(user: Dict[str, Any], question_id: str, helpful: bool) -> Dict[str,
 
 
 def rooms(user: Optional[Dict[str, Any]] = None) -> list:
-    age = 13 if user is None or _age(user) == "teen" else 18
+    age = policy.age(user) if user and policy.can_browse(user) else 13
     with db() as connection:
         rows = connection.execute("SELECT r.*, (SELECT COUNT(*) FROM curiosity_room_messages m WHERE m.room_id=r.id AND m.status='visible') AS message_count FROM curiosity_rooms r WHERE r.is_active=1 AND r.age_min<=? AND r.age_max>=? ORDER BY r.name", (age, age)).fetchall()
         return [dict(row) for row in rows]
 
 
 def messages(user: Dict[str, Any], room_id: str, limit: int = 60) -> list:
-    age = 13 if _age(user) == "teen" else 18
+    policy.require_social(user)
+    visible, values = policy.visible_author(user)
+    age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM curiosity_rooms WHERE id=? AND is_active=1 AND age_min<=? AND age_max>=?", (room_id, age, age)).fetchone():
             raise LookupError("Study circle not found.")
         rows = connection.execute("""SELECT m.id,m.user_id,u.display_name,m.body,m.status,m.created_at FROM curiosity_room_messages m JOIN users u ON u.id=m.user_id
-             WHERE m.room_id=? AND (m.status='visible' OR m.user_id=?) ORDER BY m.created_at DESC LIMIT ?""", (room_id, user["id"], max(1, min(limit, 100)))).fetchall()
+             WHERE m.room_id=? AND (m.status='visible' OR m.user_id=?) AND""" + visible + "ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?", (room_id, user["id"], *values, max(1, min(limit, 100)))).fetchall()
         return [dict(row) for row in reversed(rows)]
 
 
-_CONTACT = re.compile(r"(?:[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:\+?\d[\s().-]*){9,})")
-
-
 def post_message(user: Dict[str, Any], room_id: str, body: str) -> Dict[str, Any]:
+    policy.require_social(user)
     body = body.strip()
     if not body or len(body) > 1000:
         raise ValueError("Write a message of 1 to 1000 characters.")
-    status = "pending_review" if _CONTACT.search(body) else "visible"
+    policy.check_text(user, body)
+    status = "visible"
     message_id = str(uuid.uuid4())
-    age = 13 if _age(user) == "teen" else 18
+    age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM curiosity_rooms WHERE id=? AND is_active=1 AND age_min<=? AND age_max>=?", (room_id, age, age)).fetchone():
             raise LookupError("Study circle not found.")
@@ -171,18 +172,5 @@ def post_message(user: Dict[str, Any], room_id: str, body: str) -> Dict[str, Any
 
 
 def report_message(user: Dict[str, Any], message_id: str, reason: str) -> Dict[str, Any]:
-    reason = reason.strip()[:300]
-    if not reason:
-        raise ValueError("Add a short reason for the report.")
-    age = 13 if _age(user) == "teen" else 18
-    with db() as connection:
-        row = connection.execute("SELECT m.user_id,r.age_min,r.age_max FROM curiosity_room_messages m JOIN curiosity_rooms r ON r.id=m.room_id WHERE m.id=? AND r.is_active=1", (message_id,)).fetchone()
-        if not row:
-            raise LookupError("Message not found.")
-        if not row["age_min"] <= age <= row["age_max"]:
-            raise LookupError("Message not found.")
-        if row["user_id"] == user["id"]:
-            raise ValueError("You cannot report your own message.")
-        connection.execute("INSERT OR IGNORE INTO curiosity_message_reports(id,message_id,reporter_id,reason) VALUES(?,?,?,?)", (str(uuid.uuid4()), message_id, user["id"], reason))
-        connection.execute("UPDATE curiosity_room_messages SET status='pending_review' WHERE id=?", (message_id,))
-        return {"reported": True, "status": "pending_review"}
+    """Backward-compatible route for the shared reporting flow."""
+    return moderation.report(user, {"target_type": "curiosity_message", "target_id": message_id, "category": "other", "reason": reason})

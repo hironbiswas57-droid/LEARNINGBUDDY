@@ -8,21 +8,27 @@ import json
 import mimetypes
 import re
 import time
-from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import __version__
-from .config import ROOT, settings
-from .db import db, migrate
+from .config import ROOT, check_startup, settings
+from .db import migrate
+from .ratelimit import RateLimiter, client_address, parse_networks
+from .security import read_token
 from .seed import seed
-from .services import auth, career, curiosity, feedback, integrations, learning, maths, science, stem_guide, studio, training
+from .services import auth, career, curiosity, feedback, integrations, learning, maths, moderation, science, stem_guide, studio, training
+from .services.errors import ServiceError
 from .services.tutor import TutorService
+from .services.validation import integer
 
 
 API_PREFIX = "/api/v1"
 STATIC = ROOT / "static"
-_RATE_BUCKETS: Dict[str, list] = {}
+_LIMITER = RateLimiter()
+_TRUSTED_PROXIES = parse_networks(settings.trusted_proxies)
+_DEFAULT_BODY_LIMIT = 256_000
+_BODY_LIMITS = {API_PREFIX + "/documents": 11_000_000, API_PREFIX + "/community/files": 8_500_000}
 _TUTOR = TutorService()
 
 
@@ -33,23 +39,37 @@ class APIError(Exception):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LearnMate/0.1"
+    server_version = "LearnMate"
+    sys_version = ""
+    timeout = 30  # Seconds a connection may stay silent.
 
     def log_message(self, fmt: str, *args: Any) -> None:
         # Keep local logs concise and avoid logging user message bodies.
         print("%s - %s" % (self.address_string(), fmt % args))
 
-    def _rate_limit(self, path: str) -> None:
-        now = time.time()
-        address = self.client_address[0]
-        room_signaling = path.startswith(API_PREFIX + "/live-sessions/")
-        bucket_key = address + (":live-room" if room_signaling else ":default")
-        bucket = [value for value in _RATE_BUCKETS.get(bucket_key, []) if now - value < 60]
-        limit = max(settings.request_rate_per_minute, 300) if room_signaling else settings.request_rate_per_minute
-        if len(bucket) >= limit:
+    def _client(self) -> str:
+        return client_address(self.client_address[0], self.headers.get("X-Forwarded-For", ""), _TRUSTED_PROXIES)
+
+    def _limit(self, key: str, limit: int, window: float = 60) -> None:
+        if not _LIMITER.allow(key, limit, window):
             raise APIError(429, "rate_limited", "Too many requests. Please try again shortly.")
-        bucket.append(now)
-        _RATE_BUCKETS[bucket_key] = bucket
+
+    def _rate_limit(self, path: str) -> None:
+        """Limit signed-in people by account, so a shared network does not share one allowance."""
+        room = path.startswith(API_PREFIX + "/live-sessions/")
+        limit = max(settings.request_rate_per_minute, 300) if room else settings.request_rate_per_minute
+        kind = "room:" if room else "api:"
+        try:
+            self._limit(kind + "user:" + str(read_token(self._bearer())["sub"]), limit)
+        except (ValueError, KeyError):
+            self._limit(kind + "address:" + self._client(), limit)
+
+    def _limit_sign_in(self, email: str) -> None:
+        email = email.strip().lower()[:254]
+        self._limit("sign-in:address:" + self._client(), 30)
+        # The account-wide limit is higher, so a stranger cannot easily lock someone out.
+        self._limit("sign-in:pair:" + self._client() + ":" + email, 10, 900)
+        self._limit("sign-in:account:" + email, 60, 900)
 
     def _json(self, status: int, payload: Dict[str, Any]) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -69,31 +89,47 @@ class Handler(BaseHTTPRequestHandler):
             payload["meta"] = meta
         self._json(status, payload)
 
-    def _body(self) -> Dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length > 11_000_000:
-            raise APIError(413, "payload_too_large", "Request body cannot exceed 11 MB.")
+    def _content_length(self, maximum: int) -> int:
+        if self.headers.get("Transfer-Encoding"):
+            raise APIError(411, "length_required", "Send the request with a Content-Length header.")
+        raw = self.headers.get("Content-Length", "0").strip()
+        if not (raw.isascii() and raw.isdigit()):
+            raise APIError(400, "invalid_length", "Content-Length must be a whole number.")
+        length = int(raw)
+        if length > maximum:
+            # Read a little so most clients receive this answer instead of a dropped connection.
+            self.rfile.read(min(length, _DEFAULT_BODY_LIMIT))
+            raise APIError(413, "payload_too_large", "This request is too large.")
+        return length
+
+    def _body(self, path: str) -> Dict[str, Any]:
+        if path in _BODY_LIMITS:
+            self._user()  # Check the account before accepting a large upload.
+        length = self._content_length(_BODY_LIMITS.get(path, _DEFAULT_BODY_LIMIT))
         if length == 0:
             return {}
         try:
             value = json.loads(self.rfile.read(length).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             raise APIError(400, "invalid_json", "Request body must be valid JSON.") from exc
         if not isinstance(value, dict):
             raise APIError(400, "invalid_body", "Request body must be a JSON object.")
         return value
 
+    def _bearer(self) -> str:
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        return token.strip() if scheme.lower() == "bearer" else ""
+
     def _user(self, roles: Tuple[str, ...] = ()) -> Dict[str, Any]:
-        header = self.headers.get("Authorization", "")
-        scheme, _, token = header.partition(" ")
-        if scheme.lower() != "bearer" or not token:
+        token = self._bearer()
+        if not token:
             raise APIError(401, "unauthorized", "Sign in to continue.")
-        try:
-            user = auth.authenticate(token)
-        except auth.AuthError as exc:
-            raise APIError(exc.status, exc.code, exc.message) from exc
-        if roles and user["role"] not in roles:
+        user = auth.authenticate(token)
+        # Staff keep their own learning tools, and admins can do everything moderators can.
+        granted = {"ADMIN": ("ADMIN", "MODERATOR", "LEARNER"), "MODERATOR": ("MODERATOR", "LEARNER")}.get(user["role"], (user["role"],))
+        if roles and not set(roles) & set(granted):
             raise APIError(403, "forbidden", "Your account does not have permission to access this resource.")
+        user["timezone"] = self.headers.get("X-Timezone", "")
         return user
 
     def _optional_user(self) -> Optional[Dict[str, Any]]:
@@ -105,12 +141,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
-            self._rate_limit(path)
+            if path.startswith((API_PREFIX, "/webhooks/")):
+                self._rate_limit(path)
             if method == "POST" and path == "/webhooks/tally":
-                length = int(self.headers.get("Content-Length", "0"))
-                if length <= 0 or length > 1_000_000:
-                    raise APIError(413, "payload_too_large", "Tally webhook payload must be under 1 MB.")
-                raw = self.rfile.read(length)
+                raw = self.rfile.read(self._content_length(1_000_000))
                 try:
                     payload = json.loads(raw.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -125,18 +159,21 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise APIError(404, "not_found", "This route does not exist.")
             query = parsed.query
-            body = self._body() if method in ("POST", "PUT", "PATCH", "DELETE") else {}
+            body = self._body(path) if method in ("POST", "PUT", "PATCH", "DELETE") else {}
             self._route(method, path, query, body)
         except APIError as exc:
             self._json(exc.status, {"error": {"code": exc.code, "message": exc.message}})
-        except auth.AuthError as exc:
+        except ServiceError as exc:
             self._json(exc.status, {"error": {"code": exc.code, "message": exc.message}})
         except PermissionError as exc:
             self._json(403, {"error": {"code": "forbidden", "message": str(exc)}})
         except LookupError as exc:
-            self._json(404, {"error": {"code": "not_found", "message": str(exc)}})
+            message = str(exc) if type(exc) is LookupError else "The requested item was not found."
+            self._json(404, {"error": {"code": "not_found", "message": message}})
         except ValueError as exc:
             self._json(400, {"error": {"code": "invalid_request", "message": str(exc)}})
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
         except Exception as exc:
             print("Unhandled API error: %s" % type(exc).__name__)
             self._json(500, {"error": {"code": "internal_error", "message": "Something went wrong. Please try again."}})
@@ -204,7 +241,46 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
+    def _safety_route(self, method: str, path: str, query: str, body: Dict[str, Any]) -> bool:
+        """Reports, blocks, notices, and staff tools. Returns False for any other path."""
+        route = path.removeprefix(API_PREFIX)
+        params = parse_qs(query)
+        item = re.fullmatch(r"/(blocks|notices|moderation/reports|admin/answers)/([A-Za-z0-9-]+)(?:/(read|actions|verification))?", route)
+        key = (method, route) if not item else (method, item.group(1) + "/*" + ("/" + item.group(3) if item.group(3) else ""))
+        target = item.group(2) if item else ""
+        if key == ("POST", "/auth/age-group"):
+            self._data(auth.confirm_age(self._user(), str(body.get("age_bracket", ""))))
+        elif key == ("POST", "/reports"):
+            self._data(moderation.report(self._user(), body), 201)
+        elif key == ("GET", "/blocks"):
+            self._data(moderation.blocks(self._user()))
+        elif key == ("POST", "/blocks"):
+            self._data(moderation.block(self._user(), str(body.get("user_id", ""))), 201)
+        elif key == ("DELETE", "blocks/*"):
+            self._data(moderation.unblock(self._user(), target))
+        elif key == ("GET", "/notices"):
+            self._data(moderation.notices(self._user()))
+        elif key == ("POST", "notices/*/read"):
+            self._data(moderation.read_notice(self._user(), target))
+        elif key == ("GET", "/moderation/reports"):
+            self._user(("MODERATOR",))
+            self._data(moderation.queue(params.get("status", ["open"])[0]))
+        elif key == ("POST", "moderation/reports/*/actions"):
+            self._data(moderation.act(self._user(("MODERATOR",)), target, str(body.get("action", "")), str(body.get("note", ""))))
+        elif key == ("GET", "/moderation/audit-log"):
+            self._user(("MODERATOR",))
+            self._data(moderation.audit_log())
+        elif key == ("POST", "/admin/roles"):
+            self._data(moderation.set_role(self._user(("ADMIN",)), str(body.get("email", "")), str(body.get("role", "")).upper()))
+        elif key == ("PATCH", "admin/answers/*/verification"):
+            self._data(studio.set_answer_verification(self._user(("ADMIN",)), target, str(body.get("status", ""))))
+        else:
+            return False
+        return True
+
     def _route(self, method: str, path: str, query: str, body: Dict[str, Any]) -> None:
+        if self._safety_route(method, path, query, body):
+            return
         if method == "GET" and path == API_PREFIX + "/integrations/public-config":
             self._data(integrations.public_config())
             return
@@ -242,12 +318,11 @@ class Handler(BaseHTTPRequestHandler):
             self._data({"status": "ok", "version": __version__})
             return
         if method == "POST" and path == API_PREFIX + "/auth/register":
-            try:
-                self._data(auth.register(body), 201)
-            except auth.AuthError:
-                raise
+            self._limit("register:address:" + self._client(), 20, 3600)
+            self._data(auth.register(body), 201)
             return
         if method == "POST" and path == API_PREFIX + "/auth/login":
+            self._limit_sign_in(str(body.get("email", "")))
             self._data(auth.login(str(body.get("email", "")), str(body.get("password", ""))))
             return
         if method == "POST" and path == API_PREFIX + "/auth/refresh":
@@ -264,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if method == "GET" and path == API_PREFIX + "/learners/me":
             user = self._user(("LEARNER",))
-            self._data(learning.profile_for(user["id"]))
+            self._data(learning.profile_for(user["id"], user["timezone"]))
             return
         if path == API_PREFIX + "/learners/me" and method == "PATCH":
             user = self._user(("LEARNER",))
@@ -282,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(re.escape(API_PREFIX) + r"/courses/([A-Za-z0-9-]+)/enroll", path)
         if method == "POST" and match:
             user = self._user(("LEARNER",))
-            self._data(learning.enroll(user["id"], match.group(1)), 201)
+            self._data(learning.enroll(user, match.group(1)), 201)
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/courses/([A-Za-z0-9-]+)/lessons", path)
         if method == "GET" and match:
@@ -304,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET":
                 self._data(learning.goals_for(user["id"]))
             elif method == "POST":
-                self._data(learning.create_goal(user["id"], body), 201)
+                self._data(learning.create_goal(user["id"], body, user["timezone"]), 201)
             else:
                 raise APIError(405, "method_not_allowed", "This method is not supported for goals.")
             return
@@ -322,11 +397,11 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(re.escape(API_PREFIX) + r"/focus/sessions/([A-Za-z0-9-]+)", path)
         if method == "PATCH" and match:
             user = self._user(("LEARNER",))
-            self._data(learning.finish_focus(user["id"], match.group(1), str(body.get("state", "completed"))))
+            self._data(learning.update_focus(user["id"], match.group(1), str(body.get("state", "completed")), user["timezone"]))
             return
         if method == "POST" and path == API_PREFIX + "/ai/tutor/messages":
             user = self._user(("LEARNER",))
-            self._data(_TUTOR.reply(user, str(body.get("message", "")), body.get("conversation_id"), str(body.get("subject", "")), use_my_documents=body.get("use_my_documents") is True), 201)
+            self._data(_TUTOR.reply(user, str(body.get("message", "")), str(body.get("conversation_id") or "") or None, str(body.get("subject", "")), use_my_documents=body.get("use_my_documents") is True), 201)
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/ai/tutor/messages/([A-Za-z0-9-]+)/subject-feedback", path)
         if method == "POST" and match:
@@ -386,14 +461,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if method == "GET" and path == API_PREFIX + "/learning/resources":
             params = parse_qs(query)
-            self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [40])[0])))
+            self._data(science.resources(params.get("q", [""])[0], params.get("subject", [""])[0], integer(params.get("limit", ["40"])[0], "limit", 1, 100, clamp=True)))
             return
         if method == "GET" and path == API_PREFIX + "/learning/dataset-status":
             self._data(science.dataset_status() + [maths.status(), stem_guide.status()])
             return
         if method == "GET" and path == API_PREFIX + "/learning/illustrations":
             params = parse_qs(query)
-            self._data(science.illustration_gallery(params.get("q", [""])[0], params.get("subject", [""])[0], int(params.get("limit", [36])[0])))
+            self._data(science.illustration_gallery(params.get("q", [""])[0], params.get("subject", [""])[0], integer(params.get("limit", ["36"])[0], "limit", 1, 100, clamp=True)))
             return
         match = re.fullmatch(re.escape(API_PREFIX) + r"/learning/resources/([A-Za-z0-9-]+)", path)
         if method == "GET" and match:
@@ -411,7 +486,7 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(re.escape(API_PREFIX) + r"/curation/answers/([A-Za-z0-9-]+)/feedback", path)
         if method == "POST" and match:
             user = self._user(("LEARNER",))
-            self._data(studio.vote_answer(user, match.group(1), int(body.get("vote", 0)), str(body.get("note", ""))), 201)
+            self._data(studio.vote_answer(user, match.group(1), integer(body.get("vote"), "Vote", -1, 1), str(body.get("note", ""))), 201)
             return
         if method == "GET" and path == API_PREFIX + "/learning/guides":
             self._data(studio.guides())
@@ -611,7 +686,7 @@ class Handler(BaseHTTPRequestHandler):
             user = self._user(("LEARNER",))
             self._data(studio.session_decide(user, match.group(1), match.group(2), str(body.get("decision", ""))))
             return
-        match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/(enter|leave|room-state|signals|notes|transcripts)", path)
+        match = re.fullmatch(re.escape(API_PREFIX) + r"/live-sessions/([A-Za-z0-9-]+)/(enter|leave|end|consent|room-state|signals|notes|transcripts)", path)
         if match:
             user = self._user(("LEARNER",))
             session_id, action = match.groups()
@@ -619,11 +694,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._data(studio.session_join_accepted(user, session_id))
             elif action == "leave" and method == "POST":
                 self._data(studio.session_leave(user, session_id))
+            elif action == "end" and method == "POST":
+                self._data(studio.end_live_session(user, session_id))
+            elif action == "consent" and method == "POST":
+                if not isinstance(body.get("granted"), bool):
+                    raise APIError(400, "invalid_request", "granted must be true or false.")
+                self._data(studio.session_consent(user, session_id, body["granted"]))
             elif action == "room-state" and method == "GET":
-                try:
-                    after_id = int(parse_qs(query).get("after", ["0"])[0])
-                except ValueError as exc:
-                    raise APIError(400, "invalid_request", "after must be a number.") from exc
+                after_id = integer(parse_qs(query).get("after", ["0"])[0], "after", 0, 2**53)
                 self._data(studio.session_room_state(user, session_id, after_id))
             elif action == "signals" and method == "POST":
                 self._data(studio.session_signal(user, session_id, body), 201)
@@ -693,10 +771,7 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             user = self._user(("LEARNER",))
             if method == "GET":
-                try:
-                    limit = int(parse_qs(query).get("limit", ["60"])[0])
-                except ValueError as exc:
-                    raise APIError(400, "invalid_request", "limit must be a number.") from exc
+                limit = integer(parse_qs(query).get("limit", ["60"])[0], "limit", 1, 100, clamp=True)
                 self._data(curiosity.messages(user, match.group(1), limit))
             elif method == "POST":
                 self._data(curiosity.post_message(user, match.group(1), str(body.get("body", ""))), 201)
@@ -712,9 +787,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create_app() -> None:
-    if settings.environment != "development" and settings.jwt_secret == "local-development-only-change-me":
-        raise RuntimeError("Set JWT_SECRET before starting outside development.")
+    check_startup(settings)
     migrate()
+    moderation.bootstrap_admin()
     seed()
     curiosity.seed_catalog()
     studio.seed_catalog()
