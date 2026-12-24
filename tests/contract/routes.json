@@ -1,0 +1,3274 @@
+{
+ "DELETE /ai/training/contributions/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "shared_source_disabled": "boolean",
+     "status": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "DELETE /blocks/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "blocked": "boolean",
+     "user_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "DELETE /community/devices/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "device_id": "string",
+     "revoked": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "DELETE /goals": {
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "DELETE on a read-only route": {
+  "body": {
+   "error": {
+    "code": "not_found",
+    "message": "This API route does not exist."
+   }
+  },
+  "status": 404
+ },
+ "GET /admin/ai-training/contributions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "consent_version": "string",
+      "consented_at": "string",
+      "document_id": "string",
+      "id": "string",
+      "page_count": "number",
+      "subject": "string",
+      "text_characters": "number",
+      "text_preview": "string",
+      "title": "string",
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/ai-training/contributions/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "consent_version": "string",
+     "consented_at": "string",
+     "document_id": "string",
+     "extracted_text": "string",
+     "id": "string",
+     "page_count": "number",
+     "status": "string",
+     "subject": "string",
+     "title": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/ai-training/examples": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "completion": "string",
+      "contribution_id": "string",
+      "created_at": "string",
+      "id": "string",
+      "prompt": "string",
+      "subject": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/ai-training/export": {
+  "allowed": {
+   "body": {
+    "data": {
+     "count": "number",
+     "examples": [
+      {
+       "messages": [
+        {
+         "content": "string",
+         "role": "string"
+        }
+       ]
+      }
+     ],
+     "format": "string",
+     "jsonl": "string",
+     "note": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/ai-training/subject-feedback": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "created_at": "string",
+      "helpful": "boolean",
+      "message_id": "string",
+      "note": "string",
+      "query_text": "string",
+      "retrieval_method": "string",
+      "subject_plan": {
+       "biology_first": "boolean",
+       "hierarchy": [
+        {
+         "rank": "number",
+         "role": "string",
+         "subject": "string"
+        }
+       ],
+       "omit_unrelated_subjects": "boolean",
+       "omitted_subjects": [],
+       "primary_subject": "string",
+       "subject_order": [
+        "string"
+       ]
+      },
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /admin/feedback": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "category": "string",
+      "created_at": "string",
+      "display_name": "null|string",
+      "id": "string",
+      "message": "string",
+      "rating": "number",
+      "source": "string",
+      "status": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /ai/training/contributions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "candidate_examples": "number",
+      "consented_at": "string",
+      "document_id": "string",
+      "id": "string",
+      "review_note": "string",
+      "status": "string",
+      "subject": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /ai/tutor/conversations/{id}/retrievals": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "assistant_message_id": "string",
+      "created_at": "string",
+      "id": "string",
+      "math_sources": [],
+      "query_text": "string",
+      "result_count": "number",
+      "retrieval_method": "string",
+      "retrieval_text": "string",
+      "sources": [
+       {
+        "level": "string",
+        "material_id": "string",
+        "rank": "number",
+        "relevance": "number",
+        "source_title": "string",
+        "source_url": "string",
+        "subject": "string",
+        "title": "string",
+        "topic": "string",
+        "verification_status": "string"
+       }
+      ],
+      "subject_filter": "string",
+      "subject_plan": {
+       "biology_first": "boolean",
+       "hierarchy": [
+        {
+         "rank": "number",
+         "role": "string",
+         "subject": "string"
+        }
+       ],
+       "omit_unrelated_subjects": "boolean",
+       "omitted_subjects": [],
+       "primary_subject": "string",
+       "subject_order": [
+        "string"
+       ]
+      },
+      "user_message_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /analytics/overview": {
+  "allowed": {
+   "body": {
+    "data": {
+     "badges": [
+      {
+       "badge_key": "string",
+       "earned_at": "string"
+      }
+     ],
+     "daily_target_minutes": "number",
+     "goals_today": {
+      "completed": "number",
+      "total": "number"
+     },
+     "streak_days": "number",
+     "study_sessions_week": "number",
+     "today_minutes": "number",
+     "week": [
+      {
+       "date": "string",
+       "day": "string",
+       "minutes": "number"
+      }
+     ],
+     "xp": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /auth/me": {
+  "allowed": {
+   "body": {
+    "data": {
+     "age_bracket": "string",
+     "age_confirmed": "boolean",
+     "display_name": "string",
+     "email": "string",
+     "id": "string",
+     "preferred_language": "string",
+     "role": "string",
+     "social_suspended": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /blocks": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "created_at": "string",
+      "display_name": "string",
+      "id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /career/credentials/{id}": {
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /career/portfolio": {
+  "allowed": {
+   "body": {
+    "data": {
+     "completed_simulations": "number",
+     "credentials": [],
+     "total_simulations": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /career/simulations": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "attempt_count": "number",
+      "best_score": "null",
+      "duration_minutes": "number",
+      "id": "string",
+      "level": "string",
+      "options": [
+       {
+        "id": "string",
+        "label": "string"
+       }
+      ],
+      "passed": "boolean",
+      "role": "string",
+      "scenario": "string",
+      "skill": "string",
+      "skills": [
+       "string"
+      ],
+      "task": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "attempt_count": "number",
+      "best_score": "null",
+      "duration_minutes": "number",
+      "id": "string",
+      "level": "string",
+      "options": [
+       {
+        "id": "string",
+        "label": "string"
+       }
+      ],
+      "passed": "boolean",
+      "role": "string",
+      "scenario": "string",
+      "skill": "string",
+      "skills": [
+       "string"
+      ],
+      "task": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /communities": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "age_max": "number",
+      "age_min": "number",
+      "chat_count": "number",
+      "description": "string",
+      "discussion_count": "number",
+      "id": "string",
+      "is_member": "number",
+      "kind": "string",
+      "member_count": "number",
+      "name": "string",
+      "subject": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "age_max": "number",
+      "age_min": "number",
+      "chat_count": "number",
+      "description": "string",
+      "discussion_count": "number",
+      "id": "string",
+      "is_member": "number",
+      "kind": "string",
+      "member_count": "number",
+      "name": "string",
+      "subject": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /communities/rooms": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "age_max": "number",
+      "age_min": "number",
+      "id": "string",
+      "is_active": "number",
+      "message_count": "number",
+      "name": "string",
+      "prompt": "string",
+      "topic": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "age_max": "number",
+      "age_min": "number",
+      "id": "string",
+      "is_active": "number",
+      "message_count": "number",
+      "name": "string",
+      "prompt": "string",
+      "topic": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /communities/rooms/{id}/messages": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "body": "string",
+      "created_at": "string",
+      "display_name": "string",
+      "id": "string",
+      "status": "string",
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /communities/{id}/chat": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "attachments": [],
+      "bio": "string",
+      "body": "string",
+      "created_at": "string",
+      "display_name": "string",
+      "handle": "string",
+      "id": "string",
+      "mentions": [],
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /communities/{id}/direct-messages/{peer}": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "attachments": [],
+      "body": "string",
+      "community_id": "string",
+      "created_at": "string",
+      "display_name": "string",
+      "handle": "string",
+      "id": "string",
+      "read_at": "null",
+      "recipient_id": "string",
+      "sender_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /communities/{id}/discussions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "attachments": [
+       {
+        "byte_size": "number",
+        "device_fingerprint": "string",
+        "file_name": "string",
+        "id": "string",
+        "mime_type": "string",
+        "sha256": "string",
+        "signature_verified": "boolean"
+       }
+      ],
+      "body": "string",
+      "created_at": "string",
+      "display_name": "string",
+      "feed_at": "string",
+      "feed_key": "string",
+      "handle": "string",
+      "id": "string",
+      "is_liked": "number",
+      "is_reposted": "number",
+      "like_count": "number",
+      "mentions": [],
+      "reply_count": "number",
+      "repost_count": "number",
+      "reposted_by": "null|string",
+      "reposted_by_name": "null|string",
+      "title": "string",
+      "updated_at": "string",
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /communities/{id}/members": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "age_bracket": "string",
+      "bio": "string",
+      "display_name": "string",
+      "follower_count": "number",
+      "handle": "string",
+      "id": "string",
+      "is_following": "number",
+      "joined_at": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /community/devices": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "created_at": "string",
+      "device_id": "string",
+      "fingerprint": "string",
+      "revoked_at": "null"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /community/files/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "byte_size": "number",
+     "content_base64": "string",
+     "device_fingerprint": "string",
+     "file_name": "string",
+     "id": "string",
+     "mime_type": "string",
+     "sha256": "string",
+     "signature_verified": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /community/posts/{id}/comments": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "bio": "string",
+      "body": "string",
+      "created_at": "string",
+      "display_name": "string",
+      "handle": "string",
+      "id": "string",
+      "user_id": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /community/profile": {
+  "allowed": {
+   "body": {
+    "data": {
+     "age_bracket": "string",
+     "bio": "string",
+     "display_name": "string",
+     "handle": "string",
+     "id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /community/profiles/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "age_bracket": "string",
+     "bio": "string",
+     "display_name": "string",
+     "handle": "string",
+     "id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /courses": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "color": "string",
+      "description": "string",
+      "duration_minutes": "number",
+      "enrolled": "number",
+      "id": "string",
+      "lesson_count": "number",
+      "level": "string",
+      "progress": "number",
+      "subject": "string",
+      "title": "string"
+     }
+    ],
+    "meta": {
+     "count": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /courses/{id}/certificate": {
+  "allowed": {
+   "body": {
+    "data": {
+     "course_title": "string",
+     "display_name": "string",
+     "id": "string",
+     "issued_at": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /courses/{id}/lessons": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "completed": "number",
+      "content": "string",
+      "id": "string",
+      "kind": "string",
+      "order_index": "number",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /curation/answers": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "assumptions": [
+       "string"
+      ],
+      "confidence": "number",
+      "created_at": "string",
+      "final_takeaway": "string",
+      "helpful_count": "number",
+      "id": "string",
+      "my_vote": "null",
+      "needs_work_count": "number",
+      "pitfalls": [
+       "string"
+      ],
+      "prerequisites": [
+       "string"
+      ],
+      "question": "string",
+      "restatement": "string",
+      "sources": [
+       {
+        "label": "string",
+        "url": "string"
+       }
+      ],
+      "steps": [
+       "string"
+      ],
+      "subject": "string",
+      "tags": [
+       "string"
+      ],
+      "topic": "string",
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "assumptions": [
+       "string"
+      ],
+      "confidence": "number",
+      "created_at": "string",
+      "final_takeaway": "string",
+      "helpful_count": "number",
+      "id": "string",
+      "my_vote": "null",
+      "needs_work_count": "number",
+      "pitfalls": [
+       "string"
+      ],
+      "prerequisites": [
+       "string"
+      ],
+      "question": "string",
+      "restatement": "string",
+      "sources": [
+       {
+        "label": "string",
+        "url": "string"
+       }
+      ],
+      "steps": [
+       "string"
+      ],
+      "subject": "string",
+      "tags": [
+       "string"
+      ],
+      "topic": "string",
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /curiosity/articles": {
+  "allowed": {
+   "body": {
+    "data": {
+     "articles": [
+      {
+       "age_max": "number",
+       "age_min": "number",
+       "created_at": "string",
+       "hook": "string",
+       "id": "string",
+       "is_active": "number",
+       "reading_minutes": "number",
+       "saved": "number",
+       "source_name": "string",
+       "source_url": "string",
+       "summary": "string",
+       "title": "string",
+       "topic": "string"
+      }
+     ],
+     "recommendations_enabled": "boolean",
+     "recommended_topics": []
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": {
+     "articles": [
+      {
+       "hook": "string",
+       "id": "string",
+       "reading_minutes": "number",
+       "source_name": "string",
+       "source_url": "string",
+       "summary": "string",
+       "title": "string",
+       "topic": "string"
+      }
+     ],
+     "recommendations_enabled": "boolean",
+     "recommended_topics": []
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /curiosity/preferences": {
+  "allowed": {
+   "body": {
+    "data": {
+     "recommendations_enabled": "boolean",
+     "scope": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /curiosity/questions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "answer": "string",
+      "article_id": "null",
+      "created_at": "string",
+      "id": "string",
+      "prompt": "string",
+      "solution_deck": {
+       "explanation": "string",
+       "start_here": "string",
+       "try_next": "string",
+       "verification": "string"
+      },
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /documents": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "byte_size": "number",
+      "contribution_id": "string",
+      "contribution_status": "string",
+      "created_at": "string",
+      "extraction_status": "string",
+      "id": "string",
+      "page_count": "number",
+      "subject": "string",
+      "tags": [
+       "string"
+      ],
+      "title": "string",
+      "topic_terms": [
+       "string"
+      ]
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /documents/{id}/insights": {
+  "allowed": {
+   "body": {
+    "data": {
+     "document_id": "string",
+     "extracted_text_preview": "string",
+     "recurring_terms": [
+      {
+       "count": "number",
+       "term": "string"
+      }
+     ],
+     "response_count": "number",
+     "responses": [
+      {
+       "created_at": "string",
+       "insights": "string",
+       "response": "string"
+      }
+     ],
+     "title": "string",
+     "topics": [
+      {
+       "frequency": "number",
+       "topic": "string"
+      }
+     ]
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /goals": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "category": "string",
+      "completed": "number",
+      "detail": "string",
+      "due_date": "string",
+      "id": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /health": {
+  "visitor": {
+   "body": {
+    "data": {
+     "status": "string",
+     "version": "string"
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /integrations/public-config": {
+  "visitor": {
+   "body": {
+    "data": {
+     "airtable_enabled": "boolean",
+     "tally_form_url": "string",
+     "vapi_assistant_id": "string",
+     "vapi_enabled": "boolean",
+     "vapi_public_key": "string"
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /learners/me": {
+  "allowed": {
+   "body": {
+    "data": {
+     "accessibility_preferences": [],
+     "age_bracket": "string",
+     "daily_target_minutes": "number",
+     "display_name": "string",
+     "education_level": "string",
+     "email": "string",
+     "id": "string",
+     "interests": [],
+     "learning_pace": "string",
+     "preferred_language": "string",
+     "role": "string",
+     "streak_days": "number",
+     "user_id": "string",
+     "xp": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /learning/artifacts": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "artifact_type": "string",
+      "content": {
+       "cards": "[{\"back\": \"string\", \"front\": \"string\"}]|absent",
+       "diagram_type": "absent|string",
+       "edges": "[{\"from\": \"string\", \"label\": \"string\", \"to\": \"string\"}]|absent",
+       "kind": "absent|string",
+       "nodes": "[{\"height\": \"number\", \"id\": \"string\", \"label\": \"string\", \"width\": \"number\", \"x\": \"number\", \"y\": \"number\"}]|absent",
+       "note": "absent|string",
+       "source_label": "absent|string",
+       "title": "absent|string",
+       "verification_status": "absent|string"
+      },
+      "created_at": "string",
+      "id": "string",
+      "source_id": "null|string",
+      "source_kind": "string",
+      "title": "string",
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /learning/dataset-status": {
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "excluded_records": "absent|number",
+      "import_status": "string",
+      "imported_chunks": "absent|number",
+      "imported_records": "absent|number",
+      "received_records": "number",
+      "review_note": "string",
+      "source_dataset": "string",
+      "subject": "string",
+      "updated_at": "absent|null"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/guides": {
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "guide": {
+       "approach": [
+        "string"
+       ],
+       "practice": [
+        "string"
+       ],
+       "prioritize": [
+        "string"
+       ]
+      },
+      "id": "string",
+      "level": "string",
+      "subject": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/illustrations": {
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "diagram_style": "string",
+      "id": "string",
+      "level": "string",
+      "source_dataset": "string",
+      "source_title": "string",
+      "source_url": "string",
+      "subject": "string",
+      "subtopic": "string",
+      "summary": "string",
+      "title": "string",
+      "topic": "string",
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/labs": {
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "id": "string",
+      "materials": [
+       "string"
+      ],
+      "question": "string",
+      "reflection_prompts": [
+       "string"
+      ],
+      "safety_notes": [
+       "string"
+      ],
+      "steps": [
+       "string"
+      ],
+      "subject": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/quizzes": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "assessment_type": "string",
+      "id": "string",
+      "question_count": "number",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "assessment_type": "string",
+      "id": "string",
+      "question_count": "number",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/quizzes/{id}/questions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "difficulty": "number",
+      "id": "string",
+      "options": [
+       "string"
+      ],
+      "prompt": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "difficulty": "number",
+      "id": "string",
+      "options": [
+       "string"
+      ],
+      "prompt": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/resources": {
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "id": "string",
+      "level": "string",
+      "source_dataset": "string",
+      "source_title": "string",
+      "source_url": "string",
+      "subject": "string",
+      "subtopic": "string",
+      "summary": "string",
+      "title": "string",
+      "topic": "string",
+      "verification_status": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /learning/resources/{id}": {
+  "visitor": {
+   "body": {
+    "data": {
+     "created_at": "string",
+     "explanation": "string",
+     "id": "string",
+     "is_active": "number",
+     "level": "string",
+     "source_dataset": "string",
+     "source_record": "number",
+     "source_title": "string",
+     "source_url": "string",
+     "structured_content": {
+      "common_misconceptions": [],
+      "curriculum_keywords": [
+       "string"
+      ],
+      "definition": "string",
+      "equations": [],
+      "example": "string",
+      "key_terms": [
+       "string"
+      ]
+     },
+     "subject": "string",
+     "subtopic": "string",
+     "summary": "string",
+     "title": "string",
+     "topic": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /live-sessions": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "attendee_count": "number",
+      "capacity": "number",
+      "description": "string",
+      "ends_at": "null",
+      "host": "string",
+      "host_id": "string",
+      "hosting_mode": "string",
+      "id": "string",
+      "is_host": "number",
+      "my_status": "string",
+      "provider": "string",
+      "starts_at": "string",
+      "status": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "data": [
+     {
+      "attendee_count": "number",
+      "capacity": "number",
+      "description": "string",
+      "ends_at": "null",
+      "host": "string",
+      "host_id": "null",
+      "hosting_mode": "string",
+      "id": "string",
+      "is_host": "number",
+      "my_status": "null",
+      "provider": "string",
+      "starts_at": "string",
+      "status": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  }
+ },
+ "GET /live-sessions/ice-config": {
+  "allowed": {
+   "body": {
+    "data": {
+     "ice_servers": [
+      {
+       "urls": [
+        "string"
+       ]
+      }
+     ],
+     "turn_configured": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /live-sessions/{id}/notes": {
+  "allowed": {
+   "body": {
+    "data": {
+     "notes": "string",
+     "updated_at": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /live-sessions/{id}/room-state": {
+  "allowed": {
+   "body": {
+    "data": {
+     "cursor": "number",
+     "host_id": "string",
+     "hosting_mode": "string",
+     "notes": "string",
+     "participants": [
+      {
+       "display_name": "string",
+       "id": "string",
+       "status": "string",
+       "transcript_consent": "boolean",
+       "updated_at": "string"
+      }
+     ],
+     "session_id": "string",
+     "signals": [
+      {
+       "id": "number",
+       "payload": {
+        "sdp": "string",
+        "type": "string"
+       },
+       "sender_id": "string",
+       "signal_type": "string"
+      }
+     ],
+     "transcript_allowed": "boolean",
+     "transcripts": []
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /moderation/audit-log": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "action": "string",
+      "actor": "string",
+      "created_at": "string",
+      "detail": "string",
+      "id": "string",
+      "resource_id": "string",
+      "resource_type": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /moderation/reports": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "category": "string",
+      "created_at": "string",
+      "id": "string",
+      "owner_age_group": "string",
+      "owner_id": "string",
+      "owner_name": "string",
+      "owner_suspended": "number",
+      "reason": "string",
+      "report_count": "number",
+      "resolved_at": "null",
+      "snapshot": "string",
+      "status": "string",
+      "target_id": "string",
+      "target_type": "string",
+      "urgent": "boolean",
+      "visibility": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "GET /notices": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "body": "string",
+      "created_at": "string",
+      "id": "string",
+      "title": "string"
+     }
+    ]
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "JSON that is not an object": {
+  "body": {
+   "error": {
+    "code": "invalid_body",
+    "message": "Request body must be a JSON object."
+   }
+  },
+  "status": 400
+ },
+ "PATCH /admin/ai-training/contributions/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "shared_material_id": "string",
+     "status": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "PATCH /admin/ai-training/examples/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "status": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "PATCH /admin/answers/{id}/verification": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "PATCH /admin/feedback/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "status": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "PATCH /communities/{id}/discussions/{post}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "body": "string",
+     "id": "string",
+     "mentions": [],
+     "title": "string",
+     "updated": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "PATCH /community/profile": {
+  "allowed": {
+   "body": {
+    "data": {
+     "bio": "string",
+     "display_name": "string",
+     "handle": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "PATCH /curiosity/preferences": {
+  "allowed": {
+   "body": {
+    "data": {
+     "recommendations_enabled": "boolean",
+     "scope": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "PATCH /focus/sessions/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "distraction_count": "number",
+     "ended_at": "null",
+     "focus_state": "string",
+     "id": "string",
+     "planned_minutes": "number",
+     "started_at": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "PATCH /goals/{id}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "category": "string",
+     "completed": "number",
+     "detail": "string",
+     "due_date": "string",
+     "id": "string",
+     "title": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "PATCH /learners/me": {
+  "allowed": {
+   "body": {
+    "data": {
+     "accessibility_preferences": [],
+     "age_bracket": "string",
+     "daily_target_minutes": "number",
+     "display_name": "string",
+     "education_level": "string",
+     "email": "string",
+     "id": "string",
+     "interests": [],
+     "learning_pace": "string",
+     "preferred_language": "string",
+     "role": "string",
+     "streak_days": "number",
+     "user_id": "string",
+     "xp": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /admin/roles": {
+  "allowed": {
+   "body": {
+    "data": {
+     "display_name": "string",
+     "id": "string",
+     "role": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "POST /ai/tutor/messages": {
+  "allowed": {
+   "body": {
+    "data": {
+     "answer": "string",
+     "conversation_id": "string",
+     "message_id": "string",
+     "private_sources": [],
+     "reading_links": [
+      {
+       "label": "string",
+       "ref": "string",
+       "subject": "string",
+       "url": "string"
+      }
+     ],
+     "retrieval_id": "string",
+     "subject_plan": {
+      "biology_first": "boolean",
+      "hierarchy": [
+       {
+        "rank": "number",
+        "role": "string",
+        "subject": "string"
+       }
+      ],
+      "omit_unrelated_subjects": "boolean",
+      "omitted_subjects": [],
+      "primary_subject": "string",
+      "subject_order": [
+       "string"
+      ]
+     },
+     "verification": {
+      "reason": "string",
+      "reviewer_status": "string",
+      "status": "string"
+     }
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /ai/tutor/messages/{id}/quality-feedback": {
+  "allowed": {
+   "body": {
+    "data": {
+     "issue": "string",
+     "saved": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /ai/tutor/messages/{id}/subject-feedback": {
+  "allowed": {
+   "body": {
+    "data": {
+     "helpful": "boolean",
+     "saved": "boolean",
+     "used_for_automatic_training": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /auth/age-group": {
+  "allowed": {
+   "body": {
+    "data": {
+     "age_bracket": "string",
+     "age_confirmed": "boolean",
+     "display_name": "string",
+     "email": "string",
+     "id": "string",
+     "preferred_language": "string",
+     "role": "string",
+     "social_suspended": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /auth/login": {
+  "visitor": {
+   "body": {
+    "data": {
+     "tokens": {
+      "access_token": "string",
+      "expires_in": "number",
+      "refresh_token": "string",
+      "token_type": "string"
+     },
+     "user": {
+      "age_bracket": "string",
+      "age_confirmed": "boolean",
+      "display_name": "string",
+      "email": "string",
+      "id": "string",
+      "preferred_language": "string",
+      "role": "string",
+      "social_suspended": "boolean"
+     }
+    }
+   },
+   "status": 200
+  }
+ },
+ "POST /auth/logout": {
+  "allowed": {
+   "body": {
+    "data": {
+     "signed_out": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /auth/refresh": {
+  "visitor": {
+   "body": {
+    "data": {
+     "tokens": {
+      "access_token": "string",
+      "expires_in": "number",
+      "refresh_token": "string",
+      "token_type": "string"
+     },
+     "user": {
+      "age_bracket": "string",
+      "age_confirmed": "boolean",
+      "display_name": "string",
+      "email": "string",
+      "id": "string",
+      "preferred_language": "string",
+      "role": "string",
+      "social_suspended": "boolean"
+     }
+    }
+   },
+   "status": 200
+  }
+ },
+ "POST /auth/register": {
+  "visitor": {
+   "body": {
+    "data": {
+     "tokens": {
+      "access_token": "string",
+      "expires_in": "number",
+      "refresh_token": "string",
+      "token_type": "string"
+     },
+     "user": {
+      "age_bracket": "string",
+      "age_confirmed": "boolean",
+      "display_name": "string",
+      "email": "string",
+      "id": "string",
+      "preferred_language": "string",
+      "role": "string",
+      "social_suspended": "boolean"
+     }
+    }
+   },
+   "status": 201
+  }
+ },
+ "POST /blocks": {
+  "allowed": {
+   "body": {
+    "data": {
+     "blocked": "boolean",
+     "user_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /career/simulations/{id}/attempts": {
+  "allowed": {
+   "body": {
+    "data": {
+     "choice_aligned": "boolean",
+     "credential": "null",
+     "feedback": "string",
+     "passed": "boolean",
+     "progress": {
+      "completed": "number",
+      "total": "number"
+     },
+     "rubric": [
+      {
+       "label": "string",
+       "met": "boolean"
+      }
+     ],
+     "saved": "boolean",
+     "score": "number",
+     "xp_awarded": "number"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "data": {
+     "choice_aligned": "boolean",
+     "credential": "null",
+     "feedback": "string",
+     "passed": "boolean",
+     "progress": {
+      "completed": "number",
+      "total": "number"
+     },
+     "rubric": [
+      {
+       "label": "string",
+       "met": "boolean"
+      }
+     ],
+     "saved": "boolean",
+     "score": "number"
+    }
+   },
+   "status": 201
+  }
+ },
+ "POST /communities/messages/{id}/report": {
+  "allowed": {
+   "body": {
+    "data": {
+     "already_reported": "boolean",
+     "reported": "boolean",
+     "status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/rooms/{id}/messages": {
+  "allowed": {
+   "body": {
+    "data": {
+     "body": "string",
+     "display_name": "string",
+     "id": "string",
+     "status": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/{id}/chat": {
+  "allowed": {
+   "body": {
+    "data": {
+     "attachments": [],
+     "body": "string",
+     "community_id": "string",
+     "display_name": "string",
+     "id": "string",
+     "mentions": [],
+     "user_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/{id}/direct-messages/{peer}": {
+  "allowed": {
+   "body": {
+    "data": {
+     "attachments": [],
+     "body": "string",
+     "community_id": "string",
+     "display_name": "string",
+     "id": "string",
+     "recipient_id": "string",
+     "sender_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/{id}/discussions": {
+  "allowed": {
+   "body": {
+    "data": {
+     "attachments": [
+      {
+       "byte_size": "number",
+       "device_fingerprint": "string",
+       "file_name": "string",
+       "id": "string",
+       "mime_type": "string",
+       "sha256": "string",
+       "signature_verified": "boolean"
+      }
+     ],
+     "body": "string",
+     "display_name": "string",
+     "id": "string",
+     "mentions": [],
+     "title": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/{id}/join": {
+  "allowed": {
+   "body": {
+    "data": {
+     "community_id": "string",
+     "joined": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /communities/{id}/members/{peer}/follow": {
+  "allowed": {
+   "body": {
+    "data": {
+     "follower_count": "number",
+     "following": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /community/devices": {
+  "allowed": {
+   "body": {
+    "data": {
+     "algorithm": "string",
+     "device_id": "string",
+     "fingerprint": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /community/files": {
+  "allowed": {
+   "body": {
+    "data": {
+     "byte_size": "number",
+     "device_fingerprint": "string",
+     "file_name": "string",
+     "id": "string",
+     "mime_type": "string",
+     "sha256": "string",
+     "signature_verified": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /community/posts/{id}/comments": {
+  "allowed": {
+   "body": {
+    "data": {
+     "body": "string",
+     "discussion_id": "string",
+     "display_name": "string",
+     "id": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /community/posts/{id}/likes": {
+  "allowed": {
+   "body": {
+    "data": {
+     "like_count": "number",
+     "liked": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /community/posts/{id}/reposts": {
+  "allowed": {
+   "body": {
+    "data": {
+     "repost_count": "number",
+     "reposted": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /courses/{id}/enroll": {
+  "allowed": {
+   "body": {
+    "data": {
+     "course_id": "string",
+     "enrolled_at": "string",
+     "progress": "number"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /curation/answers/{id}/feedback": {
+  "allowed": {
+   "body": {
+    "data": {
+     "helpful_count": "number",
+     "needs_work_count": "number",
+     "saved": "boolean",
+     "verification_status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /curiosity/articles/{id}/events": {
+  "allowed": {
+   "body": {
+    "data": {
+     "event": "string",
+     "recorded": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /curiosity/questions": {
+  "allowed": {
+   "body": {
+    "data": {
+     "answer": "string",
+     "conversation_id": "string",
+     "id": "string",
+     "question": "string",
+     "reading_links": [
+      {
+       "label": "string",
+       "ref": "string",
+       "subject": "string",
+       "url": "string"
+      }
+     ],
+     "solution_deck": {
+      "explanation": "string",
+      "start_here": "string",
+      "try_next": "string",
+      "verification": "string"
+     },
+     "subject_plan": {
+      "biology_first": "boolean",
+      "hierarchy": [],
+      "omit_unrelated_subjects": "boolean",
+      "omitted_subjects": [
+       "string"
+      ],
+      "primary_subject": "string",
+      "subject_order": []
+     },
+     "verification": {
+      "reason": "string",
+      "reviewer_status": "string",
+      "status": "string"
+     }
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /curiosity/questions/{id}/feedback": {
+  "allowed": {
+   "body": {
+    "data": {
+     "saved": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /curiosity/untangle": {
+  "allowed": {
+   "body": {
+    "data": {
+     "answer": "string",
+     "conversation_id": "string",
+     "id": "string",
+     "question": "string",
+     "reading_links": [
+      {
+       "label": "string",
+       "ref": "string",
+       "subject": "string",
+       "url": "string"
+      }
+     ],
+     "solution_deck": {
+      "explanation": "string",
+      "start_here": "string",
+      "try_next": "string",
+      "verification": "string"
+     },
+     "subject_plan": {
+      "biology_first": "boolean",
+      "hierarchy": [],
+      "omit_unrelated_subjects": "boolean",
+      "omitted_subjects": [
+       "string"
+      ],
+      "primary_subject": "string",
+      "subject_order": []
+     },
+     "verification": {
+      "reason": "string",
+      "reviewer_status": "string",
+      "status": "string"
+     }
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /documents": {
+  "allowed": {
+   "body": {
+    "data": {
+     "byte_size": "number",
+     "contribution_status": "string",
+     "extraction_status": "string",
+     "id": "string",
+     "page_count": "number",
+     "subject": "string",
+     "tags": [
+      "string"
+     ],
+     "text_characters": "number",
+     "title": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /documents/{id}/responses": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "insights": {
+      "key_terms": [
+       {
+        "count": "number",
+        "term": "string"
+       }
+      ],
+      "response_length": "number",
+      "review_hint": "string",
+      "word_count": "number"
+     },
+     "refinement_candidate": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /feedback": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "saved": "boolean",
+     "sent_to_integrations": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "data": {
+     "id": "string",
+     "saved": "boolean",
+     "sent_to_integrations": "boolean"
+    }
+   },
+   "status": 201
+  }
+ },
+ "POST /focus/sessions": {
+  "allowed": {
+   "body": {
+    "data": {
+     "course_id": "null",
+     "distraction_count": "number",
+     "focus_state": "string",
+     "id": "string",
+     "planned_minutes": "number",
+     "started_at": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /goals": {
+  "allowed": {
+   "body": {
+    "data": {
+     "category": "string",
+     "completed": "number",
+     "detail": "string",
+     "due_date": "string",
+     "id": "string",
+     "title": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /learning/artifacts": {
+  "allowed": {
+   "body": {
+    "data": {
+     "artifact_type": "string",
+     "content": {
+      "cards": [
+       {
+        "back": "string",
+        "front": "string"
+       }
+      ]
+     },
+     "id": "string",
+     "title": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /learning/illustrations/generate": {
+  "allowed": {
+   "body": {
+    "data": {
+     "content": {
+      "diagram_type": "string",
+      "edges": [
+       {
+        "from": "string",
+        "label": "string",
+        "to": "string"
+       }
+      ],
+      "kind": "string",
+      "nodes": [
+       {
+        "height": "number",
+        "id": "string",
+        "label": "string",
+        "width": "number",
+        "x": "number",
+        "y": "number"
+       }
+      ],
+      "note": "string",
+      "source_label": "string",
+      "title": "string",
+      "verification_status": "string"
+     },
+     "id": "string",
+     "saved": "boolean",
+     "title": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "data": {
+     "content": {
+      "diagram_type": "string",
+      "edges": [
+       {
+        "from": "string",
+        "label": "string",
+        "to": "string"
+       }
+      ],
+      "kind": "string",
+      "nodes": [
+       {
+        "height": "number",
+        "id": "string",
+        "label": "string",
+        "width": "number",
+        "x": "number",
+        "y": "number"
+       }
+      ],
+      "note": "string",
+      "source_label": "string",
+      "title": "string",
+      "verification_status": "string"
+     },
+     "id": "null",
+     "saved": "boolean",
+     "title": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 201
+  }
+ },
+ "POST /learning/labs/{id}/runs": {
+  "allowed": {
+   "body": {
+    "data": {
+     "conclusion": "string",
+     "id": "string",
+     "lab_id": "string",
+     "observations": "string",
+     "prediction": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /learning/quizzes/generate": {
+  "allowed": {
+   "body": {
+    "data": {
+     "assessment_type": "string",
+     "id": "string",
+     "question_count": "number",
+     "title": "string",
+     "verification_status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /learning/quizzes/{id}/attempts": {
+  "allowed": {
+   "body": {
+    "data": {
+     "attempt_id": "string",
+     "correct": "number",
+     "review": [
+      {
+       "correct": "boolean",
+       "explanation": "string",
+       "question_id": "string"
+      }
+     ],
+     "score": "number",
+     "total": "number"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "data": {
+     "attempt_id": "string",
+     "correct": "number",
+     "review": [
+      {
+       "correct": "boolean",
+       "explanation": "string",
+       "question_id": "string"
+      }
+     ],
+     "score": "number",
+     "total": "number"
+    }
+   },
+   "status": 201
+  }
+ },
+ "POST /lessons/{id}/complete": {
+  "allowed": {
+   "body": {
+    "data": {
+     "certificate_id": "null",
+     "completed": "boolean",
+     "course_progress": "number",
+     "lesson_id": "string",
+     "xp_awarded": "number"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions": {
+  "allowed": {
+   "body": {
+    "data": {
+     "capacity": "number",
+     "description": "string",
+     "host": "string",
+     "host_id": "string",
+     "hosting_mode": "string",
+     "id": "string",
+     "is_host": "boolean",
+     "my_status": "string",
+     "starts_at": "string",
+     "status": "string",
+     "title": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/consent": {
+  "allowed": {
+   "body": {
+    "data": {
+     "transcript_allowed": "boolean",
+     "transcript_consent": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/end": {
+  "allowed": {
+   "body": {
+    "data": {
+     "ended": "boolean",
+     "session_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/enter": {
+  "allowed": {
+   "body": {
+    "data": {
+     "cursor": "number",
+     "joined": "boolean",
+     "session_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/join": {
+  "allowed": {
+   "body": {
+    "data": {
+     "requested": "boolean",
+     "session_id": "string",
+     "status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/leave": {
+  "allowed": {
+   "body": {
+    "data": {
+     "left": "boolean",
+     "session_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/participants/{peer}/decision": {
+  "allowed": {
+   "body": {
+    "data": {
+     "session_id": "string",
+     "status": "string",
+     "user_id": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/signals": {
+  "allowed": {
+   "body": {
+    "data": {
+     "sent": "boolean"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /live-sessions/{id}/transcripts": {
+  "allowed": {
+   "body": {
+    "data": {
+     "created_at": "string",
+     "id": "string",
+     "transcript": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /moderation/reports/{id}/actions": {
+  "allowed": {
+   "body": {
+    "data": {
+     "action": "string",
+     "id": "string",
+     "status": "string",
+     "visibility": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
+ "POST /notices/{id}/read": {
+  "allowed": {
+   "body": {
+    "data": {
+     "read": "boolean"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST /reports": {
+  "allowed": {
+   "body": {
+    "data": {
+     "already_reported": "boolean",
+     "reported": "boolean",
+     "status": "string"
+    }
+   },
+   "status": 201
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "POST on a read-only route": {
+  "body": {
+   "error": {
+    "code": "not_found",
+    "message": "This API route does not exist."
+   }
+  },
+  "status": 404
+ },
+ "PUT /live-sessions/{id}/notes": {
+  "allowed": {
+   "body": {
+    "data": {
+     "notes": "string",
+     "updated_at": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "broken JSON": {
+  "body": {
+   "error": {
+    "code": "invalid_json",
+    "message": "Request body must be valid JSON."
+   }
+  },
+  "status": 400
+ },
+ "unknown API route": {
+  "body": {
+   "error": {
+    "code": "not_found",
+    "message": "This API route does not exist."
+   }
+  },
+  "status": 404
+ },
+ "unknown file": {
+  "body": {
+   "error": {
+    "code": "not_found",
+    "message": "File not found."
+   }
+  },
+  "status": 404
+ },
+ "webhook": {
+  "body": {
+   "data": {
+    "id": "string",
+    "saved": "boolean",
+    "sent_to_integrations": "boolean"
+   }
+  },
+  "status": 201
+ },
+ "webhook with a wrong signature": {
+  "body": {
+   "error": {
+    "code": "invalid_signature",
+    "message": "Tally signature could not be verified."
+   }
+  },
+  "status": 401
+ },
+ "write outside the API": {
+  "body": {
+   "error": {
+    "code": "not_found",
+    "message": "This route does not exist."
+   }
+  },
+  "status": 404
+ }
+}

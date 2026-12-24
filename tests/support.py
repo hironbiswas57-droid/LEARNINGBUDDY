@@ -24,6 +24,20 @@ class QuietHandler(app.Handler):
         pass
 
 
+def make_pdf(text):
+    """Build a small valid PDF with one page of text."""
+    page = b"BT /F1 12 Tf 72 700 Td (%s) Tj ET" % text.encode("ascii")
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+               b"<</Length %d>>stream\n%s\nendstream" % (len(page), page), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    content, offsets = b"%PDF-1.4\n", []
+    for number, item in enumerate(objects, 1):
+        offsets.append(len(content))
+        content += b"%d 0 obj%s endobj\n" % (number, item)
+    start = len(content)
+    content += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    return content + b"trailer<</Root 1 0 R/Size 6>>\nstartxref\n%d\n%%%%EOF\n" % start
+
+
 class ApiTestCase(unittest.TestCase):
     """Each class gets its own database and server. Test methods create their own people."""
 

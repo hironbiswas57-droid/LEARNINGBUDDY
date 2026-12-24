@@ -19,7 +19,7 @@ from learnmate.ratelimit import RateLimiter, client_address, parse_networks
 from learnmate.services import auth, moderation
 from learnmate.services.tutor import TutorService
 from learnmate.services.errors import AIUnavailable
-from tests.support import ApiTestCase
+from tests.support import ApiTestCase, make_pdf
 
 
 class SessionTests(ApiTestCase):
@@ -234,18 +234,8 @@ class InvalidInputTests(ApiTestCase):
                 self.assertIn(self.call(method, path, person, body)[0], (400, 404))
 
     def test_valid_pdf_is_accepted(self):
-        page = b"BT /F1 24 Tf 72 700 Td (Photosynthesis stores energy) Tj ET"
-        objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
-                   b"<</Length %d>>stream\n%s\nendstream" % (len(page), page), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
-        content, offsets = b"%PDF-1.4\n", []
-        for number, item in enumerate(objects, 1):
-            offsets.append(len(content))
-            content += b"%d 0 obj%s endobj\n" % (number, item)
-        start = len(content)
-        content += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
-        content += b"trailer<</Root 1 0 R/Size 6>>\nstartxref\n%d\n%%%%EOF\n" % start
         person = self.person()
-        saved = self.ok("POST", "/documents", person, {"title": "Plants", "content_base64": base64.b64encode(content).decode()})
+        saved = self.ok("POST", "/documents", person, {"title": "Plants", "content_base64": base64.b64encode(make_pdf("Photosynthesis stores energy")).decode()})
         self.assertEqual(saved["page_count"], 1)
         self.assertIn("Photosynthesis", self.ok("GET", "/documents/%s/insights" % saved["id"], person)["extracted_text_preview"])
 

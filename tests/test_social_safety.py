@@ -29,14 +29,17 @@ class SocialCase(ApiTestCase):
         self.ok("POST", "/community/devices", person, {"device_id": device, "public_key": jwk})
         return key, device, jwk
 
-    def shared_file(self, person, community=ADULT):
-        key, device, _ = self.register_key(person)
-        content = b"study notes"
+    def file_body(self, key, device, community, content=b"study notes"):
+        """A signed upload request."""
         meta = {"community_id": community, "device_id": device, "file_name": "notes.txt", "mime_type": "text/plain", "sha256": hashlib.sha256(content).hexdigest()}
         signed = json.dumps({**meta, "size": len(content)}, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
         r, s = utils.decode_dss_signature(key.sign(signed, ec.ECDSA(hashes.SHA256())))
         signature = base64.b64encode(r.to_bytes(32, "big") + s.to_bytes(32, "big")).decode()
-        file_id = self.ok("POST", "/community/files", person, {**meta, "content_base64": base64.b64encode(content).decode(), "signature": signature})["id"]
+        return {**meta, "content_base64": base64.b64encode(content).decode(), "signature": signature}
+
+    def shared_file(self, person, community=ADULT):
+        key, device, _ = self.register_key(person)
+        file_id = self.ok("POST", "/community/files", person, self.file_body(key, device, community))["id"]
         post = self.ok("POST", "/communities/%s/discussions" % community, person, {"title": "File", "body": "", "attachments": [file_id]})["id"]
         return file_id, post
 
