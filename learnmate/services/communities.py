@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional
 from ..db import db
 from . import integrations, policy
 from .community_files import claim_files
+from .paging import FIRST, Listing, Page, fetch
+from .validation import json_fields
 
 
 def communities(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -27,28 +29,26 @@ def join_community(user: Dict[str, Any], community_id: str) -> Dict[str, Any]:
         return {"joined": True, "community_id": community_id}
 
 
-def discussions(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]:
+def discussions(user: Dict[str, Any], community_id: str, page: Page = FIRST) -> Listing:
     policy.require_social(user)
     author, author_values = policy.visible_author(user)
     reposter, reposter_values = policy.visible_author(user, "ru")
     with db() as connection:
         if not policy.is_member(connection, user, community_id):
             raise PermissionError("Join this community before opening its discussions.")
-        rows = connection.execute("""WITH feed AS (
+        feed = """(
             SELECT d.*,d.created_at AS feed_at,NULL AS reposted_by,NULL AS reposted_by_name,d.id AS feed_key FROM discussions d WHERE d.community_id=?
             UNION ALL
             SELECT d.*,r.created_at AS feed_at,r.user_id AS reposted_by,ru.display_name AS reposted_by_name,d.id||'-repost-'||r.user_id AS feed_key
-              FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=? AND""" + reposter + """
-          )
-          SELECT f.id,f.feed_key,f.feed_at,f.reposted_by,f.reposted_by_name,f.title,f.body,f.mentions,f.attachments,f.created_at,f.updated_at,u.id AS user_id,u.display_name,p.handle,
+              FROM community_post_reposts r JOIN discussions d ON d.id=r.discussion_id JOIN users ru ON ru.id=r.user_id WHERE d.community_id=? AND""" + reposter + ")"
+        return fetch(connection, """SELECT f.id,f.feed_key,f.feed_at,f.reposted_by,f.reposted_by_name,f.title,f.body,f.mentions,f.attachments,f.created_at,f.updated_at,u.id AS user_id,u.display_name,p.handle,
             (SELECT COUNT(*) FROM community_post_comments c WHERE c.discussion_id=f.id) AS reply_count,
             (SELECT COUNT(*) FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.reaction='like') AS like_count,
             EXISTS(SELECT 1 FROM community_post_reactions r WHERE r.discussion_id=f.id AND r.user_id=? AND r.reaction='like') AS is_liked,
             (SELECT COUNT(*) FROM community_post_reposts r WHERE r.discussion_id=f.id) AS repost_count,
             EXISTS(SELECT 1 FROM community_post_reposts r WHERE r.discussion_id=f.id AND r.user_id=?) AS is_reposted
-          FROM feed f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id
-          WHERE""" + author + "AND" + policy.not_hidden("post", "f.id") + "ORDER BY f.feed_at DESC LIMIT 50", (community_id, community_id, *reposter_values, user["id"], user["id"], *author_values)).fetchall()
-        return [{**dict(row), "mentions": json.loads(row["mentions"] or "[]"), "attachments": json.loads(row["attachments"] or "[]")} for row in rows]
+          FROM """ + feed + """ f JOIN users u ON u.id=f.user_id LEFT JOIN community_profiles p ON p.user_id=u.id
+          WHERE""" + author + "AND" + policy.not_hidden("post", "f.id"), (user["id"], user["id"], community_id, community_id, *reposter_values, *author_values), ("f.feed_at", "f.feed_key"), page, build=lambda row: json_fields(row, ("mentions", "attachments")))
 
 
 def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -95,19 +95,15 @@ def update_community_profile(user: Dict[str, Any], bio: str) -> Dict[str, Any]:
         return {"user_id": user["id"], "display_name": user["display_name"], "handle": profile["handle"], "bio": bio}
 
 
-def community_members(user: Dict[str, Any], community_id: str) -> List[Dict[str, Any]]:
+def community_members(user: Dict[str, Any], community_id: str, page: Page = FIRST) -> Listing:
     policy.require_social(user)
     visible, values = policy.visible_author(user)
     age = policy.age(user)
     with db() as connection:
         if not connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone():
             raise PermissionError("Join this community before viewing its members.")
-        rows = connection.execute("SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at,EXISTS(SELECT 1 FROM community_follows f WHERE f.community_id=m.community_id AND f.follower_id=? AND f.followed_user_id=u.id) AS is_following,(SELECT COUNT(*) FROM community_follows f WHERE f.community_id=m.community_id AND f.followed_user_id=u.id) AS follower_count FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id") + "ORDER BY u.display_name COLLATE NOCASE", (user["id"], community_id, *values)).fetchall()
-        result = []
-        for row in rows:
-            profile = ensure_profile(connection, row["id"], row["display_name"])
-            result.append({**dict(row), **profile})
-        return result
+        return fetch(connection, "SELECT u.id,u.display_name,u.age_bracket,p.handle,p.bio,m.joined_at,EXISTS(SELECT 1 FROM community_follows f WHERE f.community_id=m.community_id AND f.follower_id=? AND f.followed_user_id=u.id) AS is_following,(SELECT COUNT(*) FROM community_follows f WHERE f.community_id=m.community_id AND f.followed_user_id=u.id) AS follower_count FROM community_memberships m JOIN users u ON u.id=m.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE m.community_id=? AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id"), (user["id"], community_id, *values), ("lower(u.display_name)", "u.id"), page, descending=False,
+                     build=lambda row: {**row, **ensure_profile(connection, row["id"], row["display_name"])})
 
 
 def _discussion_access(connection, user: Dict[str, Any], discussion_id: str):
@@ -135,17 +131,13 @@ def edit_discussion(user: Dict[str, Any], discussion_id: str, data: Dict[str, An
     return {"id": discussion_id, "title": title, "body": body, "mentions": mentions, "updated": True}
 
 
-def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Optional[Dict[str, Any]] = None):
+def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Optional[Dict[str, Any]] = None, page: Page = FIRST):
     with db() as connection:
         post = _discussion_access(connection, user, discussion_id)
         if data is None:
             visible, values = policy.visible_author(user)
-            rows = connection.execute("SELECT c.id,c.body,c.created_at,u.id AS user_id,u.display_name,p.handle FROM community_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE c.discussion_id=? AND" + visible + "AND" + policy.not_hidden("comment", "c.id") + "ORDER BY c.created_at,c.rowid LIMIT 100", (discussion_id, *values)).fetchall()
-            result = []
-            for row in rows:
-                profile = ensure_profile(connection, row["user_id"], row["display_name"])
-                result.append({**dict(row), **profile})
-            return result
+            return fetch(connection, "SELECT c.id,c.body,c.created_at,u.id AS user_id,u.display_name,p.handle FROM community_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN community_profiles p ON p.user_id=u.id WHERE c.discussion_id=? AND" + visible + "AND" + policy.not_hidden("comment", "c.id"), (discussion_id, *values), ("c.created_at", "c.rowid"), page, 100, descending=False,
+                         build=lambda row: {**row, **ensure_profile(connection, row["user_id"], row["display_name"])})
         body = str(data.get("body", "")).strip()
         if not body or len(body) > 2000:
             raise ValueError("A comment must contain 1–2000 characters.")

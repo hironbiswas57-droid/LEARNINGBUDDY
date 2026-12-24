@@ -40,7 +40,7 @@ function refreshSession(expired) {
   return refreshing;
 }
 
-export async function api(path, options = {}, retry = true) {
+async function request(path, options = {}, retry = true) {
   const session = readSession();
   const headers = {
     ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
@@ -51,10 +51,29 @@ export async function api(path, options = {}, retry = true) {
   const { response, payload } = await send(path, { ...options, headers });
   if (response.status === 401 && retry && session?.refresh) {
     await refreshSession(session);
-    return api(path, options, false);
+    return request(path, options, false);
   }
   if (!response.ok) throw new ApiError(payload.error?.message || 'That did not work. Please try again.', response.status, payload.error?.code);
-  return payload.data;
+  return payload;
+}
+
+export const api = async (path, options) => (await request(path, options)).data;
+
+export async function apiPage(path, cursor = '', limit = 0) {
+  const query = new URLSearchParams({ ...(limit ? { limit } : {}), ...(cursor ? { cursor } : {}) }).toString();
+  const { data, meta } = await request(query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path);
+  return { items: data, next: meta?.next_cursor || null };
+}
+
+/** Every item of a list that stays small enough to show at once. */
+export async function apiAll(path) {
+  let page = await apiPage(path, '', 100);
+  const items = page.items;
+  for (let count = 1; page.next && count < 20; count += 1) {
+    page = await apiPage(path, page.next, 100);
+    items.push(...page.items);
+  }
+  return items;
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });

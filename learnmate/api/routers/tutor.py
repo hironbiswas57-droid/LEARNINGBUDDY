@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import science, stem_guide, training
-from ..core import Admin, Body, Flag, Learner, data, tutor
+from ..core import Admin, Body, Flag, Learner, Paging, data, tutor
 
 router = APIRouter(tags=["tutor"])
 
@@ -45,13 +45,13 @@ def quality_feedback(user: Learner, message_id: str, body: QualityFeedback):
 
 
 @router.get("/ai/tutor/conversations/{conversation_id}/retrievals")
-def retrievals(user: Learner, conversation_id: str):
-    return data(science.retrieval_history(user, conversation_id))
+def retrievals(user: Learner, conversation_id: str, page: Paging):
+    return data(science.retrieval_history(user, conversation_id, page))
 
 
 @router.get("/ai/training/contributions")
-def contributions(user: Learner):
-    return data(training.own_contributions(user))
+def contributions(user: Learner, page: Paging):
+    return data(training.own_contributions(user, page))
 
 
 @router.delete("/ai/training/contributions/{contribution_id}")
@@ -60,8 +60,8 @@ def revoke_contribution(user: Learner, contribution_id: str):
 
 
 @router.get("/admin/ai-training/contributions")
-def review_queue(_admin: Admin):
-    return data(training.review_queue())
+def review_queue(_admin: Admin, page: Paging):
+    return data(training.review_queue(page))
 
 
 @router.get("/admin/ai-training/contributions/{contribution_id}")
@@ -75,8 +75,8 @@ def review_contribution(admin: Admin, contribution_id: str, body: Review):
 
 
 @router.get("/admin/ai-training/examples")
-def example_queue(_admin: Admin):
-    return data(training.example_queue())
+def example_queue(_admin: Admin, page: Paging):
+    return data(training.example_queue(page))
 
 
 @router.patch("/admin/ai-training/examples/{example_id}")
@@ -90,5 +90,5 @@ def export_examples(_admin: Admin):
 
 
 @router.get("/admin/ai-training/subject-feedback")
-def subject_feedback_queue(_admin: Admin):
-    return data(training.subject_feedback_queue())
+def subject_feedback_queue(_admin: Admin, page: Paging):
+    return data(training.subject_feedback_queue(page))

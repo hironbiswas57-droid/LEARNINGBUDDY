@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Request
 from ... import __version__
 from ...db import migrations_pending
 from ...services import accounts, auth, integrations, notifications
-from ..core import Account, Body, address, data, error, limit, limit_sign_in
+from ..core import Account, Body, Paging, address, data, error, limit, limit_sign_in
 
 router = APIRouter(tags=["accounts"])
 
@@ -144,8 +144,9 @@ def delete_account(user: Account, body: Confirmation):
 
 
 @router.get("/notifications")
-def list_notifications(user: Account):
-    return data(notifications.recent(user))
+def list_notifications(user: Account, page: Paging):
+    found = notifications.recent(user, page)
+    return data(found, meta={"next_cursor": found["notifications"].next_cursor})
 
 
 @router.post("/notifications/read-all")

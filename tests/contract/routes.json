@@ -191,7 +191,10 @@
       "title": "string",
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -252,7 +255,10 @@
       "subject": "string",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -333,7 +339,10 @@
       },
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -364,7 +373,10 @@
       "source": "string",
       "status": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -395,7 +407,10 @@
       "subject": "string",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -452,7 +467,10 @@
       },
       "user_message_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -532,7 +550,10 @@
       "display_name": "string",
       "id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -719,7 +740,10 @@
       "status": "string",
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -745,7 +769,10 @@
       "mentions": [],
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -772,7 +799,10 @@
       "recipient_id": "string",
       "sender_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -818,7 +848,10 @@
       "updated_at": "string",
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -843,7 +876,10 @@
       "is_following": "number",
       "joined_at": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -911,7 +947,10 @@
       "id": "string",
       "user_id": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1204,7 +1243,10 @@
       },
       "verification_status": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1236,7 +1278,10 @@
        "string"
       ]
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1297,7 +1342,10 @@
       "id": "string",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1407,7 +1455,10 @@
       "title": "string",
       "verification_status": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1524,7 +1575,10 @@
       "question_count": "number",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1537,7 +1591,10 @@
       "question_count": "number",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   }
@@ -1652,7 +1709,10 @@
       "status": "string",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1675,7 +1735,10 @@
       "status": "string",
       "title": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   }
@@ -1775,7 +1838,10 @@
       "resource_id": "string",
       "resource_type": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1814,7 +1880,10 @@
       "urgent": "boolean",
       "visibility": "string"
      }
-    ]
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
    },
    "status": 200
   },
@@ -1867,6 +1936,9 @@
       }
      ],
      "unread": "number"
+    },
+    "meta": {
+     "next_cursor": "null"
     }
    },
    "status": 200

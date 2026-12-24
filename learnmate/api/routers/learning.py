@@ -2,7 +2,7 @@ from pydantic import ConfigDict
 from fastapi import APIRouter
 
 from ...services import learning
-from ..core import Account, Body, Flag, Learner, Whole, data
+from ..core import Account, Body, Flag, Learner, Paging, Whole, data
 
 router = APIRouter(tags=["learning"])
 
@@ -74,8 +74,8 @@ def complete_lesson(user: Learner, lesson_id: str):
 
 
 @router.get("/goals")
-def goals(user: Learner):
-    return data(learning.goals_for(user["id"]))
+def goals(user: Learner, page: Paging):
+    return data(learning.goals_for(user["id"], page))
 
 
 @router.post("/goals")

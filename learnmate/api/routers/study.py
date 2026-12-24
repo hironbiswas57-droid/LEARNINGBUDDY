@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from ...services import quizzes, study_views
-from ..core import Body, Learner, OptionalLearner, data
+from ..core import Body, Learner, OptionalLearner, Paging, data
 
 router = APIRouter(tags=["study"])
 
@@ -28,8 +28,8 @@ class Attempt(Body):
 
 
 @router.get("/learning/artifacts")
-def list_artifacts(user: Learner):
-    return data(study_views.artifacts(user))
+def list_artifacts(user: Learner, page: Paging):
+    return data(study_views.artifacts(user, page))
 
 
 @router.post("/learning/artifacts")
@@ -38,8 +38,8 @@ def create_artifact(user: Learner, body: NewArtifact):
 
 
 @router.get("/learning/quizzes")
-def list_quizzes(user: OptionalLearner):
-    return data(quizzes.quizzes(user))
+def list_quizzes(user: OptionalLearner, page: Paging):
+    return data(quizzes.quizzes(user, page))
 
 
 @router.post("/learning/quizzes/generate")

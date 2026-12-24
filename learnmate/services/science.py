@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from ..config import ROOT
 from ..db import db
+from .paging import FIRST, Listing, Page, fetch
 
 
 DATA_DIR = ROOT / "data"
@@ -338,17 +339,14 @@ def web_references(question: str, limit: int = 3) -> List[Dict[str, Any]]:
     return output
 
 
-def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[str, Any]]:
+def retrieval_history(user: Dict[str, Any], conversation_id: str, page: Page = FIRST) -> Listing:
     with db() as connection:
         if not connection.execute("SELECT 1 FROM ai_conversations WHERE id=? AND user_id=?", (conversation_id, user["id"])).fetchone():
             raise LookupError("Conversation not found.")
-        queries = connection.execute(
-            "SELECT id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,subject_plan,created_at FROM ai_retrieval_queries WHERE conversation_id=? ORDER BY created_at,id",
-            (conversation_id,),
-        ).fetchall()
-        result = []
-        for query in queries:
-            item = dict(query)
+        result = fetch(
+            connection, "SELECT id,user_message_id,assistant_message_id,query_text,retrieval_text,subject_filter,retrieval_method,result_count,subject_plan,created_at FROM ai_retrieval_queries WHERE conversation_id=?",
+            (conversation_id,), ("created_at", "id"), page, descending=False)
+        for item in result:
             item["subject_plan"] = json.loads(item["subject_plan"] or "{}")
             item["sources"] = [dict(row) for row in connection.execute(
                 """SELECT s.material_id,s.rank,s.relevance,m.subject,m.title,m.topic,m.level,m.source_title,m.source_url,m.verification_status
@@ -360,7 +358,6 @@ def retrieval_history(user: Dict[str, Any], conversation_id: str) -> List[Dict[s
                    FROM ai_math_retrieval_sources s JOIN math_reference_chunks c ON c.id=s.chunk_id
                    WHERE s.retrieval_id=? ORDER BY s.rank""", (item["id"],)
             )]
-            result.append(item)
         return result
 
 

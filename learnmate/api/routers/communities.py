@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from ...services import communities, community_files, devices, messaging
-from ..core import Body, Flag, Learner, OptionalLearner, data, upload
+from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, upload
 
 router = APIRouter(tags=["communities"])
 
@@ -103,8 +103,8 @@ def file(user: Learner, file_id: str):
 
 
 @router.get("/communities/{community_id}/members")
-def members(user: Learner, community_id: str):
-    return data(communities.community_members(user, community_id))
+def members(user: Learner, community_id: str, page: Paging):
+    return data(communities.community_members(user, community_id, page=page))
 
 
 @router.post("/communities/{community_id}/members/{member_id}/follow")
@@ -113,8 +113,8 @@ def follow(user: Learner, community_id: str, member_id: str, body: Follow):
 
 
 @router.get("/communities/{community_id}/chat")
-def chat(user: Learner, community_id: str):
-    return data(messaging.community_chat(user, community_id))
+def chat(user: Learner, community_id: str, page: Paging):
+    return data(messaging.community_chat(user, community_id, page=page))
 
 
 @router.post("/communities/{community_id}/chat")
@@ -123,8 +123,8 @@ def send_chat(user: Learner, community_id: str, body: Message):
 
 
 @router.get("/communities/{community_id}/direct-messages/{peer_id}")
-def direct_messages(user: Learner, community_id: str, peer_id: str):
-    return data(messaging.direct_messages(user, peer_id, community_id))
+def direct_messages(user: Learner, community_id: str, peer_id: str, page: Paging):
+    return data(messaging.direct_messages(user, peer_id, community_id, page=page))
 
 
 @router.post("/communities/{community_id}/direct-messages/{peer_id}")
@@ -138,8 +138,8 @@ def join(user: Learner, community_id: str):
 
 
 @router.get("/communities/{community_id}/discussions")
-def posts(user: Learner, community_id: str):
-    return data(communities.discussions(user, community_id))
+def posts(user: Learner, community_id: str, page: Paging):
+    return data(communities.discussions(user, community_id, page=page))
 
 
 @router.post("/communities/{community_id}/discussions")
@@ -153,8 +153,8 @@ def change_post(user: Learner, community_id: str, post_id: str, body: PostChange
 
 
 @router.get("/community/posts/{post_id}/comments")
-def comments(user: Learner, post_id: str):
-    return data(communities.community_post_comments(user, post_id))
+def comments(user: Learner, post_id: str, page: Paging):
+    return data(communities.community_post_comments(user, post_id, page=page))
 
 
 @router.post("/community/posts/{post_id}/comments")

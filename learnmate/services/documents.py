@@ -9,6 +9,7 @@ from typing import Any, BinaryIO, Dict, List, Tuple
 
 from ..db import db
 from . import integrations, storage, training
+from .paging import FIRST, Listing, Page, fetch
 from .validation import integer, json_fields
 
 
@@ -131,13 +132,12 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any], stream: BinaryIO) 
     return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": size, "page_count": pages, "extraction_status": "complete", "text_characters": len(text), "contribution_status": "pending_review" if contribute else None}
 
 
-def documents(user: Dict[str, Any]) -> List[Dict[str, Any]]:
+def documents(user: Dict[str, Any], page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute("""SELECT d.id,d.title,d.subject,d.tags,d.byte_size,d.page_count,d.extraction_status,d.created_at,
+        result = fetch(connection, """SELECT d.id,d.title,d.subject,d.tags,d.byte_size,d.page_count,d.extraction_status,d.created_at,
                     c.id AS contribution_id,c.status AS contribution_status
                     FROM learning_documents d LEFT JOIN ai_training_contributions c ON c.document_id=d.id AND c.user_id=d.user_id
-                    WHERE d.user_id=? ORDER BY d.created_at DESC""", (user["id"],)).fetchall()
-        result = [json_fields(row, ("tags",)) for row in rows]
+                    WHERE d.user_id=?""", (user["id"],), ("d.created_at", "d.rowid"), page, build=lambda row: json_fields(row, ("tags",)))
         for item in result:
             item["topic_terms"] = [row[0] for row in connection.execute("SELECT topic FROM learning_document_topics WHERE document_id=? AND user_id=? ORDER BY frequency DESC,topic LIMIT 12", (item["id"], user["id"]))]
         return result

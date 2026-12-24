@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Dict, Optional
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StrictBool
@@ -13,6 +13,7 @@ from ..ratelimit import RateLimiter, client_address, parse_networks
 from ..security import read_token
 from ..services import auth
 from ..services.errors import ServiceError
+from ..services.paging import Listing, Page
 from ..services.tutor import TutorService
 
 API_PREFIX = "/api/v1"
@@ -27,6 +28,8 @@ _trusted_proxies = parse_networks(settings.trusted_proxies)
 
 
 def data(value: Any, status: int = 200, meta: Optional[Dict[str, Any]] = None) -> JSONResponse:
+    if isinstance(value, Listing):
+        meta = {**(meta or {}), "next_cursor": value.next_cursor}
     return JSONResponse({"data": value} if meta is None else {"data": value, "meta": meta}, status)
 
 
@@ -92,6 +95,14 @@ Learner = Annotated[Dict[str, Any], Depends(_learner)]
 OptionalLearner = Annotated[Optional[Dict[str, Any]], Depends(_visitor_or_learner)]
 Moderator = Annotated[Dict[str, Any], Depends(_signed_in("MODERATOR"))]
 Admin = Annotated[Dict[str, Any], Depends(_signed_in("ADMIN"))]
+
+
+def _page(limit: Annotated[int | None, Query(description="Items per page, 1 to 100")] = None,
+          cursor: Annotated[str, Query(max_length=1000, description="meta.next_cursor from the previous page")] = "") -> Page:
+    return Page(None if limit is None else max(1, limit), cursor)
+
+
+Paging = Annotated[Page, Depends(_page)]
 
 
 def _not_boolean(value: Any) -> Any:

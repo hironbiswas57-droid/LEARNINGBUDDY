@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Query
 
 from ...services import live_sessions
-from ..core import Body, Flag, Learner, OptionalLearner, Whole, data
+from ..core import Body, Flag, Learner, OptionalLearner, Paging, Whole, data
 
 router = APIRouter(prefix="/live-sessions", tags=["live sessions"])
 
@@ -39,8 +39,8 @@ class Transcript(Body):
 
 
 @router.get("")
-def sessions(user: OptionalLearner):
-    return data(live_sessions.live_sessions(user))
+def sessions(user: OptionalLearner, page: Paging):
+    return data(live_sessions.live_sessions(user, page))
 
 
 @router.post("")

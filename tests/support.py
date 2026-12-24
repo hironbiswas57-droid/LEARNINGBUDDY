@@ -26,6 +26,7 @@ class LiveServer:
     """Runs the application on a free port in a background thread."""
 
     def __init__(self):
+        core.limiter.clear()  # Every server starts with a full request allowance.
         self.socket = socket.create_server(("127.0.0.1", 0))
         self.address = self.socket.getsockname()[:2]
         self.server = uvicorn.Server(uvicorn.Config(app.build_app(), http="h11", access_log=False, log_config=None, proxy_headers=False, timeout_graceful_shutdown=1))
@@ -70,7 +71,6 @@ class ApiTestCase(unittest.TestCase):
         seed()
         curiosity.seed_catalog()
         catalog.seed_catalog()
-        core.limiter.clear()
         cls.server = LiveServer()
         cls.base = "http://127.0.0.1:%d" % cls.server.address[1]
 

@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from ..config import settings
 from ..db import db
 from . import policy
+from .paging import FIRST, Listing, Page, fetch
 from .validation import integer
 
 
@@ -54,15 +55,15 @@ def _require_no_blocks(connection, user: Dict[str, Any], session_id: str) -> Non
         raise PermissionError("This study room is not available to you.")
 
 
-def live_sessions(user: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def live_sessions(user: Optional[Dict[str, Any]] = None, page: Page = FIRST) -> Listing:
     with db() as connection:
         _sweep_rooms(connection)
         known = bool(user and policy.can_browse(user))
         viewer = user if known else {"id": "", "age_bracket": "adult"}
         visible, values = policy.visible_author(viewer)
-        rows = connection.execute("SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id") + "ORDER BY l.starts_at LIMIT 50", (viewer["id"], viewer["id"], *values)).fetchall()
         # Guests can see what is on, but not who is hosting it.
-        return [dict(row) if known else {**dict(row), "host": "a LearnMate learner", "host_id": None} for row in rows]
+        return fetch(connection, "SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id"), (viewer["id"], viewer["id"], *values), ("l.starts_at", "l.id"), page, descending=False,
+                     build=lambda row: row if known else {**row, "host": "a LearnMate learner", "host_id": None})
 
 
 def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:

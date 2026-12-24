@@ -3,7 +3,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse
 
 from ...services import documents
-from ..core import Body, Learner, Whole, data, upload
+from ..core import Body, Learner, Paging, Whole, data, upload
 
 router = APIRouter(tags=["documents"])
 
@@ -24,8 +24,8 @@ class DocumentResponse(Body):
 
 
 @router.get("/documents")
-def list_documents(user: Learner):
-    return data(documents.documents(user))
+def list_documents(user: Learner, page: Paging):
+    return data(documents.documents(user, page))
 
 
 @router.post("/documents")

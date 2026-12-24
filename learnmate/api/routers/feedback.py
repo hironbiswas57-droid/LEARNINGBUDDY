@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import feedback
-from ..core import Admin, Body, Flag, OptionalLearner, Whole, data
+from ..core import Admin, Body, Flag, OptionalLearner, Paging, Whole, data
 
 router = APIRouter(tags=["feedback"])
 
@@ -25,8 +25,8 @@ def submit(user: OptionalLearner, body: NewFeedback):
 
 
 @router.get("/admin/feedback")
-def queue(_admin: Admin):
-    return data(feedback.queue())
+def queue(_admin: Admin, page: Paging):
+    return data(feedback.queue(page))
 
 
 @router.patch("/admin/feedback/{feedback_id}")

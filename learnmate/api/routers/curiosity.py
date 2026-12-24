@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import curiosity
-from ..core import Body, Flag, Learner, OptionalLearner, data, tutor
+from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, tutor
 
 router = APIRouter(tags=["curiosity"])
 
@@ -57,8 +57,8 @@ def change_preferences(user: Learner, body: Preferences):
 
 
 @router.get("/curiosity/questions")
-def questions(user: Learner):
-    return data(curiosity.history(user))
+def questions(user: Learner, page: Paging):
+    return data(curiosity.history(user, page))
 
 
 @router.post("/curiosity/questions")
@@ -82,8 +82,8 @@ def rooms(user: OptionalLearner):
 
 
 @router.get("/communities/rooms/{room_id}/messages")
-def messages(user: Learner, room_id: str, limit: int = 60):
-    return data(curiosity.messages(user, room_id, max(1, min(limit, 100))))
+def messages(user: Learner, room_id: str, page: Paging):
+    return data(curiosity.messages(user, room_id, page))
 
 
 @router.post("/communities/rooms/{room_id}/messages")

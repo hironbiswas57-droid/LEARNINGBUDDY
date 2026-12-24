@@ -6,12 +6,12 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from ..db import db
+from .paging import FIRST, Listing, Page, fetch
 
 
-def quizzes(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def quizzes(user: Optional[Dict[str, Any]], page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute("SELECT a.id,a.title,a.assessment_type,COUNT(q.id) AS question_count FROM assessments a LEFT JOIN questions q ON q.assessment_id=a.id WHERE a.created_by IS NULL OR a.created_by=? GROUP BY a.id ORDER BY a.created_at DESC", (user["id"] if user else "",)).fetchall()
-        return [dict(row) for row in rows]
+        return fetch(connection, "SELECT a.id,a.title,a.assessment_type,(SELECT COUNT(*) FROM questions q WHERE q.assessment_id=a.id) AS question_count FROM assessments a WHERE a.created_by IS NULL OR a.created_by=?", (user["id"] if user else "",), ("a.created_at", "a.rowid"), page)
 
 
 def quiz_questions(user: Optional[Dict[str, Any]], assessment_id: str) -> List[Dict[str, Any]]:

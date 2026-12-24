@@ -3,13 +3,14 @@
 from typing import Any, Dict
 
 from ..db import db
+from .paging import FIRST, Page, fetch
 
 
-def recent(user: Dict[str, Any]) -> Dict[str, Any]:
+def recent(user: Dict[str, Any], page: Page = FIRST) -> Dict[str, Any]:
     with db() as connection:
-        rows = connection.execute("SELECT id,kind,title,body,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 50", (user["id"],)).fetchall()
+        rows = fetch(connection, "SELECT id,kind,title,body,read_at,created_at FROM notifications WHERE user_id=?", (user["id"],), ("created_at", "rowid"), page)
         unread = connection.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL", (user["id"],)).fetchone()[0]
-    return {"notifications": [dict(row) for row in rows], "unread": unread}
+    return {"notifications": rows, "unread": unread}
 
 
 def mark_read(user: Dict[str, Any], notification_id: str) -> Dict[str, Any]:

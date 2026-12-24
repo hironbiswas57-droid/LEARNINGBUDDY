@@ -29,3 +29,4 @@
 .audit-log li{padding:12px 14px;border:1px solid #dfe6e0;border-radius:10px;background:#fff;font-size:14px}
 .audit-log small{display:block;margin-top:3px;color:#5b6d69;font-size:12px}
 .safety-dialog :focus-visible,.report-link:focus-visible,.account-notice :focus-visible,.report-card :focus-visible{outline:3px solid #507cc2;outline-offset:2px}
+.load-more { display: block; margin: 12px auto; }

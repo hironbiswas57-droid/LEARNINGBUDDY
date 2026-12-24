@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ...services import moderation
-from ..core import Account, Admin, Body, Moderator, data
+from ..core import Account, Admin, Body, Moderator, Paging, data
 
 router = APIRouter(tags=["safety"])
 
@@ -35,8 +35,8 @@ def report(user: Account, body: Report):
 
 
 @router.get("/blocks")
-def blocks(user: Account):
-    return data(moderation.blocks(user))
+def blocks(user: Account, page: Paging):
+    return data(moderation.blocks(user, page))
 
 
 @router.post("/blocks")
@@ -60,8 +60,8 @@ def read_notice(user: Account, notice_id: str):
 
 
 @router.get("/moderation/reports")
-def queue(_moderator: Moderator, status: str = "open"):
-    return data(moderation.queue(status))
+def queue(_moderator: Moderator, page: Paging, status: str = "open"):
+    return data(moderation.queue(status, page))
 
 
 @router.post("/moderation/reports/{report_id}/actions")
@@ -70,8 +70,8 @@ def act(moderator: Moderator, report_id: str, body: Action):
 
 
 @router.get("/moderation/audit-log")
-def audit_log(_moderator: Moderator):
-    return data(moderation.audit_log())
+def audit_log(_moderator: Moderator, page: Paging):
+    return data(moderation.audit_log(page))
 
 
 @router.post("/admin/roles")

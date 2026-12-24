@@ -2,9 +2,11 @@
 
 import json
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from ..db import db
+from .paging import FIRST, Listing, Page, fetch
+from .validation import json_fields
 
 
 def create_artifact(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
@@ -23,10 +25,6 @@ def create_artifact(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any
     return {"id": artifact_id, "artifact_type": kind, "title": title, "content": content, "verification_status": "unverified"}
 
 
-def artifacts(user: Dict[str, Any]) -> List[Dict[str, Any]]:
+def artifacts(user: Dict[str, Any], page: Page = FIRST) -> Listing:
     with db() as connection:
-        rows = connection.execute("SELECT id,artifact_type,title,source_kind,source_id,content,verification_status,created_at FROM generated_artifacts WHERE user_id=? ORDER BY created_at DESC LIMIT 50", (user["id"],)).fetchall()
-        result = [dict(row) for row in rows]
-        for row in result:
-            row["content"] = json.loads(row["content"])
-        return result
+        return fetch(connection, "SELECT id,artifact_type,title,source_kind,source_id,content,verification_status,created_at FROM generated_artifacts WHERE user_id=?", (user["id"],), ("created_at", "rowid"), page, build=lambda row: json_fields(row, ("content",)))
