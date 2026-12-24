@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { patch, post } from '../api/client';
 import { useAction, useData, usePages } from '../api/queries';
 import { useSession } from '../app/session';
 import { Answer, ReadingLinks } from '../components/Answer';
 import { Chat } from '../components/Chat';
-import { Checked, Cover, Empty, External, Field, Loaded, More, Panel, SignInFirst, Tabs } from '../components/ui';
+import { Checked, Cover, Empty, External, Field, Loaded, More, Panel, SignInFirst, STAY, Tabs, useReveal } from '../components/ui';
 import { when } from '../lib/format';
 
 const TABS = [['read', 'Research to read'], ['ask', 'Ask about it'], ['circles', 'Study circles']] as const;
@@ -13,8 +13,12 @@ const TABS = [['read', 'Research to read'], ['ask', 'Ask about it'], ['circles',
 export default function Curiosity() {
   const { tab = 'read' } = useParams();
   const go = useNavigate();
+  const { user } = useSession();
+  // Circles are for some age groups only. Anyone else would find an empty tab.
+  const circles = useData<any[]>(user && '/communities/rooms');
+  const tabs = TABS.filter(([key]) => key !== 'circles' || tab === 'circles' || !circles.data || circles.data.length > 0);
   return <><Cover title="Curiosity">Odd and wonderful research, explained. Follow whatever catches your eye.</Cover>
-    <Tabs label="Curiosity sections" value={tab as any} options={TABS} onChange={key => go(key === 'read' ? '/curiosity' : `/curiosity/${key}`)} />
+    <Tabs label="Curiosity sections" value={tab as any} options={tabs} onChange={key => go(key === 'read' ? '/curiosity' : `/curiosity/${key}`, STAY)} />
     {tab === 'ask' ? <Ask /> : tab === 'circles' ? <Circles /> : <Shelf />}
   </>;
 }
@@ -28,7 +32,7 @@ function Shelf() {
     <div className="row spread"><span className="tag">{article.topic}</span><small>{article.reading_minutes || 4} min read</small></div>
     <h2>{article.title}</h2><p>{article.hook}</p>
     <details className="disclosure" onToggle={event => { if (user && event.currentTarget.open) mark.run(article, 'view'); }}><summary>What they found</summary><p>{article.summary}</p><p className="muted">Published by {article.source_name}</p></details>
-    <div className="row"><External href={article.source_url}>Read the original</External><Link to="/curiosity/ask" state={{ question: `Help me understand this research: ${article.title}. ` }}>Ask about it</Link>{user && <button type="button" className="button quiet small" aria-pressed={!!article.saved} onClick={() => mark.run(article, article.saved ? 'unsave' : 'save')}>{article.saved ? 'Saved' : 'Save'}</button>}</div>
+    <div className="row"><External href={article.source_url}>Read the original</External><Link to={`/curiosity/ask?q=${encodeURIComponent(`Help me understand this research: ${article.title}. `)}`}>Ask about it</Link>{user && <button type="button" className="button quiet small" aria-pressed={!!article.saved} onClick={() => mark.run(article, article.saved ? 'unsave' : 'save')}>{article.saved ? 'Saved' : 'Save'}</button>}</div>
   </li>)}</ul>}</Loaded>
     {user && shelf.data && <label className="check"><input type="checkbox" checked={!!shelf.data.recommendations_enabled} disabled={prefer.busy} onChange={event => prefer.run(event.target.checked)} /><span>Choose articles based on what I read<small>Only used for your own shelf. You can turn it off at any time.</small></span></label>}
   </>;
@@ -36,15 +40,16 @@ function Shelf() {
 
 function Ask() {
   const { user } = useSession();
-  const start = (useLocation().state as any)?.question || '';
+  const start = useSearchParams()[0].get('q')?.slice(0, 2000) || '';
+  const [solution, reveal] = useReveal<HTMLDivElement>();
   const [question, setQuestion] = useState(start);
   const [answer, setAnswer] = useState<any>(null);
-  const ask = useAction(() => post('/curiosity/untangle', { question: question.trim(), conversation_id: answer?.conversation_id || null }), { refresh: ['/curiosity/questions', '/ai/tutor'], onDone: result => { setAnswer(result); setQuestion(''); } });
+  const ask = useAction(() => post('/curiosity/untangle', { question: question.trim(), conversation_id: answer?.conversation_id || null }), { refresh: ['/curiosity/questions', '/ai/tutor'], onDone: result => { setAnswer(result); setQuestion(''); reveal(); } });
   if (!user) return <SignInFirst title="Ask about anything you read">Your questions and answers are saved to your account.</SignInFirst>;
   return <div className="split"><div className="stack">
     <Panel title="What are you wondering?"><form className="form" onSubmit={event => { event.preventDefault(); if (question.trim()) ask.run(); }}><label><span className="hidden-text">Your question</span><textarea value={question} onChange={event => setQuestion(event.target.value)} maxLength={2000} required /></label><div className="row"><button className="button" disabled={ask.busy}>{ask.busy ? 'Thinking it through…' : 'Ask'}</button></div></form>
       {!answer && <div className="tags" style={{ marginTop: '1rem' }}>{['How do crows work out how to make tools?', 'Do groups think better after a quiet moment?', 'Where do new ideas come from?'].map(text => <button type="button" className="button quiet small" key={text} onClick={() => setQuestion(text)}>{text}</button>)}</div>}</Panel>
-    {answer && <Solution result={answer} />}
+    {answer && <div ref={solution}><Solution result={answer} /></div>}
   </div><Asked /></div>;
 }
 

@@ -6,8 +6,9 @@ import { useSession } from '../app/session';
 import { Answer, ReadingLinks } from '../components/Answer';
 import { Confirm } from '../components/Dialog';
 import { Icon } from '../components/Icon';
-import { Checked, Cover, Loaded, More, Panel, Problem, SignInFirst } from '../components/ui';
+import { Checked, Cover, Loaded, More, Panel, Problem, SignInFirst, STAY } from '../components/ui';
 import { when } from '../lib/format';
+import { notify } from '../lib/notify';
 import { TUTOR_SUBJECTS } from '../lib/subjects';
 
 type Pending = { conversation: string; question: string; text: string; checking: boolean; result?: any };
@@ -30,11 +31,15 @@ function Desk() {
   const arrival: { question?: string; draft?: string } | null = location.state || (asked ? { draft: asked } : null);
   const refresh = useRefresh();
   const history = usePages(id && `/ai/tutor/conversations/${id}/messages`, { older: true });
-  const [question, setQuestion] = useState(arrival?.draft || '');
+  // Each conversation keeps its own unsent text and its own problem.
+  const [drafts, setDrafts] = useState<Record<string, string>>({ [id]: arrival?.draft || '' });
+  const [problems, setProblems] = useState<Record<string, Error | null>>({});
+  const write = (conversation: string, text: string | ((now: string) => string)) => setDrafts(all => ({ ...all, [conversation]: typeof text === 'string' ? text : text(all[conversation] || '') }));
+  const question = drafts[id] || '';
+  const problem = problems[id];
   const [subject, setSubject] = useState('');
   const [mine, setMine] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [problem, setProblem] = useState<Error | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const here = useRef(id);
@@ -43,16 +48,18 @@ function Desk() {
   async function ask(text: string) {
     if (!text || (pending && !pending.result)) return;
     const from = id;
-    setProblem(null); setQuestion(''); setPending({ conversation: from, question: text, text: '', checking: false });
+    setProblems(all => ({ ...all, [from]: null })); write(from, ''); setPending({ conversation: from, question: text, text: '', checking: false });
     try {
       const result = await askTutor({ message: text, conversation_id: from || null, subject, use_my_documents: mine }, (name, piece) => setPending(now => now && (name === 'text' ? { ...now, text: now.text + piece } : name === 'checking' ? { ...now, checking: true } : now)));
       details.set(result.message_id, result);
       setPending(now => now && { ...now, conversation: result.conversation_id, result });
-      if (here.current === from && !from) go(`/tutor/${result.conversation_id}`, { replace: true });
+      if (!from) setDrafts(({ '': next = '', ...all }) => ({ ...all, [result.conversation_id]: next })); // What was typed while waiting.
+      if (here.current === from && !from) go(`/tutor/${result.conversation_id}`, { replace: true, ...STAY });
       refresh('/ai/tutor/conversations');
     } catch (error) {
-      setPending(null); setProblem(error as Error);
-      setQuestion(text); // Nothing was saved, so give the question back.
+      setPending(null); setProblems(all => ({ ...all, [from]: error as Error }));
+      write(from, now => now || text); // Nothing was saved, so give the question back.
+      if (here.current !== from) notify('Your question in another conversation was not answered. It is still there to send again.', 'problem');
     }
   }
   const sent = useRef(false);
@@ -70,7 +77,7 @@ function Desk() {
   useEffect(() => { if (shown) end.current?.scrollIntoView({ block: 'nearest' }); }, [shown?.question, shown?.checking, !!shown?.result]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = event => { event.preventDefault(); ask(question.trim()); };
   return <div className="split">
-    <section className="panel conversation" aria-label="Conversation">
+    <section className={`panel conversation ${id || shown ? '' : 'blank'}`} aria-label="Conversation">
       <div className="thread">
         {id ? <Loaded<any[]> from={{ ...history, data: shown ? history.data || [] : history.data, isPending: history.isPending && !shown }}>{items => <><More list={history}>Show earlier messages</More>{items.map(item => item.role === 'user' ? <Question key={item.id} text={item.content} /> : <Reply key={item.id} message={{ ...details.get(item.id), message_id: item.id, answer: item.content, status: item.verification_status }} />)}</>}</Loaded>
           : !shown && <div className="prose stack tight"><h2>What part is unclear?</h2><p>Say what you already understand and where you got stuck. You get a better answer that way.</p><div className="tags">{['Why do ionic compounds conduct when molten?', 'How does a lever multiply force?', 'What is the point of a derivative?'].map(text => <button type="button" key={text} className="button quiet small" onClick={() => ask(text)}>{text}</button>)}</div></div>}
@@ -79,7 +86,7 @@ function Desk() {
         <div ref={end} />
       </div>
       <form className="compose" onSubmit={submit}>
-        <label><span className="hidden-text">Your question</span><textarea ref={box} rows={2} value={question} onChange={event => setQuestion(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }} maxLength={4000} placeholder={id ? 'Ask a follow-up' : 'Type your question'} /></label>
+        <label><span className="hidden-text">Your question</span><textarea ref={box} rows={2} value={question} onChange={event => write(id, event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event); }} maxLength={4000} placeholder={id ? 'Ask a follow-up' : 'Type your question'} /></label>
         <button className="button" disabled={busy || !question.trim()}><Icon name="send" />Ask</button>
       </form>
     </section>
@@ -87,7 +94,7 @@ function Desk() {
       <Panel title="Before you ask"><div className="form">
         <label className="field"><span>Subject</span><select value={subject} onChange={event => setSubject(event.target.value)}><option value="">Work it out for me</option>{TUTOR_SUBJECTS.map(item => <option key={item}>{item}</option>)}</select></label>
         <label className="check"><input type="checkbox" checked={mine} onChange={event => setMine(event.target.checked)} /><span>Use my PDFs<small>Matching passages are sent to the AI service with your question.</small></span></label>
-        {id && <div className="tags">{STARTERS.map(text => <button type="button" className="button quiet small" key={text} onClick={() => { setQuestion(text); box.current?.focus(); }}>{text}</button>)}</div>}
+        {id && <div className="tags">{STARTERS.map(text => <button type="button" className="button quiet small" key={text} onClick={() => { write(id, text); box.current?.focus(); }}>{text}</button>)}</div>}
       </div></Panel>
       <History current={id} />
       <p className="small">Key words from a question may be sent to Wikipedia to find background reading. Answers can be wrong, so check anything important.</p>

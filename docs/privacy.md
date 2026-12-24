@@ -15,7 +15,8 @@ What LearnMate stores, who else receives it, and when it goes. This describes th
 | Password reset links | 30 minutes |
 | Files uploaded but never shared | One hour |
 | Call setup messages | 10 minutes. Sound and video are never stored |
-| Room transcripts | The account is deleted. Everyone in the room must agree first |
+| Notes from study rooms | The account is deleted. Only the person who wrote them can read them |
+| Room transcripts | The account is deleted. Everyone in the room must agree first. People who were there can read them after the room ends |
 | Questions asked per day, as a number | 30 days |
 | Read notifications | 90 days |
 | Safety reports and decisions | No limit yet |

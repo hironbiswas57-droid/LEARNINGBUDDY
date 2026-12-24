@@ -1,7 +1,7 @@
 /* The pages outside the workspace: the landing page and the reference pages. Same exercise-book look, no build step. */
 :root { --ink: #19225c; --ink-soft: #4a5281; --paper: #f4f6fc; --sheet: #fff; --rule: #d5def3; --line: #8d99c4; --margin: #cf1b56; --mark: #ffe45c; --blue: #2b4acb; --green: #0b6e57; --plum: #74327f; --slate: #323a63; --cover: var(--blue); --display: Gabarito, "Trebuchet MS", sans-serif; --edge: clamp(1.25rem, 5vw, 5rem); color-scheme: light; }
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.6 "Atkinson Hyperlegible Next", Verdana, sans-serif; overflow-wrap: break-word; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.6 "Atkinson Hyperlegible Next", Verdana, sans-serif; overflow-wrap: anywhere; }
 h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; }

@@ -105,7 +105,7 @@ Open pages follow `GET /api/v1/events`, a stream of server-sent events. An event
 
 ## Study rooms
 
-The host lets people in. Each pair of browsers then connects directly, and the server only passes on the setup messages. `frontend/src/lib/call.ts` handles changes from either side, reconnecting, and people who reload. Transcripts are saved only when everyone who attended has agreed.
+The host lets people in. Each pair of browsers then connects directly, and the server only passes on the setup messages. `frontend/src/lib/call.ts` handles changes from either side, reconnecting, and people who reload. Transcripts are saved only when everyone who attended has agreed. After the end, each person can still open the room to read their own notes and the transcripts from while they were there.
 
 ## The workspace
 

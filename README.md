@@ -55,7 +55,7 @@ mindmap
       Delete your account
 ```
 
-Visitors can look around without an account. LearnMate works on phones and with a keyboard. It can be installed, and pages you have opened also open offline.
+Visitors can look around without an account, and need one to open a lesson or join a group. LearnMate works on phones and with a keyboard. It can be installed, and pages you have opened also open offline.
 
 <table>
 <tr>
@@ -285,6 +285,7 @@ sequenceDiagram
     G->>S: Save a transcript
   end
   H->>S: End the room
+  S-->>G: The room has ended. Your notes are kept
 ```
 
 A room moves through these states:

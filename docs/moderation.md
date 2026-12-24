@@ -31,7 +31,7 @@ Open **Safety desk → To review**. Each report shows a copy of the content as i
 | Suspend from communities | Serious or repeated | They lose communities and rooms, and keep their learning tools |
 | Show content, Lift suspension | You changed your mind | Suspended people are told they are back |
 
-One decision settles every report about the same content. Add a short note. It goes in the **Decision log**, which other staff can read, so leave out private details.
+One decision settles every report about the same content. A new report brings it back to the queue. If the same person reports it twice, their second report counts towards hiding it only when the content has changed. Add a short note. It goes in the **Decision log**, which other staff can read, so leave out private details.
 
 ## When someone may be in danger
 

@@ -33,7 +33,8 @@ export function Chat({ label, path, topic, type, maxLength, placeholder, renderB
     height.current = box.scrollHeight;
   }, [first]);
   useEffect(() => { if (feed.current) height.current = feed.current.scrollHeight; });
-  const send = useAction(async () => post(path as any, { body: body.trim(), ...(attach ? { attachments: await attach() } : {}) } as any), { onDone: () => { setBody(''); following.current = true; onSent?.(); }, refresh: [path] });
+  const send = useAction(async (text: string) => post(path as any, { body: text.trim(), ...(attach ? { attachments: await attach() } : {}) } as any), { onDone: () => { following.current = true; onSent?.(); }, undo: text => setBody(now => now || text), refresh: [path] });
+  const submit = () => { if (send.busy || (!body.trim() && !canSendEmpty)) return; send.run(body); setBody(''); };
   return <section className="chat panel" aria-label={label}>
     <div className="chat-feed" ref={feed} tabIndex={0} role="log" aria-label={label} onScroll={event => { const box = event.currentTarget; following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60; }}>
       <Loaded<any[]> from={list} empty={<p className="muted">No messages yet. Say what you are working on.</p>}>{items => <><More list={list}>Show earlier messages</More>{items.map(item => {
@@ -45,7 +46,7 @@ export function Chat({ label, path, topic, type, maxLength, placeholder, renderB
         </article>;
       })}</>}</Loaded>
     </div>
-    <form className="compose" onSubmit={event => { event.preventDefault(); if (body.trim() || canSendEmpty) send.run(); }}>
+    <form className="compose" onSubmit={event => { event.preventDefault(); submit(); }}>
       <label><span className="hidden-text">{placeholder}</span><textarea rows={1} value={body} onChange={event => setBody(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form!.requestSubmit(); } }} maxLength={maxLength} placeholder={placeholder} /></label>
       <button className="button" disabled={send.busy || (!body.trim() && !canSendEmpty)}><Icon name="send" />{send.busy ? 'Sending…' : 'Send'}</button>
       {tools}

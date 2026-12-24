@@ -92,6 +92,10 @@
 .compose textarea { min-height: 2.75rem; display: block; }
 .conversation > .compose { position: sticky; bottom: 0; padding: .75rem 0 0; background: var(--sheet); border-top: 2px solid var(--cover); }
 @media (max-width: 63.99rem) { .conversation > .compose { bottom: 4rem; padding-bottom: .75rem; } }
+/* Before the first question there is nothing to scroll past, so the box does not cover the examples. */
+.conversation.blank > .compose { position: static; padding-bottom: 0; }
+@media (max-width: 30rem) { .compose > label { flex-basis: 8rem; } }
+@media (max-width: 16rem) { .conversation > .compose { position: static; } }
 .history { max-height: 26rem; overflow-y: auto; }
 .history li { display: flex; align-items: center; }
 .history .row-button { text-decoration: none; color: inherit; min-width: 0; }
@@ -148,7 +152,7 @@
 
 /* People */
 .chat { display: grid; gap: .9rem; }
-.chat-feed { height: clamp(15rem, 100dvh - 32rem, 42rem); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .75rem; padding: .25rem; }
+.chat-feed { height: clamp(12rem, 100dvh - 34rem, 42rem); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .75rem; padding: .25rem; }
 .message { max-width: min(36rem, 88%); padding: .7rem .9rem; border-radius: 4px 12px 12px 12px; background: var(--paper); }
 .message.mine { align-self: flex-end; border-radius: 12px 4px 12px 12px; background: var(--tint); }
 .message header { display: flex; flex-wrap: wrap; gap: 0 .6rem; align-items: baseline; }
@@ -157,6 +161,7 @@
 .person { grid-template-columns: auto 1fr; align-items: center; gap: .7rem; }
 .person small { display: block; }
 .members { max-height: 32rem; overflow-y: auto; }
+.linked { margin: 0 -.75rem; padding: 1rem .75rem !important; border-radius: 6px; background: #fffbe2; }
 .comments { display: grid; gap: 1rem; padding: 1rem; background: var(--paper); border-radius: 6px; }
 .attachments { display: grid; gap: .6rem; }
 .attachments img, .attachments video { max-height: 20rem; border-radius: 6px; }
@@ -173,6 +178,7 @@
 .tile.mirrored video { transform: scaleX(-1); }
 .tile.off video { visibility: hidden; }
 .tile figcaption { position: absolute; left: .5rem; bottom: .5rem; padding: .15rem .6rem; border-radius: 4px; background: var(--sheet); color: var(--ink); font-weight: 600; }
+.empty-tile { aspect-ratio: auto; min-height: 7rem; }
 .controls { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
 
 /* Learner stories and staff pages */
