@@ -18,6 +18,7 @@ from unittest.mock import patch
 from learnmate import app
 from learnmate.db import db
 from learnmate.security import password_hash
+from learnmate.metrics import metrics
 from learnmate.services import science, stem_guide
 from tests.support import ApiTestCase, make_pdf
 from tests.test_social_safety import SocialCase
@@ -56,6 +57,7 @@ class ContractTests(ApiTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        metrics.reset()  # Other tests in the same run cause errors on purpose, and the service screen lists them.
         # Without this, answers would depend on a live Wikipedia lookup.
         offline = patch.object(science, "web_references", return_value=[])
         offline.start()
