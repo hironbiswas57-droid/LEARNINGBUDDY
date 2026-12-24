@@ -47,6 +47,7 @@ def _find(path: str):
     root = folder.resolve()
     try:
         target = (root / path.removeprefix(prefix)).resolve()
+        target.is_file()  # Also fails for a name that is too long.
     except (OSError, ValueError):
         return None
     return target if root in target.parents else None

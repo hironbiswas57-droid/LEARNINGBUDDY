@@ -8,6 +8,7 @@ from ..db import db
 from ..security import password_hash
 from . import policy
 from .errors import ServiceError
+from .notifications import tell
 from .paging import FIRST, Listing, Page, fetch
 
 
@@ -95,7 +96,14 @@ def report(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
         inserted = connection.execute(
             "INSERT OR IGNORE INTO moderation_reports(id,reporter_id,target_type,target_id,reason,category,owner_id,snapshot) VALUES(?,?,?,?,?,?,?,?)",
             (str(uuid.uuid4()), user["id"], target_type, target_id, reason, category, owner_id, snapshot)).rowcount
-        if inserted:
+        changed = True
+        if not inserted:
+            earlier = connection.execute("SELECT id,status,snapshot FROM moderation_reports WHERE reporter_id=? AND target_type=? AND target_id=?", (user["id"], target_type, target_id)).fetchone()
+            if earlier["status"] != "open":
+                # A moderator has decided once already, so only new content is hidden again before the next decision.
+                changed, inserted = earlier["snapshot"] != snapshot, 1
+                connection.execute("UPDATE moderation_reports SET status='open',reason=?,category=?,owner_id=?,snapshot=?,created_at=CURRENT_TIMESTAMP,resolved_by=NULL,resolved_at=NULL WHERE id=?", (reason, category, owner_id, snapshot, earlier["id"]))
+        if inserted and changed:
             open_reports = connection.execute("SELECT COUNT(*) FROM moderation_reports WHERE target_type=? AND target_id=? AND status='open'", (target_type, target_id)).fetchone()[0]
             if (category in URGENT or open_reports >= REPORTS_BEFORE_HIDING) and _visibility(connection, target_type, target_id) == "visible":
                 _set_visibility(connection, target_type, target_id, "pending_review")
@@ -180,12 +188,12 @@ def act(moderator: Dict[str, Any], report_id: str, action: str, note: str = "") 
             title = "Community access paused" if suspended else "Community access restored"
             body = "You can still use all of your learning tools." if suspended else "Welcome back. Please keep this space kind and safe."
         if title and item["owner_id"]:
-            connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'moderation_notice',?,?)", (str(uuid.uuid4()), item["owner_id"], title, body))
+            tell(connection, item["owner_id"], "moderation_notice", title, body)
         status = "dismissed" if action == "dismiss" else "resolved"
         # The decision covers everyone who reported the same content.
         connection.execute("UPDATE moderation_reports SET status=?,resolved_by=?,resolved_at=CURRENT_TIMESTAMP WHERE target_type=? AND target_id=? AND (status='open' OR id=?)", (status, moderator["id"], *target, report_id))
         audit(connection, moderator["id"], "moderation." + action, target[0], target[1], note)
-        return {"id": report_id, "action": action, "status": status, "visibility": _visibility(connection, *target)}
+        return {"id": report_id, "action": action, "status": status, "visibility": _visibility(connection, *target), "owner_id": item["owner_id"]}
 
 
 def audit_log(page: Page = FIRST) -> Listing:

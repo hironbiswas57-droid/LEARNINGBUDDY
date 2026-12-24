@@ -34,9 +34,11 @@ function Start() {
 const Missing = () => <><Cover title="Page not found" /><Panel><Empty title="There is nothing at this address" action={<Link className="button" to="/">Go to Today</Link>}>The link may be old or mistyped.</Empty></Panel></>;
 export function Broken() {
   const error = useRouteError();
-  useTitle('Something went wrong');
-  useEffect(() => { console.error('LearnMate could not show this screen', error); reportProblem(error); }, [error]);
-  return <main className="auth"><div className="panel stack" role="alert"><h1>Something went wrong here</h1><p>Your saved work is safe. Load the page again to carry on.</p><div className="row"><button type="button" className="button" onClick={() => window.location.reload()}>Load again</button><a href="/workspace">Go to Today</a></div></div></main>;
+  // Each screen's code is loaded when it is first opened, which fails without a connection.
+  const offline = !navigator.onLine || /dynamically imported module|importing a module script|failed to fetch/i.test(String((error as Error)?.message));
+  useTitle(offline ? 'No connection' : 'Something went wrong');
+  useEffect(() => { console.error('LearnMate could not show this screen', error); if (!offline) reportProblem(error); }, [error, offline]);
+  return <main className="auth"><div className="panel stack" role="alert"><h1>{offline ? 'This screen could not be loaded' : 'Something went wrong here'}</h1><p>{offline ? 'Check your connection, then load it again. Screens you have opened before still work without one.' : 'Your saved work is safe. Load the page again to carry on.'}</p><div className="row"><button type="button" className="button" onClick={() => window.location.reload()}>Load again</button><a href="/workspace">Go to Today</a></div></div></main>;
 }
 
 export const routes: RouteObject[] = [{ errorElement: <Broken />, children: [

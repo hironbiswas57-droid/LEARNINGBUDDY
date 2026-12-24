@@ -79,6 +79,7 @@ class Settings:
     firestore_credentials: str
     firestore_namespace: str
     file_storage_mb: int
+    file_storage_per_person_mb: int
 
 
 def load(env: Mapping[str, str]) -> Settings:
@@ -155,7 +156,7 @@ def load(env: Mapping[str, str]) -> Settings:
         vapi_public_key=text("VAPI_PUBLIC_KEY"), vapi_assistant_id=text("VAPI_ASSISTANT_ID"),
         public_url=url("PUBLIC_URL"), smtp_host=text("SMTP_HOST"), smtp_port=number("SMTP_PORT", 587, 1, 65535),
         smtp_username=text("SMTP_USERNAME"), smtp_password=env.get("SMTP_PASSWORD", ""), smtp_from=text("SMTP_FROM"),
-        firestore_credentials=credentials, firestore_namespace=namespace, file_storage_mb=number("FILE_STORAGE_MB", 700, 10, 100_000),
+        firestore_credentials=credentials, firestore_namespace=namespace, file_storage_mb=number("FILE_STORAGE_MB", 700, 10, 100_000), file_storage_per_person_mb=number("FILE_STORAGE_PER_PERSON_MB", 60, 10, 100_000),
     )
     if problems:
         raise SettingsError("LearnMate cannot start:\n- " + "\n- ".join(problems))

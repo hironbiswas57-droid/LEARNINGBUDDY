@@ -1,6 +1,6 @@
 """Live study rooms: joining, signalling, notes, and transcripts."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import hmac
@@ -18,8 +18,13 @@ from .validation import integer
 
 # Browsers slow timers in background tabs to about once a minute, so allow two missed polls.
 ROOM_TIMEOUT = "-150 seconds"
+# Someone who was let in but has not come yet. They can still come in later if there is space.
+ROOM_WAIT = "-10 minutes"
 ROOM_IDLE = "-15 minutes"
 ROOM_NO_SHOW = "-24 hours"
+PAST_SECONDS = 3600
+FUTURE_DAYS = 366
+MAX_PLANNED = 20
 
 
 def _sweep_rooms(connection) -> None:
@@ -27,6 +32,9 @@ def _sweep_rooms(connection) -> None:
     connection.execute("""UPDATE session_participants SET status='left',timed_out=1,updated_at=CURRENT_TIMESTAMP
         WHERE status='joined' AND COALESCE(last_seen_at,updated_at)<datetime('now',?)
         AND session_id IN (SELECT id FROM live_sessions WHERE status='live')""", (ROOM_TIMEOUT,))
+    connection.execute("""UPDATE session_participants SET status='left',timed_out=1,updated_at=CURRENT_TIMESTAMP
+        WHERE status='accepted' AND updated_at<datetime('now',?)
+        AND session_id IN (SELECT id FROM live_sessions WHERE status='live' AND datetime(starts_at)<datetime('now',?))""", (ROOM_WAIT, ROOM_WAIT))
     connection.execute("""UPDATE live_sessions SET status='completed',ends_at=COALESCE(ends_at,CURRENT_TIMESTAMP)
         WHERE status='live' AND MAX(datetime(starts_at),COALESCE(last_active_at,'')) <datetime('now',?)
         AND NOT EXISTS(SELECT 1 FROM session_participants p WHERE p.session_id=live_sessions.id AND p.status='joined')""", (ROOM_IDLE,))
@@ -50,6 +58,9 @@ def _require_place(connection, session, user_id: str) -> None:
 
 
 def _require_no_blocks(connection, user: Dict[str, Any], session_id: str) -> None:
+    """Keep someone out of a room with a person they blocked, or who blocked them, unless they were already part of it."""
+    if connection.execute("SELECT 1 FROM attendance_records WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone():
+        return
     people = connection.execute("SELECT user_id FROM session_participants WHERE session_id=? AND status IN ('joined','accepted')", (session_id,)).fetchall()
     if any(not policy.can_interact(connection, user, row["user_id"]) for row in people):
         raise PermissionError("This study room is not available to you.")
@@ -62,8 +73,32 @@ def live_sessions(user: Optional[Dict[str, Any]] = None, page: Page = FIRST) -> 
         viewer = user if known else {"id": "", "age_bracket": "adult"}
         visible, values = policy.visible_author(viewer)
         # Guests can see what is on, but not who is hosting it.
-        return fetch(connection, "SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status='joined') AS attendee_count,(SELECT p.status FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id"), (viewer["id"], viewer["id"], *values), ("l.starts_at", "l.id"), page, descending=False,
+        return fetch(connection, "SELECT l.id,l.title,l.description,l.provider,l.starts_at,l.ends_at,l.capacity,l.status,l.hosting_mode,l.educator_id AS host_id,u.display_name AS host,(SELECT COUNT(*) FROM session_participants p WHERE p.session_id=l.id AND p.status IN ('joined','accepted')) AS attendee_count,(SELECT CASE WHEN p.status='left' AND p.timed_out=1 THEN 'accepted' ELSE p.status END FROM session_participants p WHERE p.session_id=l.id AND p.user_id=?) AS my_status,CASE WHEN l.educator_id=? THEN 1 ELSE 0 END AS is_host FROM live_sessions l JOIN users u ON u.id=l.educator_id WHERE l.status IN ('scheduled','live') AND" + visible + "AND" + policy.not_hidden("room", "l.id"), (viewer["id"], viewer["id"], *values), ("l.starts_at", "l.id"), page, descending=False,
                      build=lambda row: row if known else {**row, "host": "a LearnMate learner", "host_id": None})
+
+
+def past_sessions(user: Dict[str, Any], page: Page = FIRST) -> Listing:
+    """Finished rooms this person was in."""
+    visible, values = policy.visible_author(user)
+    with db() as connection:
+        _sweep_rooms(connection)
+        return fetch(connection, "SELECT l.id,l.title,l.starts_at,CASE WHEN l.educator_id=a.user_id THEN 1 ELSE 0 END AS is_host,EXISTS(SELECT 1 FROM session_notes n WHERE n.session_id=l.id AND n.user_id=a.user_id AND n.notes<>'') AS has_notes,(SELECT COUNT(*) FROM session_transcripts t WHERE t.session_id=l.id AND a.joined_at<=t.created_at) AS transcript_count FROM attendance_records a JOIN live_sessions l ON l.id=a.session_id JOIN users u ON u.id=l.educator_id WHERE a.user_id=? AND l.status='completed' AND (u.id=a.user_id OR" + visible + ") AND" + policy.not_hidden("room", "l.id"), (user["id"], *values), ("l.starts_at", "l.id"), page)
+
+
+def session_record(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    """What someone keeps from a room they were in: their own notes and the transcripts saved while they were part of it."""
+    visible, values = policy.visible_author(user)
+    with db() as connection:
+        room = connection.execute("SELECT l.id,l.title,l.starts_at,l.status FROM attendance_records a JOIN live_sessions l ON l.id=a.session_id JOIN users u ON u.id=l.educator_id WHERE a.user_id=? AND l.id=? AND (u.id=a.user_id OR" + visible + ") AND" + policy.not_hidden("room", "l.id"), (user["id"], session_id, *values)).fetchone()
+        if not room:
+            raise LookupError("This study room is not available.")
+        notes = connection.execute("SELECT notes FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        return {**dict(room), "notes": notes["notes"] if notes else "", "transcripts": _transcripts(connection, user, session_id)}
+
+
+def _transcripts(connection, user: Dict[str, Any], session_id: str) -> List[Dict[str, Any]]:
+    rows = connection.execute("SELECT t.id,t.user_id,t.transcript,t.created_at FROM session_transcripts t JOIN attendance_records a ON a.session_id=t.session_id AND a.user_id=? WHERE t.session_id=? AND a.joined_at<=t.created_at ORDER BY t.created_at DESC,t.rowid DESC LIMIT 20", (user["id"], session_id)).fetchall()
+    return [dict(row) for row in rows]
 
 
 def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
@@ -82,8 +117,14 @@ def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str,
         raise ValueError("hosting_mode must be single_host or multi_host.")
     policy.require_social(user)
     policy.check_text(user, title, description)
+    now = datetime.now(timezone.utc)
+    if not now - timedelta(seconds=PAST_SECONDS) <= datetime.strptime(starts_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) <= now + timedelta(days=FUTURE_DAYS):
+        raise ValueError("Choose a time from now up to a year ahead.")
     session_id = str(uuid.uuid4())
-    with db() as connection:
+    with db(immediate=True) as connection:
+        _sweep_rooms(connection)
+        if connection.execute("SELECT COUNT(*) FROM live_sessions WHERE educator_id=? AND status IN ('scheduled','live')", (user["id"],)).fetchone()[0] >= MAX_PLANNED:
+            raise ValueError("You can have up to %d open rooms. End one you no longer need first." % MAX_PLANNED)
         connection.execute("INSERT INTO live_sessions(id,educator_id,provider,provider_meeting_id,starts_at,title,description,capacity,status,hosting_mode) VALUES(?,?,'webrtc',NULL,?,?,?,?, 'scheduled',?)", (session_id, user["id"], starts_at, title, description, capacity, hosting_mode))
         connection.execute("INSERT INTO session_participants(session_id,user_id,status) VALUES(?,?,'joined')", (session_id, user["id"]))
         return {"id": session_id, "title": title, "description": description, "starts_at": starts_at, "capacity": capacity, "status": "scheduled", "hosting_mode": hosting_mode, "host": user["display_name"], "host_id": user["id"], "my_status": "joined", "is_host": True}
@@ -137,7 +178,7 @@ def session_join_accepted(user: Dict[str, Any], session_id: str) -> Dict[str, An
         _require_no_blocks(connection, user, session_id)
         _require_place(connection, session, user["id"])
         connection.execute("INSERT INTO session_participants(session_id,user_id,status,last_seen_at) VALUES(?,?,'joined',CURRENT_TIMESTAMP) ON CONFLICT(session_id,user_id) DO UPDATE SET status='joined',timed_out=0,last_seen_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP", (session_id, user["id"]))
-        connection.execute("INSERT INTO attendance_records(session_id,user_id,joined_at,left_at) VALUES(?,?,CURRENT_TIMESTAMP,NULL) ON CONFLICT(session_id,user_id) DO UPDATE SET joined_at=CURRENT_TIMESTAMP,left_at=NULL", (session_id, user["id"]))
+        connection.execute("INSERT INTO attendance_records(session_id,user_id,joined_at,left_at) VALUES(?,?,CURRENT_TIMESTAMP,NULL) ON CONFLICT(session_id,user_id) DO UPDATE SET left_at=NULL", (session_id, user["id"]))
         connection.execute("UPDATE live_sessions SET status='live',last_active_at=CURRENT_TIMESTAMP WHERE id=?", (session_id,))
         cursor = connection.execute("SELECT COALESCE(MAX(id),0) FROM session_signals WHERE session_id=?", (session_id,)).fetchone()[0]
         return {"joined": True, "session_id": session_id, "cursor": cursor}
@@ -191,12 +232,12 @@ def session_room_state(user: Dict[str, Any], session_id: str, after_id: int = 0)
         connection.execute("UPDATE live_sessions SET last_active_at=CURRENT_TIMESTAMP WHERE id=?", (session_id,))
         _sweep_rooms(connection)
         consent = _consent(connection, session_id)
-        people = connection.execute("SELECT p.user_id AS id,u.display_name,p.status,p.updated_at FROM session_participants p JOIN users u ON u.id=p.user_id WHERE p.session_id=? AND p.status IN ('joined','requested') ORDER BY p.requested_at,p.rowid", (session_id,)).fetchall()
+        visible, values = policy.visible_author(user)
+        people = connection.execute("SELECT p.user_id AS id,u.display_name,p.status,p.updated_at FROM session_participants p JOIN users u ON u.id=p.user_id WHERE p.session_id=? AND p.status IN ('joined','requested') AND (u.id=? OR" + visible + ") ORDER BY p.requested_at,p.rowid", (session_id, user["id"], *values)).fetchall()
         signals = connection.execute("SELECT id,sender_id,signal_type,payload FROM session_signals WHERE session_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 80", (session_id, user["id"], max(0, after_id))).fetchall()
         cursor = max([after_id] + [row["id"] for row in signals])
         notes = connection.execute("SELECT notes,updated_at FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
-        transcript = connection.execute("SELECT id,user_id,transcript,created_at FROM session_transcripts WHERE session_id=? ORDER BY created_at DESC,rowid DESC LIMIT 20", (session_id,)).fetchall()
-        return {"session_id": session_id, "hosting_mode": session["hosting_mode"], "host_id": session["educator_id"], "participants": [{**dict(row), "transcript_consent": consent.get(row["id"], False)} for row in people], "transcript_allowed": bool(consent) and all(consent.values()), "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": [dict(row) for row in transcript]}
+        return {"session_id": session_id, "hosting_mode": session["hosting_mode"], "host_id": session["educator_id"], "participants": [{**dict(row), "transcript_consent": consent.get(row["id"], False)} for row in people], "transcript_allowed": bool(consent) and all(consent.values()), "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": _transcripts(connection, user, session_id)}
 
 
 def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -226,7 +267,9 @@ def session_consent(user: Dict[str, Any], session_id: str, granted: bool) -> Dic
 
 def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = None) -> Dict[str, Any]:
     with db() as connection:
-        require_in_room(connection, user, session_id)
+        # Notes are private, so the last ones can still be saved after the room has ended.
+        if not connection.execute("SELECT 1 FROM attendance_records WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone():
+            raise LookupError("This study room is not available.")
         if notes is not None:
             notes = notes.strip()
             if len(notes) > 20000:
@@ -240,6 +283,7 @@ def session_transcript(user: Dict[str, Any], session_id: str, data: Dict[str, An
     text = str(data.get("transcript", "")).strip()
     if not text or len(text) > 30000:
         raise ValueError("Add transcript text up to 30,000 characters.")
+    policy.check_text(user, text)
     transcript_id = str(uuid.uuid4())
     with db() as connection:
         require_in_room(connection, user, session_id)

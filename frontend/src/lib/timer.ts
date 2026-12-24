@@ -13,6 +13,12 @@ export function load(owner: string): Timer | null {
   try { return JSON.parse(localStorage.getItem(KEY + owner) || 'null'); }
   catch { return null; }
 }
+/** Calls back when another tab starts, pauses, or ends the round. */
+export function watchTabs(owner: string, change: () => void) {
+  const listen = (event: StorageEvent) => { if (event.key === KEY + owner) change(); };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
 export function save(owner: string, timer: Timer | null) {
   if (timer) localStorage.setItem(KEY + owner, JSON.stringify(timer));
   else localStorage.removeItem(KEY + owner);

@@ -2,12 +2,11 @@
 
 from datetime import datetime, timedelta, timezone
 import base64
-import hashlib
 import json
 import re
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List
+from typing import Any, BinaryIO, Dict, Iterator, List, Tuple
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -95,20 +94,23 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any], stream: Bi
         expired = connection.execute("SELECT storage_key FROM community_files WHERE uploader_id=? AND attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP", (user["id"],)).fetchall()
     file_id, storage_key = str(uuid.uuid4()), uuid.uuid4().hex
     # Copying a file can take seconds, so it happens outside the database transaction.
-    storage.save(storage.COMMUNITY, storage_key, stream)
+    storage.save(storage.COMMUNITY, storage_key, stream, user["id"])
     try:
         with db() as connection:
             connection.executemany("DELETE FROM community_files WHERE storage_key=?", [(old["storage_key"],) for old in expired])
+            for old in expired:
+                storage.forget(connection, storage.COMMUNITY, old["storage_key"])
             connection.execute("INSERT INTO community_files(id,community_id,uploader_id,device_id,file_name,mime_type,byte_size,sha256,signature,storage_key,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (file_id, community_id, user["id"], device_id, file_name, mime_type, size, digest, str(data["signature"]), storage_key, (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")))
     except Exception:
         storage.delete(storage.COMMUNITY, storage_key)
         raise
     for old in expired:
-        storage.delete(storage.COMMUNITY, old["storage_key"])
+        storage.discard(storage.COMMUNITY, old["storage_key"])
     return {"id": file_id, "file_name": file_name, "mime_type": mime_type, "byte_size": size, "sha256": digest, "device_fingerprint": device["fingerprint"], "signature_verified": True}
 
 
-def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
+def community_file(user: Dict[str, Any], file_id: str) -> Tuple[Dict[str, Any], Path]:
+    """Return the details of a file and where it is, after checking that it has not changed."""
     policy.require_social(user)
     with db() as connection:
         row = connection.execute("""SELECT f.*,d.fingerprint FROM community_files f JOIN community_devices d ON d.device_id=f.device_id
@@ -118,10 +120,19 @@ def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
         hidden = connection.execute("SELECT 1 FROM content_moderation WHERE (target_type='file' AND target_id=?) OR (target_type=? AND target_id=?)", (file_id, row["attached_to_type"], row["attached_to_id"])).fetchone() if row else None
         if not row or hidden or not policy.is_member(connection, user, row["community_id"]) or not policy.can_interact(connection, user, row["uploader_id"]):
             raise LookupError("Community file not found.")
-        path = storage.path_for(storage.COMMUNITY, row["storage_key"])
-        if not path.is_file():
-            raise LookupError("Community file is no longer available.")
-        content = path.read_bytes()
-        if len(content) != row["byte_size"] or hashlib.sha256(content).hexdigest() != row["sha256"]:
+    path = storage.path_for(storage.COMMUNITY, row["storage_key"])
+    if not path.is_file():
+        raise LookupError("Community file is no longer available.")
+    with path.open("rb") as stream:
+        if storage.size_of(stream) != row["byte_size"] or storage.sha256_of(stream) != row["sha256"]:
             raise ValueError("File integrity check failed. Do not use this attachment.")
-        return {"id": row["id"], "file_name": row["file_name"], "mime_type": row["mime_type"], "byte_size": row["byte_size"], "sha256": row["sha256"], "device_fingerprint": row["fingerprint"], "signature_verified": True, "content_base64": base64.b64encode(content).decode("ascii")}
+    return {"id": row["id"], "file_name": row["file_name"], "mime_type": row["mime_type"], "byte_size": row["byte_size"], "sha256": row["sha256"], "device_fingerprint": row["fingerprint"], "signature_verified": True}, path
+
+
+def as_json(details: Dict[str, Any], path: Path) -> Iterator[str]:
+    """The API answer with the file inside, in pieces, so a large file is never held in memory as a whole."""
+    yield json.dumps({"data": details})[:-2] + ', "content_base64": "'
+    with path.open("rb") as stream:
+        while chunk := stream.read(3 * 32 * 1024):  # A multiple of three, so the pieces join without padding.
+            yield base64.b64encode(chunk).decode("ascii")
+    yield '"}}'

@@ -2,6 +2,7 @@ import { expect, test, PASSWORD } from './people';
 
 test('someone signs up from an invitation and returns to it', async ({ guest: { page, go } }) => {
   await go('/courses');
+  await expect(page.locator('.book').first()).toBeVisible(); // Visitors can look first.
   await page.getByRole('main').getByRole('link', { name: 'Create a free account' }).click();
   await page.getByLabel('Your name').fill('New Person');
   await page.getByLabel('Email address').fill(`new.${Date.now()}@example.test`);
@@ -135,4 +136,117 @@ test('the workspace opens without a connection after one visit', async ({ guest:
   await page.context().setOffline(true);
   await page.reload();
   await expect(page.getByRole('timer')).toBeVisible();
+});
+
+test('an ended session keeps what was typed, and signing in again carries on', async ({ join }) => {
+  const { page, go } = await join();
+  await go('/goals');
+  await page.getByLabel('What will you finish?').fill('A half-written goal');
+  await page.context().clearCookies();
+  await page.route('**/api/v1/goals*', route => route.fulfill({ status: 401, body: '{}' }), { times: 1 });
+  await page.getByRole('button', { name: 'Add goal' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in again to carry on' });
+  await dialog.getByLabel('Password').fill('not the password');
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByLabel('Password').fill(PASSWORD);
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('What will you finish?')).toHaveValue('A half-written goal');
+  await page.getByRole('button', { name: 'Add goal' }).click();
+  await expect(page.getByLabel('A half-written goal', { exact: true })).toBeVisible();
+});
+
+test('a server that is starting does not sign anyone out', async ({ join }) => {
+  const { page, go } = await join();
+  await page.route('**/auth/refresh', route => route.fulfill({ status: 418, body: '{}' }));
+  await go('/');
+  await expect(page.getByText(/You are still signed in/)).toBeVisible();
+  await page.unroute('**/auth/refresh');
+  await page.getByRole('button', { name: 'Try now' }).click();
+  await expect(page.locator('.week')).toBeVisible();
+});
+
+test('a visitor keeps their question when they sign up', async ({ guest: { page, go } }) => {
+  await go('/curiosity');
+  await page.getByRole('link', { name: 'Ask about it' }).first().click();
+  await page.getByRole('main').getByRole('link', { name: 'Create a free account' }).click();
+  await page.getByLabel('Your name').fill('Curious Person');
+  await page.getByLabel('Email address').fill(`curious.${Date.now()}@example.test`);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Age group').selectOption('adult');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByLabel('Your question')).toHaveValue(/Help me understand this research/);
+  await expect(page.getByRole('button', { name: 'Study circles' })).toHaveCount(0); // They are for teens.
+});
+
+test('searching keeps every letter and can be shared', async ({ guest: { page, go } }) => {
+  await go('/answers');
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await box.pressSequentially('common denominator', { delay: 15 });
+  await expect(box).toHaveValue('common denominator');
+  await expect(page).toHaveURL(/q=common\+denominator/);
+  await page.reload();
+  await expect(box).toHaveValue('common denominator');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1);
+});
+
+test('text typed while something is being sent is kept', async ({ join }) => {
+  const { page, go } = await join();
+  await go('/');
+  await page.route('**/api/v1/goals', async route => { await new Promise(done => setTimeout(done, 600)); await route.continue(); }, { times: 1 });
+  const box = page.getByLabel('New goal');
+  await box.fill('First');
+  await box.press('Enter');
+  await box.pressSequentially('Second');
+  await expect(page.getByLabel('First', { exact: true })).toBeVisible();
+  await expect(box).toHaveValue('Second');
+  await page.route('**/api/v1/goals', route => route.fulfill({ status: 400, body: '{"error":{"code":"x","message":"Not now."}}' }), { times: 1 });
+  await box.press('Enter');
+  await expect(page.getByText('Not now.')).toBeVisible();
+  await expect(box).toHaveValue('Second');
+});
+
+test('the timer runs on other screens and says when it ends', async ({ guest: { page, go } }) => {
+  await page.clock.install();
+  await go('/focus');
+  await page.getByLabel('Length').selectOption('10');
+  await page.getByRole('button', { name: 'Start 10 minutes' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Length')).toHaveValue('10');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Answer library' }).click();
+  await expect(page.getByRole('link', { name: /Focus timer, 10 minutes left/ })).toBeVisible();
+  await page.clock.fastForward('10:05');
+  await expect(page.getByText(/10 minutes done/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Focus timer,/ })).toHaveCount(0);
+});
+
+test('focus follows what someone does', async ({ join }) => {
+  const person = await join();
+  const { page, go } = person;
+  for (const title of ['One', 'Two']) await person.api('/goals', { title });
+  await go('/goals');
+  await page.getByLabel('One', { exact: true }).click();
+  await expect(page.getByLabel('Two', { exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Delete Two' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Two' })).toBeFocused();
+  await go('/labs');
+  await page.getByRole('button', { name: 'Subject guides' }).click();
+  await expect(page).toHaveURL(/labs\/guides$/);
+  await expect(page.getByRole('button', { name: 'Subject guides' })).toBeFocused();
+  await go('/study-views');
+  await page.getByRole('button', { name: 'Make a mind map' }).click();
+  await expect(page.locator('.desk')).toBeFocused();
+  await expect(page.locator('.desk')).toBeInViewport();
+});
+
+test('a course link offers to start the course', async ({ join }) => {
+  const { page, go } = await join();
+  await go('/courses/course-python');
+  await page.getByRole('button', { name: 'Start this course' }).click();
+  await expect(page.locator('.lessons pre').first()).toContainText('minutes = 25');
+  await go('/courses/course-python/certificate');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Print/ })).toHaveCount(0);
 });

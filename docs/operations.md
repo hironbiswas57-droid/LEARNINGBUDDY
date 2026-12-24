@@ -29,6 +29,8 @@ This was rehearsed for the current release: the previous version ran on a databa
 
 It works only while the database version is the same. **If a release added a file to `learnmate/migrations/`, the older version refuses to start on the stored data.** Then either fix the problem in a new release, or restore a copy from before it ([how](data-model.md#back-up-and-restore)), which loses what people saved since.
 
+The newest file there is `022_notification_links.sql`. Versions from before it cannot be rolled back to.
+
 ## When something is wrong
 
 **Check the live site** runs after each release and every six hours. It opens an issue called "The live site needs attention" and closes it once all is well. GitHub turns off scheduled runs after 60 days without activity in the repository.
@@ -57,7 +59,7 @@ Other limits are reached sooner:
 |---|---|
 | New AI answers | About 40 a day for everyone |
 | Saved changes | 18,000 batches a day. Copies slow down after half |
-| Files | 700 MB |
+| Files | 700 MB for everyone, 60 MB for each person |
 | Servers | One. More would need a shared database first |
 
 ## Settings
@@ -74,6 +76,7 @@ Other limits are reached sooner:
 | `WEBRTC_TURN_URL`, `WEBRTC_TURN_SHARED_SECRET` | Calls on strict networks |
 | `TRUSTED_PROXIES` | Limits for each visitor. `private,cloudflare` is right for Render |
 | `VAPI_PUBLIC_KEY`, `VAPI_ASSISTANT_ID` | The voice guide. It works only on the Render address, and loosens the page security policy |
+| `FILE_STORAGE_MB`, `FILE_STORAGE_PER_PERSON_MB` | Changing how much space files may take: 700 for everyone and 60 for each person |
 
 If a key leaks, make a new one at its service, update Render, then delete the old one.
 

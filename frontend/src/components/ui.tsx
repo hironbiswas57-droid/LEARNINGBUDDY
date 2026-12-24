@@ -1,10 +1,25 @@
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { words } from '../lib/format';
 
 /** Names the browser tab after the screen. */
 export function useTitle(title: string) {
   useEffect(() => { document.title = title === 'LearnMate' ? title : `${title} | LearnMate`; }, [title]);
+}
+
+/** Brings something new into view and moves the reading position there. */
+export function reveal(element: HTMLElement | null | undefined) {
+  if (!element) return;
+  if (!element.matches('a, button, input, select, textarea, summary, [tabindex]')) element.tabIndex = -1;
+  element.scrollIntoView({ block: 'nearest' });
+  if (element.getBoundingClientRect().top < 0 || element.getBoundingClientRect().height > window.innerHeight / 2) element.scrollIntoView({ block: 'start' });
+  element.focus({ preventScroll: true });
+}
+/** For a part of the screen that appears after someone acts. Call the function, and it is revealed once it has been drawn. */
+export function useReveal<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const show = useCallback(() => { requestAnimationFrame(() => requestAnimationFrame(() => reveal(ref.current))); }, []);
+  return [ref, show] as const;
 }
 
 /** The top of a screen: a coloured exercise-book cover with the title on its name plate. */
@@ -48,6 +63,9 @@ export function More({ list, children = 'Show more' }: { list: { more: (() => un
 export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }
+
+/** Passed when moving between tabs that have their own addresses, so the page stays where it is. */
+export const STAY = { state: { stay: true } };
 
 export function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, ReactNode])[]; onChange: (value: T) => void }) {
   return <div className="tabs" role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;

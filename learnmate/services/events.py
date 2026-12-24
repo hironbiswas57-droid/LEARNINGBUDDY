@@ -14,13 +14,16 @@ from .errors import ServiceError
 LONGEST_STREAM_SECONDS = 300  # The page then reconnects, which repeats the access checks.
 QUIET_SECONDS = 15
 MAX_STREAMS = 500
+MAX_FOR_PERSON = 12  # Open tabs of one account.
+MAX_FOR_ADDRESS = 60  # Visitors without an account. A school may share one address.
 MAX_TOPICS = 4
 
 _streams: Set["Stream"] = set()
 
 
 class Stream:
-    def __init__(self, topics: List[str]):
+    def __init__(self, topics: List[str], visitor: str = ""):
+        self.visitor = visitor
         self.topics, self.changed = set(topics), set()
         self.loop, self.ready = asyncio.get_running_loop(), asyncio.Event()
 
@@ -43,11 +46,12 @@ def messages_topic(community_id: str, one: str, other: str) -> str:
     return "messages:%s:%s" % (community_id, ":".join(sorted((one, other))))
 
 
-def check(user: Optional[Dict[str, Any]], names: List[str]) -> List[str]:
+def check(user: Optional[Dict[str, Any]], names: List[str], visitor: str = "") -> List[str]:
     """Turn the requested names into topics this person may follow, or refuse."""
     if not 0 < len(names) <= MAX_TOPICS:
         raise ValueError("Follow between 1 and %d things." % MAX_TOPICS)
-    if len(_streams) >= MAX_STREAMS:
+    own = sum(stream.visitor == visitor for stream in list(_streams)) if visitor else 0
+    if len(_streams) >= MAX_STREAMS or own >= (MAX_FOR_PERSON if user else MAX_FOR_ADDRESS):
         raise ServiceError("busy", "Live updates are busy. The page will keep refreshing by itself.", 503)
     topics = []
     with db() as connection:
@@ -77,8 +81,8 @@ def check(user: Optional[Dict[str, Any]], names: List[str]) -> List[str]:
     return topics
 
 
-async def follow(topics: List[str]) -> AsyncIterator[bytes]:
-    stream = Stream(topics)
+async def follow(topics: List[str], visitor: str = "") -> AsyncIterator[bytes]:
+    stream = Stream(topics, visitor)
     _streams.add(stream)
     ends = stream.loop.time() + LONGEST_STREAM_SECONDS
     try:

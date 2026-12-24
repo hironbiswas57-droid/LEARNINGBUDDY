@@ -18,6 +18,7 @@ from unittest.mock import patch
 from learnmate import app
 from learnmate.db import db
 from learnmate.security import password_hash
+from learnmate.metrics import metrics
 from learnmate.services import science, stem_guide
 from tests.support import ApiTestCase, make_pdf
 from tests.test_social_safety import SocialCase
@@ -56,6 +57,7 @@ class ContractTests(ApiTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        metrics.reset()  # Other tests in the same run cause errors on purpose, and the service screen lists them.
         # Without this, answers would depend on a live Wikipedia lookup.
         offline = patch.object(science, "web_references", return_value=[])
         offline.start()
@@ -199,6 +201,7 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/learning/guides")
         self.step("GET", "/learning/labs")
         self.step("POST", "/learning/labs/{id}/runs", self.ann, {"observations": "The puddle shrank."}, id="lab-evaporation")
+        self.step("GET", "/learning/labs/{id}/runs", self.ann, id="lab-evaporation")
         self.step("POST", "/learning/artifacts", self.ann, {"artifact_type": "flashcards", "title": "Cards", "content": {"cards": [{"front": "a", "back": "b"}]}})
         self.step("GET", "/learning/artifacts", self.ann)
         self.step("GET", "/learning/quizzes", self.ann)
@@ -265,6 +268,8 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/live-sessions/{id}/transcripts", self.ann, {"transcript": "We compared halves."}, id=room)
         self.step("POST", "/live-sessions/{id}/leave", self.bob, id=room)
         self.step("POST", "/live-sessions/{id}/end", self.ann, id=room)
+        self.step("GET", "/live-sessions/past", self.ann)
+        self.step("GET", "/live-sessions/{id}/record", self.ann, id=room)
 
     def curiosity_and_career(self):
         article = self.step("GET", "/curiosity/articles", self.ann)["articles"][0]["id"]

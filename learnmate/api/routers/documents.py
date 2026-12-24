@@ -3,7 +3,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse
 
 from ...services import documents
-from ..core import Body, Learner, Paging, Whole, data, upload
+from ..core import Body, Learner, Paging, Whole, data, limit, upload
 
 router = APIRouter(tags=["documents"])
 
@@ -30,6 +30,7 @@ def list_documents(user: Learner, page: Paging):
 
 @router.post("/documents")
 async def save_document(user: Learner, request: Request):
+    limit("documents:" + user["id"], 6)
     # The body is read here, after the account check, because it can be large.
     async with upload(request, NewDocument, lists=("tags",)) as (body, file):
         return data(await run_in_threadpool(documents.save_document, user, body.sent(), file), 201)

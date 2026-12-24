@@ -31,7 +31,7 @@ function MyDay() {
   const courses = useData<any[]>('/courses');
   const tick = useAction((goal: Goal) => patch(`/goals/${goal.id}`, { completed: !goal.completed }), { refresh: ['/goals', '/analytics'] });
   const [title, setTitle] = useState('');
-  const add = useAction(() => post('/goals', { title: title.trim() }), { refresh: ['/goals', '/analytics'], onDone: () => setTitle('') });
+  const add = useAction((text: string) => post('/goals', { title: text.trim() }), { refresh: ['/goals', '/analytics'], undo: text => setTitle(now => now || text) });
   useTitle('Today');
   const current = courses.data?.find(course => course.enrolled && course.progress < 1);
   const data = overview.data;
@@ -48,7 +48,7 @@ function MyDay() {
           {goal.due_date && <small className={isLate(goal) ? 'late' : ''}>{isLate(goal) ? 'Was due' : 'Due'} {calendarDate(goal.due_date)}</small>}
         </li>)}</ul> : <p className="sheet-line muted">{list.length ? 'Everything is ticked off.' : 'Write down one small thing to finish today.'}</p>;
       }}</Loaded>
-      <form className="sheet-add" onSubmit={event => { event.preventDefault(); if (title.trim()) add.run(); }}><label><span className="hidden-text">New goal</span><input value={title} onChange={event => setTitle(event.target.value)} maxLength={140} placeholder="Add something to do" /></label><button className="link" disabled={add.busy || !title.trim()}>Add</button><Link to="/goals">All goals</Link></form>
+      <form className="sheet-add" onSubmit={event => { event.preventDefault(); if (add.busy || !title.trim()) return; add.run(title); setTitle(''); }}><label><span className="hidden-text">New goal</span><input value={title} onChange={event => setTitle(event.target.value)} maxLength={140} placeholder="Add something to do" /></label><button className="link" disabled={add.busy || !title.trim()}>Add</button><Link to="/goals">All goals</Link></form>
     </article>
     <div className="split even">
       <Panel title="Carry on" action={<Link to="/courses">All courses</Link>}>

@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { getFile, post, remove, sendFile } from '../api/client';
 import { useAction, useAll, useData } from '../api/queries';
 import { useSession } from '../app/session';
 import { Confirm } from '../components/Dialog';
-import { Cover, Empty, Field, Loaded, Panel, SignInFirst } from '../components/ui';
+import { Cover, Empty, Field, Loaded, Panel, SignInFirst, STAY, reveal } from '../components/ui';
 import { count, when, words } from '../lib/format';
 import { download, size } from '../lib/files';
 import { notify } from '../lib/notify';
@@ -20,9 +20,13 @@ function Shelf() {
   const { id } = useParams();
   const docs = useAll('/documents');
   const picked = docs.data?.find(item => item.id === id);
+  // On a phone the PDF opens below the shelf, so bring it into view. A link to it does the same.
+  const place = useRef<HTMLDivElement>(null);
+  const shown = picked?.id;
+  useEffect(() => { if (shown) reveal(place.current); }, [shown]);
   return <div className="split reverse">
-    <div className="stack"><Panel title="On your shelf"><Loaded<any[]> from={docs} empty={<Empty title="Your shelf is empty">Add a PDF below to get started.</Empty>}>{list => <ul>{list.map(doc => <li key={doc.id}><Link className="row-button" to={`/notes/${doc.id}`} aria-current={doc.id === id ? 'true' : undefined}><strong>{doc.title}</strong><small>{[doc.subject, count(doc.page_count, 'page'), size(doc.byte_size)].filter(Boolean).join(', ')}</small></Link></li>)}</ul>}</Loaded></Panel><Upload /></div>
-    {picked ? <Document key={picked.id} doc={picked} /> : <Panel><Empty title={id && docs.data ? 'We could not find that PDF' : 'Choose a PDF'}>Open one to write about it in your own words. That is how reading turns into remembering.</Empty></Panel>}
+    <div className="stack"><Panel title="On your shelf"><Loaded<any[]> from={docs} empty={<Empty title="Your shelf is empty">Add a PDF below to get started.</Empty>}>{list => <ul>{list.map(doc => <li key={doc.id}><Link className="row-button" to={`/notes/${doc.id}`} {...STAY} aria-current={doc.id === id ? 'true' : undefined}><strong>{doc.title}</strong><small>{[doc.subject, count(doc.page_count, 'page'), size(doc.byte_size)].filter(Boolean).join(', ')}</small></Link></li>)}</ul>}</Loaded></Panel><Upload /></div>
+    {picked ? <div ref={place}><Document key={picked.id} doc={picked} /></div> : <Panel><Empty title={id && docs.data ? 'We could not find that PDF' : 'Choose a PDF'}>Open one to write about it in your own words. That is how reading turns into remembering.</Empty></Panel>}
   </div>;
 }
 
@@ -32,7 +36,7 @@ function Upload() {
   const [subject, setSubject] = useState('');
   const [share, setShare] = useState(false);
   const add = useAction((file: File) => sendFile('/documents', file, { title: title || file.name.replace(/\.pdf$/i, ''), subject, ...(subject ? { tags: subject } : {}), contribute_for_refinement: share, rights_confirmed: share }), {
-    refresh: ['/documents'], done: doc => `Added. ${count(doc.page_count, 'page')} can now be searched.`, onDone: doc => { setTitle(''); setSubject(''); setShare(false); go(`/notes/${doc.id}`); },
+    refresh: ['/documents'], done: doc => `Added. ${count(doc.page_count, 'page')} can now be searched.`, onDone: doc => { setTitle(''); setSubject(''); setShare(false); go(`/notes/${doc.id}`, STAY); },
   });
   function choose(event) {
     const file: File | undefined = event.target.files?.[0];
@@ -58,14 +62,14 @@ function Document({ doc }: { doc: any }) {
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
   const shared = ['pending_review', 'approved_for_retrieval'].includes(doc.contribution_status);
-  const write = useAction(() => post(`${path}/responses`, { response: text, prompt }), { done: result => result.refinement_candidate ? 'Saved. It will also go to a reviewer, because you share this PDF.' : 'Saved.', refresh: [path], onDone: () => { setText(''); setPrompt(''); } });
+  const write = useAction((response: string, question: string) => post(`${path}/responses`, { response, prompt: question }), { done: result => result.refinement_candidate ? 'Saved. It will also go to a reviewer, because you share this PDF.' : 'Saved.', refresh: [path], undo: (response, question) => { setText(now => now || response); setPrompt(now => now || question); } });
   const open = useAction(() => getFile(`${path}/file`), { onDone: file => download(`${doc.title}.pdf`, file, 'application/pdf') });
   const drop = useAction(() => remove(path), { done: 'PDF deleted.', refresh: ['/documents'], onDone: () => go('/notes') });
   const withdraw = useAction(() => remove(`/ai/training/contributions/${doc.contribution_id}`), { done: 'You are no longer sharing this PDF.', refresh: ['/documents'] });
   return <div className="stack">
     <Panel title={doc.title} note={`Added ${when(doc.created_at)}`} action={<div className="row"><button type="button" className="button quiet small" disabled={open.busy} onClick={() => open.run()}>Download</button><button type="button" className="button danger small" onClick={() => setAsking(true)}>Delete</button></div>}>
       {doc.contribution_id && doc.contribution_status !== 'revoked' && <div className="hint item"><p>You share this PDF. Status: {words(doc.contribution_status).toLowerCase()}.</p><button type="button" className="button quiet small" disabled={withdraw.busy} onClick={() => withdraw.run()}>Stop sharing</button></div>}
-      <form className="form" onSubmit={event => { event.preventDefault(); write.run(); }}><Field label="A question this PDF answers"><input value={prompt} onChange={event => setPrompt(event.target.value)} required={shared} maxLength={500} /></Field><Field label="In your own words"><textarea value={text} onChange={event => setText(event.target.value)} maxLength={8000} required /></Field><div><button className="button" disabled={write.busy}>Save</button></div></form>
+      <form className="form" onSubmit={event => { event.preventDefault(); if (write.busy) return; write.run(text, prompt); setText(''); setPrompt(''); }}><Field label="A question this PDF answers"><input value={prompt} onChange={event => setPrompt(event.target.value)} required={shared} maxLength={500} /></Field><Field label="In your own words"><textarea value={text} onChange={event => setText(event.target.value)} maxLength={8000} required /></Field><div><button className="button" disabled={write.busy}>Save</button></div></form>
     </Panel>
     <Panel title="What you have written"><Loaded<any> from={insights}>{value => <div className="stack">
       {value.recurring_terms?.length > 0 && <div><h3>Words you keep using</h3><ul className="tags">{value.recurring_terms.map(item => <li className="tag" key={item.term}>{item.term} ({item.count})</li>)}</ul></div>}

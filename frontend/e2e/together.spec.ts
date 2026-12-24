@@ -31,8 +31,10 @@ test('a post is shared, reported, hidden by a moderator, and its author is told'
   const hide = report.getByRole('button', { name: 'Hide content' });
   if (await hide.isVisible().catch(() => false)) await hide.click(); else await report.getByRole('button', { name: 'Send a warning' }).click();
   await expect(report).toHaveCount(0);
-  await ann.go('/');
-  await expect(ann.page.getByRole('link', { name: /Notifications, \d+ unread/ })).toBeVisible();
+  // The author is still on the same screen, and is told without loading it again.
+  await ann.page.getByRole('link', { name: /Notifications, \d+ unread/ }).click();
+  await ann.page.getByRole('listitem').filter({ hasText: 'commented on' }).getByRole('link', { name: 'Open the post' }).click();
+  await expect(ann.page).toHaveURL(/post=/);
 });
 
 test('teens and adults have separate spaces, and teens cannot share contact details', async ({ join }) => {
@@ -93,6 +95,8 @@ test('a video call: late camera, a reload, consent, and the end', async ({ join 
   await host.page.getByRole('button', { name: 'Go in' }).click();
   await bob.go(`/rooms/${room.id}`);
   await bob.page.getByRole('button', { name: 'Ask to join' }).click();
+  await expect(host.page.getByRole('heading', { name: 'Someone wants to come in' })).toBeInViewport();
+  await expect(host.page).toHaveTitle(/1 waiting/);
   await host.page.getByRole('button', { name: /^Let in/ }).click();
   await bob.page.getByRole('button', { name: 'Go in' }).click();
   await expect(host.page.getByRole('listitem').filter({ hasText: bob.name })).toBeVisible();
@@ -116,6 +120,14 @@ test('a video call: late camera, a reload, consent, and the end', async ({ join 
   await bob.page.getByRole('checkbox').check();
   await expect(host.page.getByText('Everyone has agreed')).toBeVisible();
 
+  await bob.page.getByLabel('Your notes').fill('Halves are equal');
+  await expect(bob.page.getByText('Saved.')).toBeVisible();
+  await bob.page.getByLabel('Your notes').fill('Halves are equal, and so are quarters');
   await host.page.getByRole('button', { name: 'End for everyone' }).click();
+  await host.page.getByRole('dialog').getByRole('button', { name: 'End the room' }).click();
   await expect(bob.page.getByText(/This room has closed/)).toBeVisible();
+  await expect(bob.page.getByText('This room has ended')).toBeVisible();
+  await expect(bob.page.getByText('Halves are equal, and so are quarters')).toBeVisible();
+  await bob.go('/rooms');
+  await expect(bob.page.getByRole('link', { name: /Fractions.*your notes/ })).toBeVisible();
 });

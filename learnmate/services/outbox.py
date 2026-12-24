@@ -17,9 +17,13 @@ LEASE_SECONDS = 60  # Another worker may take over a delivery that has not finis
 KEEP_FAILED_SECONDS = 7 * 86400
 
 
-def add(kind: str, payload: Dict[str, Any]) -> None:
-    with db() as connection:
-        connection.execute("INSERT INTO outbox(id,kind,payload,next_attempt_at) VALUES(?,?,?,?)", (str(uuid.uuid4()), kind, json.dumps(payload, ensure_ascii=False), int(time.time())))
+def add(kind: str, payload: Dict[str, Any], connection: Any = None, after_seconds: int = 0) -> None:
+    """Queue a delivery. Pass a connection to save it together with the change that causes it."""
+    if connection is None:
+        with db() as own:
+            return add(kind, payload, own, after_seconds)
+    connection.execute("INSERT INTO outbox(id,kind,payload,next_attempt_at) VALUES(?,?,?,?)", (str(uuid.uuid4()), kind, json.dumps(payload, ensure_ascii=False), int(time.time()) + after_seconds))
+    return None
 
 
 def deliver_next(senders: Dict[str, Callable[[Dict[str, Any]], bool]], now: Optional[int] = None) -> bool:

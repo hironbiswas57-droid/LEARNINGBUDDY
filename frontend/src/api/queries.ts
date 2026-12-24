@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notify } from '../lib/notify';
 import { ApiError, get, getAll, getPage, type GetPath } from './client';
 import { useLive } from './live';
@@ -16,6 +16,9 @@ type Path = GetPath | null | undefined | false | '';
 
 /** One resource. Pass null to wait until its address is known. */
 export const useData = <T = any>(path: Path) => useQuery<T>({ queryKey: [path], queryFn: ({ signal }) => get<T>(path as GetPath, signal), enabled: !!path });
+
+/** Search results. The last ones stay on screen until the next ones arrive. */
+export const useSearch = <T = any>(path: Path) => useQuery<T>({ queryKey: [path], queryFn: ({ signal }) => get<T>(path as GetPath, signal), enabled: !!path, placeholderData: keepPreviousData });
 
 /** A whole list that stays small enough to show at once. */
 export const useAll = <T = any>(path: Path) => useQuery<T[]>({ queryKey: [path, 'all'], queryFn: ({ signal }) => getAll<T>(path as GetPath, signal), enabled: !!path });
@@ -51,8 +54,11 @@ export function useRefresh() {
   return useCallback((...prefixes: string[]) => client.invalidateQueries({ predicate: query => prefixes.some(prefix => String(query.queryKey[0]).startsWith(prefix)) }), [client]);
 }
 
-/** Something a person does. Reports the outcome, prevents double submission, and reloads what changed. */
-export function useAction<A extends any[], T>(work: (...args: A) => Promise<T>, { done, refresh = [], onDone, onError }: { done?: string | ((result: T) => string); refresh?: string[]; onDone?: (result: T, ...args: A) => void; onError?: (error: Error) => void } = {}) {
+/**
+ * Something a person does. Reports the outcome, prevents double submission, and reloads what changed.
+ * A form that is emptied when it is sent uses `undo` to put the text back if sending fails.
+ */
+export function useAction<A extends any[], T>(work: (...args: A) => Promise<T>, { done, refresh = [], onDone, onError, undo }: { done?: string | ((result: T) => string); refresh?: string[]; onDone?: (result: T, ...args: A) => void; onError?: (error: Error) => void; undo?: (...args: A) => void } = {}) {
   const reload = useRefresh();
   const action = useMutation<T, Error, A>({
     mutationFn: args => work(...args),
@@ -61,7 +67,7 @@ export function useAction<A extends any[], T>(work: (...args: A) => Promise<T>, 
       if (done) notify(typeof done === 'function' ? done(result) : done);
       if (refresh.length) await reload(...refresh);
     },
-    onError: error => { if (onError) onError(error); else notify(error.message, 'problem'); },
+    onError: (error, args) => { undo?.(...args); if (onError) onError(error); else notify(error.message, 'problem'); },
   });
   return { run: (...args: A) => { if (!action.isPending) action.mutate(args); }, busy: action.isPending };
 }

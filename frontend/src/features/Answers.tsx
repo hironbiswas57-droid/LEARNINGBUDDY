@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { patch, post } from '../api/client';
-import { useAction, useData, useDebounced } from '../api/queries';
+import { useAction, useData, useDebounced, useSearch } from '../api/queries';
 import { useSession } from '../app/session';
 import { notify } from '../lib/notify';
 import { Checked, Cover, Empty, External, Field, Loaded, Panel } from '../components/ui';
@@ -9,15 +10,21 @@ import { count, query } from '../lib/format';
 const PATH = '/curation/answers';
 export default function Answers() {
   const [filters, setFilters] = useSearchParams();
-  const q = filters.get('q') || '';
+  const shown = filters.get('q') || '';
+  const [q, setQ] = useState(shown);
+  const settled = useDebounced(q);
   const subject = filters.get('subject') || '';
-  const change = (name: string) => event => setFilters(now => { const next = new URLSearchParams(now); if (event.target.value) next.set(name, event.target.value); else next.delete(name); return next; }, { replace: true });
+  const put = (name: string, value: string) => setFilters(now => { const next = new URLSearchParams(now); if (value) next.set(name, value); else next.delete(name); return next; }, { replace: true });
+  // The address follows the box, so a search can be shared. Going back to another search fills the box again.
+  const last = useRef(shown);
+  useEffect(() => { if (settled !== last.current) { last.current = settled; put('q', settled); } }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (shown !== last.current) { last.current = shown; setQ(shown); } }, [shown]);
   const everything = useData<any[]>(PATH);
   const subjects = [...new Set((everything.data || []).map(item => item.subject))].sort();
-  const search = query({ q: useDebounced(q), subject });
-  const answers = useData<any[]>(search ? `${PATH}?${search}` : PATH);
+  const search = query({ q: settled, subject });
+  const answers = useSearch<any[]>(search ? `${PATH}?${search}` : PATH);
   return <><Cover title="Answer library">Worked explanations with their sources. The best-checked ones come first.</Cover>
-    <div className="filters"><Field label="Search"><input type="search" value={q} onChange={change('q')} placeholder="A topic or a question" /></Field><Field label="Subject"><select value={subject} onChange={change('subject')}><option value="">Every subject</option>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field></div>
+    <div className="filters"><Field label="Search"><input type="search" value={q} onChange={event => setQ(event.target.value)} placeholder="A topic or a question" /></Field><Field label="Subject"><select value={subject} onChange={event => put('subject', event.target.value)}><option value="">Every subject</option>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field></div>
     <Panel><Loaded<any[]> from={answers} empty={<Empty title="No answers match">Try a shorter search, or ask the study assistant instead.</Empty>}>{list => <div className="rows">{list.map(item => <Entry key={item.id} item={item} />)}</div>}</Loaded></Panel>
   </>;
 }

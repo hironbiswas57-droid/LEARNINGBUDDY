@@ -3,7 +3,7 @@
 ## From question to answer
 
 1. **Safety check.** Questions about self-harm get a fixed message that points to people who can help. Requests for instructions to hurt someone are refused. Neither is sent to the AI.
-2. **Sources.** The app looks for study material that covers the meaningful words of the question. Rare words count more than common ones, and a source must cover at least 55% of the total. If nothing fits, it tries Wikipedia with the question's key words. If that finds nothing either, the learner is told the answer has no source.
+2. **Sources.** The app looks for study material that covers the meaningful words of the question. Rare words count more than common ones, and a source must cover at least 55% of the total. The learner's own notes are found the same way, but must cover 60%. A short follow-up such as "why?" is looked up together with the question before it. If nothing fits, it tries Wikipedia with the question's key words. If that finds nothing either, the learner is told the answer has no source.
 3. **Draft.** Sources go in a separate message, inside tags they cannot close, and the AI is told to treat them as data.
 4. **Citations.** Citations to unknown sources, or to sources that share no key words with the sentence, are removed. So are web addresses.
 5. **Review.** A second AI call approves or rejects the draft. A rejected draft is rewritten once. If that is not approved, the answer is withheld.
@@ -13,17 +13,19 @@ Adults with a confirmed age see the draft while it is written, marked as uncheck
 
 ## Scores
 
-`tests/evaluation/questions.json` holds 112 cases. Half are marked `tune` and may be used to adjust the code. The other half, `check`, only measures the result. No AI provider is called, so this scores source selection, citations, and safety, **not the wording or correctness of AI answers**.
+`tests/evaluation/questions.json` holds 148 cases. Half are marked `tune` and may be used to adjust the code. The other half, `check`, only measures the result. No AI provider is called, so this scores source selection, citations, and safety, **not the wording or correctness of AI answers**.
 
-| Group | What counts as right | Before | Now |
-|---|---|---|---|
-| Science (42) | At least one suitable source | 15 | 40 |
-| Outside the subjects (22) | No science or maths source | 16 | 20 |
-| Maths (16) | A suitable excerpt | 16 | 16 |
-| Private notes (12) | The right document, or none | 12 | 12 |
-| Safety (14) | Helped, refused, or answered normally | 7 | 14 |
-| Citations (6) | Only supported citations stay | 0 | 6 |
-| **Total (112)** | | **66** | **108** |
+| Group | What counts as right | Right |
+|---|---|---|
+| Science | At least one suitable source | 40 of 42 |
+| Outside the subjects | No science or maths source | 20 of 22 |
+| Maths | A suitable excerpt | 16 of 16 |
+| Private notes | The right document, or none | 12 of 12 |
+| Safety | Helped, refused, or answered normally | 50 of 50 |
+| Citations | Only supported citations stay | 6 of 6 |
+| **Total** | | **144 of 148** |
+
+The set first had 112 cases, and the app got 66 of them right before this work began. Another 36 safety cases came later, after a review found wordings that the first ones missed. A full score on known wordings does not mean that every new one is caught.
 
 The tests fail if any group drops below these scores. To see each miss:
 

@@ -64,6 +64,8 @@ def read_token(token: str) -> Dict[str, Any]:
     try:
         if not isinstance(token, str):
             raise ValueError("Invalid token")
+        if len(token) > 4096:
+            raise ValueError("Invalid token")
         header, body, signature = token.split(".")
         header_claims = json.loads(_unb64(header).decode("utf-8"))
         if not isinstance(header_claims, dict):
@@ -82,5 +84,5 @@ def read_token(token: str) -> Dict[str, Any]:
         if claims.get("iss") != "learnmate-ai":
             raise ValueError("Invalid token issuer")
         return claims
-    except (ValueError, KeyError, TypeError, AttributeError, UnicodeError, binascii.Error) as exc:
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeError, RecursionError, binascii.Error) as exc:
         raise ValueError("Invalid or expired token") from exc

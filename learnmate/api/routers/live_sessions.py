@@ -50,6 +50,16 @@ def create(user: Learner, body: NewSession):
     return data(result, 201)
 
 
+@router.get("/past")
+def past(user: Learner, page: Paging):
+    return data(live_sessions.past_sessions(user, page))
+
+
+@router.get("/{session_id}/record")
+def record(user: Learner, session_id: str):
+    return data(live_sessions.session_record(user, session_id))
+
+
 @router.get("/ice-config")
 def ice_config(user: Learner):
     return data(live_sessions.ice_config(user))

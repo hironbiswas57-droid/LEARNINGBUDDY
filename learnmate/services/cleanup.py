@@ -25,6 +25,8 @@ def run() -> int:
         removed += connection.execute("DELETE FROM notifications WHERE created_at<datetime('now','-90 days') AND (read_at IS NOT NULL OR kind<>'moderation_notice')").rowcount
         unused = [row[0] for row in connection.execute("SELECT storage_key FROM community_files WHERE attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP")]
         connection.executemany("DELETE FROM community_files WHERE storage_key=?", [(key,) for key in unused])
+        for key in unused:
+            storage.forget(connection, storage.COMMUNITY, key)
     for key in unused:
-        storage.delete(storage.COMMUNITY, key)
+        storage.discard(storage.COMMUNITY, key)
     return removed + len(unused)

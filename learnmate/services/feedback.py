@@ -13,7 +13,7 @@ def submit(user: Optional[Dict[str, Any]], data: Dict[str, Any], source: str = "
     message = str(data.get("message", "")).strip()
     try:
         rating = int(data.get("rating", 0))
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("Choose a rating from 1 to 5.") from exc
     if category not in ("idea", "bug", "content", "other"):
         raise ValueError("Choose an idea, bug, content, or other feedback category.")
@@ -52,7 +52,7 @@ def ingest_tally(payload: Dict[str, Any]) -> Dict[str, Any]:
     rating_value = next((v for k, v in labeled.items() if "rating" in k or "score" in k), "0")
     try:
         rating = int(float(rating_value))
-    except ValueError:
+    except (ValueError, OverflowError):
         rating = 0
     message = next((v for k, v in labeled.items() if any(word in k for word in ("feedback", "review", "message", "suggestion", "comment")) and v), "")
     if not message:

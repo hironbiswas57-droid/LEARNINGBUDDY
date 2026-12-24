@@ -9,7 +9,7 @@ from starlette.datastructures import UploadFile
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StrictBool
 
 from ..config import settings
-from ..ratelimit import RateLimiter, client_address, parse_networks
+from ..ratelimit import RateLimiter, client_address, network, parse_networks
 from ..security import read_token
 from ..services import auth
 from ..services.errors import ServiceError
@@ -38,7 +38,12 @@ def error(status: int, code: str, message: str) -> JSONResponse:
 
 
 def address(request: Request) -> str:
-    return client_address(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""), _trusted_proxies)
+    return network(client_address(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""), _trusted_proxies))
+
+
+def visitor(request: Request, user: Optional[Dict[str, Any]]) -> str:
+    """Who to count a request against: the account, or the address of someone who is not signed in."""
+    return "user:" + user["id"] if user else "address:" + address(request)
 
 
 SESSION_COOKIE = "learnmate_refresh"

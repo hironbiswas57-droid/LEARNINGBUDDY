@@ -28,6 +28,8 @@ export class ApiError extends Error {
  * a mark that all tabs share, so that they sign out together.
  */
 let access = '';
+// The server has confirmed that the session is over. Nothing is asked for until someone signs in again.
+let over = false;
 export const isSignedIn = () => !!localStorage.getItem(SIGNED_IN);
 export function readUser(): User | null {
   try {
@@ -38,10 +40,11 @@ export function readUser(): User | null {
 export function updateUser(user: User) { sessionStorage.setItem(PERSON, JSON.stringify(user)); }
 export function saveSession(value: { user: User; tokens: { access_token: string } }) {
   access = value.tokens.access_token;
+  over = false;
   updateUser(value.user);
   localStorage.setItem(SIGNED_IN, value.user.id);
 }
-export function clearSession() { access = ''; sessionStorage.removeItem(PERSON); localStorage.removeItem(SIGNED_IN); }
+export function clearSession() { access = ''; over = false; sessionStorage.removeItem(PERSON); localStorage.removeItem(SIGNED_IN); }
 /** Calls back when another tab signs out, or signs in as someone else. */
 export function onOtherTab(change: (same: boolean) => void) {
   const listen = (event: StorageEvent) => { if (event.key === SIGNED_IN || event.key === null) change(!!event.newValue && event.newValue === event.oldValue); };
@@ -72,15 +75,20 @@ function refreshSession(expired: string): Promise<void> {
   refreshing ||= inTurn(async () => {
     const response = await send('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Session-Mode': 'cookie' }, body: '{}' });
     if (response.ok) return saveSession((await response.json()).data);
-    if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('learnmate:signed-out')); }
+    if (response.status === 401) { access = ''; over = true; window.dispatchEvent(new Event('learnmate:signed-out')); }
     throw await problem(response, 'Your session could not be renewed. Please try again.');
   }).finally(() => { refreshing = null; });
   return refreshing;
 }
 
+/** Another tab may have signed in again since this one was refused. */
+export const askAgain = () => { over = false; return get<User>('/auth/me'); };
+
 /** Sends a request as the signed-in person, renewing an expired session once. */
 async function authorized(path: string, options: RequestInit = {}, retry = true): Promise<Response> {
-  if (!access && isSignedIn()) await refreshSession('');
+  const entering = path.startsWith('/auth/') && path !== '/auth/me';
+  if (over && !entering) throw new ApiError('Sign in again to carry on.', 401, 'signed_out');
+  if (!access && isSignedIn() && !over) await refreshSession('');
   const token = access;
   const response = await send(path, {
     ...options,

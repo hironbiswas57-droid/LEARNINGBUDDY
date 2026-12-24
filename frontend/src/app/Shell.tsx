@@ -1,14 +1,16 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { useData } from '../api/queries';
+import { useLive } from '../api/live';
+import { useData, useRefresh } from '../api/queries';
 import { AccountNotices } from '../components/safety';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { Loading } from '../components/ui';
 import { VoiceGuide } from '../components/VoiceGuide';
-import { initials } from '../lib/format';
+import { initials, minutesAndSeconds } from '../lib/format';
 import { areaOf, NAV, STAFF_NAV } from './nav';
 import { isStaff, useSession } from './session';
+import { TimerProvider, useTimer } from './timer';
 
 function Side({ onGo }: { onGo?: () => void }) {
   const { user } = useSession();
@@ -22,11 +24,31 @@ function Side({ onGo }: { onGo?: () => void }) {
 
 function Bell() {
   const { data } = useData<{ unread: number }>('/notifications?limit=1');
+  const refresh = useRefresh();
+  const [looking, setLooking] = useState(() => document.visibilityState === 'visible');
+  useEffect(() => {
+    const change = () => setLooking(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
+  // Hidden tabs do not hold a connection. Coming back catches up.
+  useLive(looking && 'notifications', () => refresh('/notifications', '/notices'), { fast: 60_000, slow: 120_000 });
   const unread = data?.unread || 0;
   return <Link className="icon-button" to="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Icon name="bell" />{unread > 0 && <span className="unread" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</Link>;
 }
 
-export function Shell() {
+/** Shows the round that is running on every screen but its own. */
+function RunningTimer() {
+  const { timer, seconds } = useTimer();
+  const { pathname } = useLocation();
+  if (!timer || pathname === '/focus') return null;
+  const state = timer.over ? 'Round over' : timer.pausedAt ? 'Paused' : 'Focus';
+  return <Link className="bar-link bar-timer" to="/focus" aria-label={`Focus timer, ${timer.over ? 'finished but not saved' : `${Math.ceil(seconds / 60)} minutes left${timer.pausedAt ? ', paused' : ''}`}`}><Icon name="timer" /><span className="wide-only">{state}</span>{!timer.over && <span className="bar-time">{minutesAndSeconds(seconds)}</span>}</Link>;
+}
+
+export function Shell() { return <TimerProvider><Frame /></TimerProvider>; }
+
+function Frame() {
   const { user, signOut } = useSession();
   const [menu, setMenu] = useState(false);
   const location = useLocation();
@@ -37,9 +59,10 @@ export function Shell() {
   useEffect(() => {
     if (shown.current === location.pathname) return;
     shown.current = location.pathname;
+    if (location.state?.stay) return; // A tab inside the same screen. The person is still at the tabs.
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, [location.pathname, location.state]);
   const leave = async () => { setMenu(false); await signOut(); go('/'); };
   const next = `?next=${encodeURIComponent(location.pathname + location.search)}`;
   return <div className="shell">
@@ -47,7 +70,7 @@ export function Shell() {
     <header className="bar">
       <button type="button" className="icon-button menu" aria-label="Open menu" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="menu" /></button>
       <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true" /><span>LearnMate</span></Link>
-      <div className="bar-end">{user
+      <div className="bar-end"><RunningTimer />{user
         ? <><Bell /><Link className="icon-button" to="/account"><span className="avatar" aria-hidden="true">{initials(user.display_name)}</span><span className="hidden-text">Your account</span></Link><button type="button" className="link bar-link wide-only" onClick={leave}>Sign out</button></>
         : <><Link className="bar-link" to={`/sign-in${next}`}>Sign in</Link><Link className="button wide-only" to={`/sign-up${next}`}>Create account</Link></>}</div>
     </header>

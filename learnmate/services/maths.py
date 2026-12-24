@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 
 from ..config import ROOT
 from ..db import db
+from . import relevance
 
 
 SOURCE = "math_k12_to_college.json"
@@ -23,7 +24,7 @@ TOPICS = {
     "mensuration": ("mensuration", "surface area", "volume"),
     "trigonometry": ("trigonometry", "trigonometric", "sine", "cosine", "tangent"),
     "calculus": ("calculus",),
-    "derivatives": ("derivative", "derivatives", "differentiation", "differentiate"),
+    "derivatives": ("derivative", "derivatives", "differentiation", "differentiate", "product rule", "quotient rule", "chain rule", "power rule"),
     "integrals": ("integral", "integrals", "integration", "integrate"),
     "limits": ("limit", "limits", "l'hopital"),
     "matrices": ("matrix", "matrices", "determinant", "determinants"),
@@ -90,10 +91,29 @@ def _focused_excerpt(content: str, topics: set, definition: bool) -> str:
     return " ".join(selected)[:900]
 
 
+# These also have an everyday or scientific meaning, such as the function of the kidneys.
+_EVERYDAY = set("function functions sequence sequences limit limits volume vector vectors circle circles triangle triangles integral integrals integration integrate "
+                "matrix matrices combination combinations proportion proportions ratio ratios derivative derivatives differentiation differentiate tangent determinant determinants "
+                "integer median statistics statistical percent percentage percentages variance probability probabilities".split())
+_MATHS_SETTING = re.compile(
+    r"[=+^∫√%]|\d.*\d|\b(?:maths?|mathematics|solve|calculate|compute|evaluate|simplify|graphs?|plot|equations?|formulas?|area|perimeter|radius|diameter|angles?|sides?|theorem|sum|sums|domain|range|slope|"
+    r"prove|proof|numbers?|algebra|add|adding|subtract|subtracting|multiply|multiplying|divide|dividing|dot|cross|scalar|unit|inverse|composite|exponential|linear|trig|right|isosceles|"
+    r"equilateral|scalene|similar|congruent|arithmetic|geometric|fibonacci|converge\w*|by parts|substitution|definite|cone|cylinder|sphere|cube|cuboid|prism|pyramid|infinity|x|y|n|sin|cos|tan|log|"
+    r"mean|mode|dice|roll\w*|coins?|cards?|chance|rows?|columns?|identity|eigen\w*|polynomials?|curve|differentiable|continuous|calculus|geometry|fractions?|decimals?)\b", re.I)
+
+
 def is_math_question(question: str, subject_hint: str = "") -> bool:
-    return subject_hint.strip().casefold() in {"math", "maths", "mathematics"} or bool(
-        _topics(question) or re.search(r"\b(?:math|maths|mathematics)\b", question, re.I)
-    )
+    if subject_hint.strip().casefold() in {"math", "maths", "mathematics"} or re.search(r"\b(?:math|maths|mathematics)\b", question, re.I):
+        return True
+    topics = _topics(question)
+    if not topics:
+        return False
+    # One everyday word is not enough, unless the question is about nothing else.
+    clear = any(" " + re.sub(r"[^a-z0-9]+", " ", alias) + " " in " " + re.sub(r"[^a-z0-9]+", " ", question.casefold()) + " "
+                for topic in topics for alias in TOPICS[topic] if alias not in _EVERYDAY)
+    everyday = {word for word in relevance.words(question) if word in _EVERYDAY}
+    others = [term for term in relevance.terms(question) if term not in {relevance.stem(word) for word in everyday}]
+    return clear or len(topics) > 1 or not others or bool(_MATHS_SETTING.search(question))
 
 
 def _chunks(text: str, size: int = 1500) -> List[str]:

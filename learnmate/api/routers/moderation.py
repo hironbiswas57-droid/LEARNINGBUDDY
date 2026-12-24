@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from ...services import moderation
+from ...services import events, moderation
 from ..core import Account, Admin, Body, Moderator, Paging, data
 
 router = APIRouter(tags=["safety"])
@@ -66,7 +66,9 @@ def queue(_moderator: Moderator, page: Paging, status: str = "open"):
 
 @router.post("/moderation/reports/{report_id}/actions")
 def act(moderator: Moderator, report_id: str, body: Action):
-    return data(moderation.act(moderator, report_id, body.action, body.note))
+    result = moderation.act(moderator, report_id, body.action, body.note)
+    events.publish("notifications:%s" % result["owner_id"])
+    return data(result)
 
 
 @router.get("/moderation/audit-log")

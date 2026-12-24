@@ -33,8 +33,12 @@ it('signs out only when the server says the session is over', async () => {
   expect(isSignedIn()).toBe(true);
   server(() => reply(401, { error: { message: 'Over.' } }));
   await expect(get('/courses')).rejects.toThrow('Over.');
-  expect(isSignedIn()).toBe(false);
   expect(ended).toHaveBeenCalledOnce();
+  // What is open stays open until the person signs in again, so nothing more is sent in the meantime.
+  const asked = vi.fn(() => reply(200, { data: [] }));
+  server(asked);
+  await expect(get('/courses')).rejects.toMatchObject({ code: 'signed_out' });
+  expect(asked).not.toHaveBeenCalled();
 });
 
 it('reads a streamed answer, even when messages arrive in pieces', async () => {

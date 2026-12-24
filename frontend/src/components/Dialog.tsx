@@ -6,7 +6,7 @@ import { Icon } from './Icon';
  * A modal dialog. The browser keeps focus inside, closes it with Escape, and puts focus back afterwards.
  * It is rendered at the page root so the styles of the surrounding content do not apply.
  */
-export function Dialog({ title, onClose, children, className = '', area = '', bare = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; area?: string; bare?: boolean }) {
+export function Dialog({ title, onClose, children, className = '', area = '', bare = false, keep = false, closable = true }: { title: string; onClose: () => void; children: ReactNode; className?: string; area?: string; bare?: boolean; /** Something has been typed, so a click outside does not close it. */ keep?: boolean; closable?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -15,9 +15,9 @@ export function Dialog({ title, onClose, children, className = '', area = '', ba
     return () => { dialog.close(); if (opener?.isConnected) opener.focus(); };
   }, []);
   return createPortal(
-    <dialog ref={ref} className={`${className} ${area}`} aria-label={title} onCancel={event => { if (event.target === ref.current) { event.preventDefault(); onClose(); } }} onMouseDown={event => event.target === ref.current && onClose()}>
+    <dialog ref={ref} className={`${className} ${area}`} aria-label={title} onClose={event => { if (!closable && event.target === ref.current) ref.current?.showModal(); }} onCancel={event => { if (event.target === ref.current) { event.preventDefault(); onClose(); } }} onMouseDown={event => { if (event.target !== ref.current) return; event.preventDefault(); /* or the click would take the focus away again */ if (!keep) onClose(); }}>
       {bare ? children : <div className="dialog-body">
-        <div className="dialog-head"><h2>{title}</h2><button type="button" className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button></div>
+        <div className="dialog-head"><h2>{title}</h2>{closable && <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>}</div>
         {children}
       </div>}
     </dialog>, document.body);

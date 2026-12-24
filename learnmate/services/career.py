@@ -42,7 +42,7 @@ def submit(user: Optional[Dict[str, Any]], simulation_id: str, data: Dict[str, A
     response = str(data.get("response", "")).strip()
     if not selected or len(response) < 24 or len(response) > 2500:
         raise ValueError("Choose an approach and add a short explanation of at least 24 characters.")
-    with db() as connection:
+    with db(immediate=True) as connection:
         row = connection.execute("SELECT id,title,content FROM job_simulations WHERE id=? AND id LIKE 'sim-%'", (simulation_id,)).fetchone()
         if not row:
             raise LookupError("Career simulation not found.")
