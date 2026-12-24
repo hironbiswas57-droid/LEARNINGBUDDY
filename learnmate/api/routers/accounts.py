@@ -1,9 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Request
 
-from ... import __version__
-from ... import db as database
 from ...services import accounts, auth, integrations, notifications
-from ..core import Account, Body, Paging, address, data, error, limit, limit_sign_in
+from ..core import Account, Body, Flag, Paging, address, data, error, limit, limit_sign_in, session_cookie, signed_in, signed_out, wants_cookie
 
 router = APIRouter(tags=["accounts"])
 
@@ -14,11 +12,13 @@ class Registration(Body):
     display_name: str = ""
     age_bracket: str | None = None
     role: str = "LEARNER"
+    keep_signed_in: Flag = False
 
 
 class SignIn(Body):
     email: str = ""
     password: str = ""
+    keep_signed_in: Flag = False
 
 
 class Refresh(Body):
@@ -47,27 +47,6 @@ class AgeGroup(Body):
     age_bracket: str = ""
 
 
-@router.get("/health")
-def health():
-    return data({"status": "ok", "version": __version__})
-
-
-@router.get("/health/live")
-def live():
-    """The process can answer requests."""
-    return data({"status": "ok"})
-
-
-@router.get("/health/ready")
-def ready():
-    """The database is reachable and up to date."""
-    try:
-        waiting = database.migrations_pending() or bool(database.replica and database.replica.closed)
-    except Exception:
-        waiting = True
-    return error(503, "not_ready", "The database is not ready.") if waiting else data({"status": "ok", "version": __version__})
-
-
 @router.get("/integrations/public-config")
 def public_config():
     return data(integrations.public_config())
@@ -76,24 +55,31 @@ def public_config():
 @router.post("/auth/register")
 def register(request: Request, body: Registration):
     limit("register:address:" + address(request), 20, 3600)
-    return data(auth.register(body.sent()), 201)
+    return signed_in(request, auth.register(body.sent()), 201, body.keep_signed_in)
 
 
 @router.post("/auth/login")
 def login(request: Request, body: SignIn):
     limit_sign_in(request, body.email)
-    return data(auth.login(body.email, body.password))
+    return signed_in(request, auth.login(body.email, body.password), keep=body.keep_signed_in)
 
 
 @router.post("/auth/refresh")
-def refresh(body: Refresh):
-    return data(auth.refresh(body.refresh_token))
+def refresh(request: Request, body: Refresh):
+    """Send `X-Session-Mode: cookie` to use the refresh cookie. Otherwise send the token in the body."""
+    if not wants_cookie(request):
+        return data(auth.refresh(body.refresh_token))
+    token, keep = session_cookie(request)
+    try:
+        return signed_in(request, auth.refresh(token), keep=keep)
+    except auth.AuthError as exc:
+        return signed_out(request, error(exc.status, exc.code, exc.message))
 
 
 @router.post("/auth/logout")
-def logout(user: Account):
+def logout(request: Request, user: Account):
     auth.logout(user)
-    return data({"signed_out": True})
+    return signed_out(request, data({"signed_out": True}))
 
 
 @router.get("/auth/me")
@@ -138,9 +124,9 @@ def export_account(user: Account):
 
 
 @router.delete("/account")
-def delete_account(user: Account, body: Confirmation):
+def delete_account(request: Request, user: Account, body: Confirmation):
     limit("password:" + user["id"], 10, 900)
-    return data(accounts.delete(user, body.password))
+    return signed_out(request, data(accounts.delete(user, body.password)))
 
 
 @router.get("/notifications")

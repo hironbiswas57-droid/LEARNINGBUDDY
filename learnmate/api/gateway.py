@@ -10,6 +10,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect, Request
 
 from ..services.errors import ServiceError
+from ..metrics import metrics
+from . import headers as security
 from .core import API_PREFIX, BODY_LIMITS, DEFAULT_BODY_LIMIT, error, limit_request
 
 log = logging.getLogger("learnmate.requests")
@@ -61,9 +63,7 @@ class Gateway:
                 status = message["status"]
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
-                headers["X-Content-Type-Options"] = "nosniff"
-                headers["Referrer-Policy"] = "same-origin"
-                headers["X-Frame-Options"] = "DENY"
+                headers.update(security.for_response(is_api, request.url.hostname or ""))
                 if is_api:
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)
@@ -87,7 +87,9 @@ class Gateway:
             await reply(error(500, "internal_error", "Something went wrong. Please try again."))
         finally:
             route = getattr(scope.get("route"), "path", None) or ("(unmatched)" if is_api else "(page)")
-            log.info(json.dumps({"request": request_id, "method": scope["method"], "route": route, "status": status, "ms": round((time.monotonic() - started) * 1000)}))
+            ms = round((time.monotonic() - started) * 1000)
+            metrics.request(route, status, ms)
+            log.info(json.dumps({"request": request_id, "method": scope["method"], "route": route, "status": status, "ms": ms}))
 
     @staticmethod
     def _check_length(request):

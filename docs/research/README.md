@@ -40,10 +40,8 @@ Inputs reviewed from the workspace:
 
 ## Open locally
 
-Serve the repository root so the browser can load the JSON data file from `data/`:
+Start LearnMate from the repository root, then open <http://127.0.0.1:8000/research>:
 
 ```sh
-python -m http.server 8000
+python -m learnmate
 ```
-
-Then open <http://127.0.0.1:8000/docs/research/>. The atlas uses local HTML, CSS, JavaScript, and JSON files without a framework or runtime package install.

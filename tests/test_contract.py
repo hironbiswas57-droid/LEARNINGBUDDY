@@ -119,6 +119,8 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/health")
         self.step("GET", "/health/live")
         self.step("GET", "/health/ready")
+        self.step("GET", "/health/status")
+        self.step("POST", "/screen-errors", body={"error": "TypeError", "screen": "rooms"})
         self.step("GET", "/integrations/public-config")
         self.step("POST", "/auth/register", body=account)
         self.step("POST", "/auth/login", body=account)
@@ -182,6 +184,7 @@ class ContractTests(ApiTestCase):
         self.step("GET", "/admin/ai-training/export", self.admin, denied=self.bob)
         self.step("GET", "/admin/ai-training/subject-feedback", self.admin, denied=self.bob)
         self.step("GET", "/admin/ai-usage", self.admin, denied=self.bob)
+        self.step("GET", "/admin/service", self.admin, denied=self.bob)
         self.step("DELETE", "/ai/training/contributions/{id}", self.ann, id=contribution)
 
     def library_and_quizzes(self):

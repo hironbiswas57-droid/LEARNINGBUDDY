@@ -16,8 +16,8 @@ from .errors import ServiceError
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
-# A second tab may still hold the previous refresh token for a moment after a rotation.
-REFRESH_GRACE_SECONDS = 30
+# A reload can lose the reply that carried the new refresh token. For a moment, the previous one still works.
+REFRESH_GRACE_SECONDS = 60
 _UNKNOWN_ACCOUNT_HASH = password_hash(secrets.token_urlsafe(16))
 
 
@@ -128,15 +128,17 @@ def refresh(refresh_token: str) -> Dict[str, Any]:
         row = connection.execute("SELECT s.id AS session_id,s.expires_at,s.revoked_at,s.refresh_hash,s.previous_refresh_hash,s.rotated_at,u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND u.id=?", (claims.get("sid"), claims.get("sub"))).fetchone()
         if not row or row["revoked_at"] or row["expires_at"] <= now or not row["is_active"]:
             raise invalid
-        if secrets.compare_digest(row["refresh_hash"], digest):
+        current = secrets.compare_digest(row["refresh_hash"], digest)
+        lost_reply = secrets.compare_digest(row["previous_refresh_hash"] or "", digest) and now - row["rotated_at"] <= REFRESH_GRACE_SECONDS
+        if current or lost_reply:
+            # The token sent now becomes the previous one. The token it replaces stops working, so if two people
+            # hold copies, the next one to refresh ends the session for both.
             tokens = _session_tokens(dict(row), row["session_id"])
             new_claims = read_token(tokens["refresh_token"])
-            connection.execute("UPDATE sessions SET previous_refresh_hash=refresh_hash,refresh_hash=?,rotated_at=?,expires_at=? WHERE id=?", (_refresh_digest(tokens["refresh_token"]), now, new_claims["exp"], row["session_id"]))
+            connection.execute("UPDATE sessions SET previous_refresh_hash=?,refresh_hash=?,rotated_at=?,expires_at=? WHERE id=?", (digest, _refresh_digest(tokens["refresh_token"]), now if current else row["rotated_at"], new_claims["exp"], row["session_id"]))
             return {"user": public_user(dict(row)), "tokens": tokens}
-        recent = secrets.compare_digest(row["previous_refresh_hash"] or "", digest) and now - row["rotated_at"] <= REFRESH_GRACE_SECONDS
-        if not recent:
-            # A used token came back, so it may have been copied. End the session for every holder.
-            connection.execute("UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE id=?", (row["session_id"],))
+        # A used token came back, so it may have been copied. End the session for every holder.
+        connection.execute("UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE id=?", (row["session_id"],))
     raise invalid
 
 

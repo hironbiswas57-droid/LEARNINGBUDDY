@@ -50,8 +50,6 @@ class AuthenticationTests(unittest.TestCase):
             refreshed["tokens"]["refresh_token"],
         )
         self.assertTrue(auth.authenticate(refreshed["tokens"]["access_token"]))
-        with self.assertRaises(auth.AuthError):
-            auth.refresh(login["tokens"]["refresh_token"])
 
         user = auth.authenticate(refreshed["tokens"]["access_token"])
         auth.logout(user)

@@ -6,6 +6,7 @@ import { createQueryClient } from './api/queries';
 import { routes } from './app/routes';
 import { SessionProvider } from './app/session';
 import { Notes } from './components/Notes';
+import { watchForProblems } from './lib/problems';
 import './styles/base.css';
 import './styles/shell.css';
 import './styles/features.css';
@@ -19,6 +20,7 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload();
 });
 
+watchForProblems();
 const router = createBrowserRouter(routes, { basename: '/workspace' });
 createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={createQueryClient()}><SessionProvider><Suspense fallback={<p className="boot">Opening LearnMate…</p>}><RouterProvider router={router} /></Suspense><Notes /></SessionProvider></QueryClientProvider></StrictMode>);
 

@@ -43,7 +43,7 @@ img, video { display: block; max-width: 100%; }
 .pile a > span { display: grid; gap: .4rem; padding: .8rem .9rem; border-radius: 3px; background: var(--sheet); font-size: 1rem; line-height: 1.4; }
 .pile strong { font: 750 1.6rem/1.1 var(--display); padding-bottom: .4rem; border-bottom: 2px solid var(--rule); }
 .pile a:hover, .pile a:focus-visible { transform: rotate(0) translateY(-.75rem); z-index: 3; }
-.pile a:nth-child(1) { --turn: -7deg; left: 0; top: .5rem; } .pile a:nth-child(2) { --turn: 5deg; right: 0; top: 0; } .pile a:nth-child(3) { --turn: -2deg; left: 24%; top: 11.25rem; }
+.pile a:nth-child(1) { --turn: -7deg; left: 0; top: .5rem; } .pile a:nth-child(2) { --turn: 5deg; --cover: var(--green); right: 0; top: 0; } .pile a:nth-child(3) { --turn: -2deg; --cover: var(--plum); left: 24%; top: 11.25rem; }
 @media (min-width: 66rem) { .open-page { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
 @media (max-width: 40rem) { .pile { height: auto; display: grid; gap: 1rem; } .pile a, .pile a:nth-child(n) { position: static; width: auto; height: auto; transform: none; padding-bottom: 1.4rem; } .bar nav { gap: .9rem; } .bar nav .extra, .bar nav .button { display: none; } }
 

@@ -41,6 +41,44 @@ def address(request: Request) -> str:
     return client_address(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""), _trusted_proxies)
 
 
+SESSION_COOKIE = "learnmate_refresh"
+
+
+def wants_cookie(request: Request) -> bool:
+    """The workspace keeps its refresh token in a cookie that scripts cannot read. A page on another site cannot send
+    this header, so it cannot use the cookie either."""
+    return request.headers.get("x-session-mode") == "cookie"
+
+
+def session_cookie(request: Request) -> tuple[str, bool]:
+    """The refresh token, and whether the person asked to stay signed in."""
+    kept, _, token = request.cookies.get(SESSION_COOKIE, "").partition(".")
+    return token, kept == "1"
+
+
+def signed_in(request: Request, result: Dict[str, Any], status: int = 200, keep: bool = False) -> JSONResponse:
+    """Answer with the session. For the workspace, the refresh token goes only into the cookie."""
+    if not wants_cookie(request):
+        return data(result, status)
+    tokens = dict(result["tokens"])
+    value = "%d.%s" % (keep, tokens.pop("refresh_token"))
+    response = data({**result, "tokens": tokens}, status)
+    response.set_cookie(SESSION_COOKIE, value, max_age=settings.refresh_token_days * 86400 if keep else None, **_cookie_scope(request))
+    return response
+
+
+def signed_out(request: Request, response: JSONResponse) -> JSONResponse:
+    if request.cookies.get(SESSION_COOKIE):
+        response.delete_cookie(SESSION_COOKIE, **_cookie_scope(request))
+    return response
+
+
+def _cookie_scope(request: Request) -> Dict[str, Any]:
+    # Browsers may refuse secure cookies on this computer's own address, which never leaves it.
+    local = request.url.hostname in ("127.0.0.1", "localhost", "::1")
+    return {"path": API_PREFIX + "/auth", "httponly": True, "samesite": "strict", "secure": not local}
+
+
 def limit(key: str, maximum: int, window: float = 60) -> None:
     if not limiter.allow(key, maximum, window):
         raise ServiceError("rate_limited", "Too many requests. Please try again shortly.", 429)

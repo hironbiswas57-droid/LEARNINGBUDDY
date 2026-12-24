@@ -60,6 +60,7 @@ async def _lifespan(app):
         await anyio.to_thread.run_sync(worker.stop)
     if app.state.background and database.replica:
         await anyio.to_thread.run_sync(database.replica.stop)
+    database.close_idle()
 
 
 def build_app(background: bool = False) -> FastAPI:

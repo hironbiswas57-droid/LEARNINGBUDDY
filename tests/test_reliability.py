@@ -30,13 +30,20 @@ class SessionTests(ApiTestCase):
         self.assertEqual(self.ok("POST", "/auth/age-group", person, {"age_bracket": "teen"})["age_bracket"], "teen")
         self.assertEqual(self.call("POST", "/auth/age-group", person, {"age_bracket": "adult"})[0], 409)
 
-    def test_reused_refresh_token_ends_the_session(self):
+    def test_a_lost_reply_does_not_sign_anyone_out(self):
+        person = self.person()
+        lost = self.ok("POST", "/auth/refresh", body={"refresh_token": person["refresh"]})["tokens"]
+        again = self.ok("POST", "/auth/refresh", body={"refresh_token": person["refresh"]})["tokens"]
+        self.ok("GET", "/auth/me", {"token": again["access_token"]})
+        # The token from the lost reply has been replaced. If it is used after all, two people hold copies.
+        self.assertEqual(self.call("POST", "/auth/refresh", body={"refresh_token": lost["refresh_token"]})[0], 401)
+        self.assertEqual(self.call("GET", "/auth/me", {"token": again["access_token"]})[0], 401)
+
+    def test_an_old_refresh_token_ends_the_session(self):
         person = self.person()
         rotated = self.ok("POST", "/auth/refresh", body={"refresh_token": person["refresh"]})["tokens"]
-        self.assertEqual(self.call("POST", "/auth/refresh", body={"refresh_token": person["refresh"]})[0], 401)
-        self.ok("GET", "/auth/me", {"token": rotated["access_token"]})  # within the grace period
         with db() as connection:
-            connection.execute("UPDATE sessions SET rotated_at=rotated_at-60 WHERE user_id=?", (person["id"],))
+            connection.execute("UPDATE sessions SET rotated_at=rotated_at-? WHERE user_id=?", (auth.REFRESH_GRACE_SECONDS + 1, person["id"]))
         self.assertEqual(self.call("POST", "/auth/refresh", body={"refresh_token": person["refresh"]})[0], 401)
         self.assertEqual(self.call("GET", "/auth/me", {"token": rotated["access_token"]})[0], 401)
 
@@ -44,6 +51,30 @@ class SessionTests(ApiTestCase):
         with patch.object(auth, "password_matches", return_value=False) as check:
             self.assertEqual(self.call("POST", "/auth/login", body={"email": "nobody@example.test", "password": "x"})[0], 401)
         self.assertEqual(check.call_count, 1)
+
+    def test_a_failed_transaction_leaves_nothing_for_the_next_one(self):
+        database.close_idle()
+        with self.assertRaises(RuntimeError), database.db() as first:
+            first.execute("UPDATE users SET display_name='Half done'")
+            raise RuntimeError()
+        with database.db() as second:
+            self.assertIsNot(first, second)
+            self.assertFalse(second.in_transaction)
+            self.assertEqual(second.execute("SELECT COUNT(*) FROM users WHERE display_name='Half done'").fetchone()[0], 0)
+        with database.db() as third, database.db() as fourth:
+            self.assertIs(third, second)  # Reused, but never by two at once.
+            self.assertIsNot(third, fourth)
+
+    def test_a_replaced_database_file_is_noticed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "swap.db"
+            with patch.object(database, "settings", replace(config.settings, database_path=str(path))):
+                for name in ("first", "second"):
+                    with database.db() as connection:
+                        connection.execute("CREATE TABLE only_%s(id)" % name)
+                    self.assertEqual([row[0] for row in sqlite3.connect(path).execute("SELECT name FROM sqlite_master")], ["only_" + name])
+                    database.close_idle()
+                    path.rename(path.with_suffix(".old-" + name))
 
     def test_production_needs_its_own_secret(self):
         local = replace(config.settings, environment="development", host="127.0.0.1", jwt_secret=config.DEFAULT_JWT_SECRET)

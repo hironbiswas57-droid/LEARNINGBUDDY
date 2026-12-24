@@ -161,6 +161,7 @@ class Replica:
         self._thread: Optional[threading.Thread] = None
         self._unwatch: Callable[[], None] = lambda: None
         self._extra_writes = 0
+        self.failures = 0  # Copies that failed in a row.
         self._released = False
 
     # --- Starting
@@ -260,6 +261,7 @@ class Replica:
         path = Path(settings.database_path)
         if not path.is_file():
             return
+        database.close_idle()
         connection = database.connect()
         try:
             has_people = bool(connection.execute("SELECT 1 FROM users LIMIT 1").fetchone())
@@ -299,10 +301,10 @@ class Replica:
 
     # --- Copying
 
-    def committing(self, connection) -> None:
+    def committing(self, connection, changed: bool) -> None:
         """Save a local transaction, unless this server has handed over."""
         with self._commit:
-            if self.closed and connection.total_changes:
+            if self.closed and changed:
                 raise HandedOver()
             connection.commit()
 
@@ -412,7 +414,7 @@ class Replica:
         return max(FLUSH_SECONDS, left_today / max(1.0, (DAILY_WRITES - self.head["writes"]) / 2))
 
     def _run(self) -> None:
-        failures, allowed = 0, 0.0
+        allowed = 0.0
         while not self._stopping.is_set():
             self._wake.wait(0.5)
             self._wake.clear()
@@ -426,16 +428,16 @@ class Replica:
                 snapshot = self.head["snapshot"]
                 if self.head["seq"] - snapshot["seq"] >= SNAPSHOT_AFTER or snapshot["day"] != _quota_day(self.clock()):
                     self.snapshot()
-                failures, allowed = 0, time.monotonic() + self.wait_seconds()
+                self.failures, allowed = 0, time.monotonic() + self.wait_seconds()
             except Fenced:
                 log.error("Another server has taken over. This one stopped saving changes.")
                 with self._commit:
                     self.closed = True
                 return self._leave()
             except Exception as exc:
-                failures += 1
-                allowed = time.monotonic() + min(300, 5 * 2 ** failures)
-                log.error("Changes could not be copied to storage (%s). Attempt %d.", type(exc).__name__, failures)
+                self.failures += 1
+                allowed = time.monotonic() + min(300, 5 * 2 ** self.failures)
+                log.error("Changes could not be copied to storage (%s). Attempt %d.", type(exc).__name__, self.failures)
 
     def _head_changed(self, head: Dict[str, Any]) -> None:
         if head.get("wanted") not in (None, self.owner):

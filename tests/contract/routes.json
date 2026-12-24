@@ -448,6 +448,61 @@
    "status": 403
   }
  },
+ "GET /admin/service": {
+  "allowed": {
+   "body": {
+    "data": {
+     "ai": "boolean",
+     "commit": "string",
+     "deliveries": {
+      "failed": "number",
+      "waiting": "number"
+     },
+     "email": "boolean",
+     "hour": {
+      "ai": "number",
+      "ai_failures": "number",
+      "errors": "number",
+      "failing_routes": [],
+      "requests": "number",
+      "screen_errors": [
+       {
+        "count": "number",
+        "error": "string",
+        "screen": "string"
+       }
+      ],
+      "slow_ms": "number",
+      "timed": "number",
+      "typical_ms": "number"
+     },
+     "problems": [],
+     "started_at": "string",
+     "storage": {
+      "copied": "boolean",
+      "failures": "number",
+      "kept": "boolean",
+      "writes_allowed": "number",
+      "writes_today": "number"
+     },
+     "version": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  },
+  "without_role": {
+   "body": {
+    "error": "forbidden"
+   },
+   "status": 403
+  }
+ },
  "GET /ai/training/contributions": {
   "allowed": {
    "body": {
@@ -1465,6 +1520,7 @@
   "visitor": {
    "body": {
     "data": {
+     "commit": "string",
      "status": "string",
      "version": "string"
     }
@@ -1488,6 +1544,17 @@
     "data": {
      "status": "string",
      "version": "string"
+    }
+   },
+   "status": 200
+  }
+ },
+ "GET /health/status": {
+  "visitor": {
+   "body": {
+    "data": {
+     "problems": [],
+     "status": "string"
     }
    },
    "status": 200
@@ -3616,6 +3683,16 @@
     "error": "unauthorized"
    },
    "status": 401
+  }
+ },
+ "POST /screen-errors": {
+  "visitor": {
+   "body": {
+    "data": {
+     "counted": "boolean"
+    }
+   },
+   "status": 201
   }
  },
  "POST on a read-only route": {
