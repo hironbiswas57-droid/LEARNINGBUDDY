@@ -299,7 +299,7 @@ class HandoverTests(ReplicaCase):
             connection = sqlite3.connect(old_path, timeout=10)
             try:
                 connection.execute("INSERT INTO learning_goals(id,user_id,title,due_date) VALUES(?,?,?,'2030-01-01')", (str(uuid.uuid4()), ann["id"], "goal %d" % number))
-                old.committing(connection)
+                old.committing(connection, True)
                 accepted.append("goal %d" % number)
             except replica.HandedOver:
                 refused.append(number)

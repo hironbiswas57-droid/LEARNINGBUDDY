@@ -92,19 +92,38 @@ test('the focus timer survives a reload', async ({ join }) => {
   await expect(page.getByRole('timer')).toHaveText('25:00');
 });
 
-test('one expired session is renewed once, and a server error signs nobody out', async ({ join }) => {
+test('a session is renewed once, survives a lost reply, and a server error signs nobody out', async ({ join }) => {
+  const { page, go } = await join();
+  let renewals = 0;
+  page.on('request', request => { if (request.url().endsWith('/auth/refresh')) renewals += 1; });
+  await go('/');
+  await expect(page.locator('.week')).toBeVisible();
+  expect(renewals).toBe(1);
+  // The server renews, but the reply never arrives, as when someone reloads twice quickly.
+  const before = await page.context().cookies();
+  await page.request.post('/api/v1/auth/refresh', { headers: { 'X-Session-Mode': 'cookie' }, data: {} });
+  await page.context().clearCookies(); await page.context().addCookies(before);
+  await page.reload();
+  await expect(page.locator('.week')).toBeVisible();
+  await page.route('**/auth/refresh', route => route.fulfill({ status: 418, body: '{}' }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+});
+
+test('no script can read the session, and tabs sign out together', async ({ join }) => {
   const { page, go } = await join();
   await go('/');
   await expect(page.locator('.week')).toBeVisible();
-  let renewals = 0;
-  page.on('request', request => { if (request.url().endsWith('/auth/refresh')) renewals += 1; });
-  await page.evaluate(() => { const session = JSON.parse(sessionStorage.getItem('learnmate-session')!); sessionStorage.setItem('learnmate-session', JSON.stringify({ ...session, token: 'expired' })); });
-  await page.reload();
-  await expect(page.locator('.week')).toBeVisible();
-  expect(renewals).toBe(1);
-  await page.route('**/auth/me', route => route.fulfill({ status: 418, body: '{}' }));
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  const readable = await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+  expect(readable).not.toMatch(/eyJ|token|refresh/i);
+  const cookie = (await page.context().cookies()).find(item => item.name === 'learnmate_refresh')!;
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api/v1/auth', expires: -1 });
+  const other = await page.context().newPage();
+  await other.goto('/workspace/goals');
+  await expect(other.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Create a free account' })).toBeVisible();
+  expect((await page.context().cookies()).filter(item => item.name === 'learnmate_refresh')).toEqual([]);
 });
 
 test('the workspace opens without a connection after one visit', async ({ guest: { page, go } }) => {

@@ -85,3 +85,30 @@ function Usage() {
   const usage = useData<any[]>('/admin/ai-usage');
   return <Panel title="AI use by day" note="Totals only. Questions are never shown here."><Loaded<any[]> from={usage} empty={<Empty title="No AI requests yet">Totals appear once a provider is connected and used.</Empty>}>{rows => { const columns = Object.keys(rows[0]); return <div className="scroll-x" tabIndex={0} role="group" aria-label="AI use table"><table><thead><tr>{columns.map(name => <th key={name} scope="col">{words(name)}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{columns.map(name => <td key={name}>{String(row[name] ?? '')}</td>)}</tr>)}</tbody></table></div>; }}</Loaded></Panel>;
 }
+
+const PROBLEMS: Record<string, string> = {
+  errors: 'Many requests are failing. The list below shows where.', slow: 'Answers are slow for many people.',
+  ai: 'Most requests to the AI provider are failing. Check its key and its daily allowance.', storage: 'Changes are not reaching storage. They could be lost if the server restarts.',
+};
+export function Service() { return <StaffOnly admin><Health /></StaffOnly>; }
+function Health() {
+  const report = useData<any>('/admin/service');
+  return <><Cover title="Service" action={<button type="button" className="button" disabled={report.isFetching} onClick={() => report.refetch()}>Check again</button>}>How LearnMate did in the last hour. Counts start again when the server restarts, and never show who did what.</Cover>
+    <Loaded<any> from={report}>{({ hour, storage, problems, ...rest }) => { const gaps: string[] = [
+      ...problems.map((name: string) => PROBLEMS[name] || words(name)),
+      ...(storage.kept ? [] : ['Permanent storage is not set up. Accounts and study data are lost whenever the server restarts.']),
+      ...(rest.ai ? [] : ['No AI provider is connected, so the study assistant cannot answer.']),
+      ...(rest.email ? [] : ['Email is not set up, so nobody can reset a forgotten password.']),
+      ...(rest.deliveries.failed ? [`${count(rest.deliveries.failed, 'message')} to other services could not be delivered.`] : []),
+    ]; return <>
+      <Panel title={gaps.length ? 'Needs attention' : 'Everything is working'}>{gaps.length > 0 && <ul className="rows">{gaps.map(text => <li key={text}>{text}</li>)}</ul>}</Panel>
+      <Panel title="Last hour"><dl className="facts">
+        <div><dt>Requests</dt><dd>{hour.requests}</dd></div><div><dt>Failed</dt><dd>{hour.errors}</dd></div>
+        <div><dt>Half finished within</dt><dd>{hour.timed ? `${hour.typical_ms} ms` : 'No data'}</dd></div><div><dt>95% finished within</dt><dd>{hour.timed ? `${hour.slow_ms} ms` : 'No data'}</dd></div>
+        <div><dt>AI requests</dt><dd>{hour.ai ? `${hour.ai}, ${hour.ai_failures} failed` : 'None'}</dd></div>
+        {storage.copied && <div><dt>Storage writes today</dt><dd>{storage.writes_today.toLocaleString()} of {storage.writes_allowed.toLocaleString()}</dd></div>}
+      </dl></Panel>
+      {hour.failing_routes.length > 0 && <Panel title="Where requests failed"><ul className="rows">{hour.failing_routes.map((row: any) => <li key={row.route}><code>{row.route}</code> {count(row.errors, 'time')}</li>)}</ul></Panel>}
+      {hour.screen_errors.length > 0 && <Panel title="Errors on people’s screens" note="Since the server started."><ul className="rows">{hour.screen_errors.map((row: any) => <li key={row.error + row.screen}>{words(row.screen)}: {row.error}, {count(row.count, 'time')}</li>)}</ul></Panel>}
+      <small>Version {rest.version}{rest.commit && `, ${rest.commit.slice(0, 7)}`}. Running since {dateAndTime(rest.started_at)}.</small></>; }}</Loaded></>;
+}

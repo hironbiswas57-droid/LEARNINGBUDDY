@@ -3,7 +3,9 @@ import { useData } from '../api/queries';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 
-const SCRIPT = 'https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js';
+// One exact version. The browser refuses the file if its content ever differs.
+const SCRIPT = 'https://unpkg.com/@vapi-ai/client-sdk-react@0.1.2/dist/embed/widget.umd.js';
+const DIGEST = 'sha384-mnx92saNnU0GWafDj8rTa622eR8fjLlpPWkHqNvbtYuPuXLNVarSQRbCO5SvGVS5';
 const TOUR = 'Welcome to LearnMate. Courses holds short lessons and your progress. Ask the study assistant when something is unclear. Labs and guides has experiments you can try at home. Study views turns your notes into mind maps, flashcards and summaries. Join a community to talk with other learners, or open a study room to work together. Send feedback whenever something could be better.';
 
 function Assistant({ apiKey, assistant }: { apiKey: string; assistant: string }) {
@@ -19,7 +21,7 @@ function Assistant({ apiKey, assistant }: { apiKey: string; assistant: string })
     };
     if (window.customElements.get('vapi-widget')) show();
     else {
-      const script = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT}"]`) || Object.assign(document.createElement('script'), { src: SCRIPT, async: true });
+      const script = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT}"]`) || Object.assign(document.createElement('script'), { src: SCRIPT, integrity: DIGEST, crossOrigin: 'anonymous', async: true });
       script.addEventListener('load', show);
       if (!script.isConnected) document.head.append(script);
     }

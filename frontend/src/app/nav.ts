@@ -33,6 +33,7 @@ export const STAFF_NAV: (Entry & { admin?: boolean })[] = [
   { to: '/staff/safety', label: 'Safety desk', icon: 'shield' },
   { to: '/staff/feedback', label: 'Feedback inbox', icon: 'letter', admin: true },
   { to: '/staff/ai-review', label: 'AI review', icon: 'answer', admin: true },
+  { to: '/staff/service', label: 'Service', icon: 'timer', admin: true },
 ];
 
 /** The part of the app an address belongs to, which decides its cover colour. */

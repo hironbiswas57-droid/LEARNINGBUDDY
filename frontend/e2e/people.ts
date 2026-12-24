@@ -1,7 +1,7 @@
 import { test as base, expect, type Browser, type Page } from '@playwright/test';
 
-type Session = { token: string; refresh: string; user: { id: string; display_name: string } };
-const toSession = ({ data }: any): Session => ({ user: data.user, token: data.tokens.access_token, refresh: data.tokens.refresh_token });
+type Session = { token: string; password: string; user: { id: string; email: string; display_name: string } };
+const toSession = ({ data }: any, password: string): Session => ({ user: data.user, token: data.tokens.access_token, password });
 export const PASSWORD = 'correct horse battery';
 let made = 0;
 
@@ -25,7 +25,14 @@ export class Person {
 
 async function open(browser: Browser, name: string, session: Session | null, problems: string[], options = {}) {
   const context = await browser.newContext({ permissions: ['camera', 'microphone'], ...options });
-  if (session) await context.addInitScript(value => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('e2e')) { sessionStorage.setItem('e2e', '1'); sessionStorage.setItem('learnmate-session', value); } }, JSON.stringify(session));
+  if (session) {
+    const response = await context.request.post('/api/v1/auth/login', { headers: { 'X-Session-Mode': 'cookie' }, data: { email: session.user.email, password: session.password } });
+    expect(response.ok(), await response.text()).toBe(true);
+    const page = await context.newPage();
+    await page.goto('/robots.txt');
+    await page.evaluate(id => localStorage.setItem('learnmate-signed-in', id), session.user.id);
+    await page.close();
+  }
   const page = await context.newPage();
   watch(page, problems);
   return new Person(page, name, session);
@@ -41,7 +48,7 @@ export const test = base.extend<{ problems: string[]; join: Join; admin: () => P
       const name = `${age === 'teen' ? 'Tia' : 'Ann'} Learner${process.env.TEST_WORKER_INDEX}x${made}`;
       const response = await request.post('/api/v1/auth/register', { data: { display_name: name, email: `${name.replace(' ', '.').toLowerCase()}@example.test`, password: PASSWORD, age_bracket: age } });
       expect(response.ok(), await response.text()).toBe(true);
-      const person = await open(browser, name, toSession(await response.json()), problems, options);
+      const person = await open(browser, name, toSession(await response.json(), PASSWORD), problems, options);
       people.push(person);
       return person;
     });
@@ -52,7 +59,7 @@ export const test = base.extend<{ problems: string[]; join: Join; admin: () => P
     await give(async () => {
       const response = await request.post('/api/v1/auth/login', { data: { email: 'root@example.test', password: 'long enough password' } });
       expect(response.ok(), await response.text()).toBe(true);
-      return person = await open(browser, 'Admin', toSession(await response.json()), problems);
+      return person = await open(browser, 'Admin', toSession(await response.json(), 'long enough password'), problems);
     });
     await person?.page.context().close();
   },

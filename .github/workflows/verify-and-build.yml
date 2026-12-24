@@ -124,6 +124,7 @@ jobs:
           curl -fsS http://127.0.0.1:10000/api/v1/health/ready
           script=$(curl -fsS http://127.0.0.1:10000/workspace/courses | grep -o '/react-build/assets/index-[^"]*\.js')
           curl -fsS "http://127.0.0.1:10000$script" > /dev/null
+          python3 tools/smoke.py http://127.0.0.1:10000
       - name: Show logs
         if: failure()
         run: docker logs learnmate

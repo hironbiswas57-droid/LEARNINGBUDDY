@@ -24,7 +24,7 @@ function Account({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [problem, setProblem] = useState('');
   const next = safeNext(query.get('next'));
   const keep = query.get('next') ? `?next=${encodeURIComponent(next)}` : '';
-  const enter = useAction((values: Record<string, string>) => post(joining ? '/auth/register' : '/auth/login', values as any), { onDone: signIn, onError: error => setProblem(error.message) });
+  const enter = useAction((values: Record<string, string>) => post(joining ? '/auth/register' : '/auth/login', { ...values, keep_signed_in: values.keep_signed_in === 'on' } as any), { onDone: signIn, onError: error => setProblem(error.message) });
   if (user) return <Navigate to={next} replace />;
   return <Frame title={joining ? 'Create your account' : 'Sign in'}>
     <form className="form" onSubmit={event => { const values = fields(event); setProblem(''); enter.run(values); }}>
@@ -33,6 +33,7 @@ function Account({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <Field label="Email address"><input name="email" type="email" autoComplete="email" required /></Field>
       <Field label="Password" hint={joining ? 'At least 10 characters. A few unrelated words work well.' : undefined}><input name="password" type="password" minLength={joining ? 10 : undefined} autoComplete={joining ? 'new-password' : 'current-password'} required /></Field>
       {joining && <Field label="Age group" hint="Teen and adult spaces are kept separate. LearnMate is not for children under 13."><select name="age_bracket" defaultValue="" required><option value="" disabled>Choose your age group</option><option value="teen">13 to 17</option><option value="adult">18 or older</option></select></Field>}
+      <label className="check"><input type="checkbox" name="keep_signed_in" /><span>Keep me signed in<small>Leave this off on a shared computer.</small></span></label>
       <button className="button" disabled={enter.busy}>{enter.busy ? 'One moment…' : joining ? 'Create account' : 'Sign in'}</button>
     </form>
     <p>{joining ? <>Already have an account? <Link to={`/sign-in${keep}`}>Sign in</Link></> : <>New here? <Link to={`/sign-up${keep}`}>Create an account</Link></>}</p>

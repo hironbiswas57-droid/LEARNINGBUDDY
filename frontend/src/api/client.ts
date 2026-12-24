@@ -12,28 +12,42 @@ type BodyFor<P, M extends Method> = { [K in With<M>]: P extends Fill<K> ? JsonBo
 export type GetPath = PathFor<'get'> | `${PathFor<'get'>}?${string}`;
 
 export type User = { id: string; email: string; display_name: string; age_bracket: 'teen' | 'adult' | null; age_confirmed: boolean; role: 'LEARNER' | 'MODERATOR' | 'ADMIN'; social_suspended: boolean; preferred_language: string };
-export type Session = { user: User; token: string; refresh: string };
 
 const API = '/api/v1';
-const STORE = 'learnmate-session';
+const PERSON = 'learnmate-person';
+const SIGNED_IN = 'learnmate-signed-in';
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code = '') { super(message); }
 }
 
-export function readSession(): Session | null {
-  try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); }
-  catch { return null; }
+/*
+ * The refresh token is in a cookie that no script can read, and the short-lived access token is only in memory.
+ * What is stored here is not secret: who is signed in, so that a reload does not flash the signed-out page, and
+ * a mark that all tabs share, so that they sign out together.
+ */
+let access = '';
+export const isSignedIn = () => !!localStorage.getItem(SIGNED_IN);
+export function readUser(): User | null {
+  try {
+    const user = JSON.parse(sessionStorage.getItem(PERSON) || 'null');
+    return user && user.id === localStorage.getItem(SIGNED_IN) ? user : null;
+  } catch { return null; }
 }
-export function saveSession(value) {
-  sessionStorage.setItem(STORE, JSON.stringify({ user: value.user, token: value.tokens.access_token, refresh: value.tokens.refresh_token }));
+export function updateUser(user: User) { sessionStorage.setItem(PERSON, JSON.stringify(user)); }
+export function saveSession(value: { user: User; tokens: { access_token: string } }) {
+  access = value.tokens.access_token;
+  updateUser(value.user);
+  localStorage.setItem(SIGNED_IN, value.user.id);
 }
-export function updateSessionUser(user: User) {
-  const current = readSession();
-  if (current?.token) sessionStorage.setItem(STORE, JSON.stringify({ ...current, user }));
+export function clearSession() { access = ''; sessionStorage.removeItem(PERSON); localStorage.removeItem(SIGNED_IN); }
+/** Calls back when another tab signs out, or signs in as someone else. */
+export function onOtherTab(change: (same: boolean) => void) {
+  const listen = (event: StorageEvent) => { if (event.key === SIGNED_IN || event.key === null) change(!!event.newValue && event.newValue === event.oldValue); };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
 }
-export function clearSession() { sessionStorage.removeItem(STORE); }
 
 async function send(path: string, options: RequestInit) {
   let response: Response;
@@ -50,33 +64,35 @@ const problem = async (response: Response, fallback: string) => {
   return new ApiError(body?.message || fallback, response.status, body?.code);
 };
 
-// Refresh tokens work once, so every request that needs a new one waits for the same refresh.
+// Refresh tokens work once. Requests that need one share it, and tabs take turns.
 let refreshing: Promise<void> | null = null;
-function refreshSession(expired: Session): Promise<void> {
-  if (readSession()?.token !== expired.token) return Promise.resolve();
-  refreshing ||= send('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: expired.refresh }) })
-    .then(async response => {
-      if (response.ok) return saveSession((await response.json()).data);
-      if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('learnmate:signed-out')); }
-      throw await problem(response, 'Your session could not be renewed. Please try again.');
-    })
-    .finally(() => { refreshing = null; });
+async function inTurn(work: () => Promise<void>) { if (navigator.locks) await navigator.locks.request('learnmate-refresh', work); else await work(); }
+function refreshSession(expired: string): Promise<void> {
+  if (access !== expired) return Promise.resolve();
+  refreshing ||= inTurn(async () => {
+    const response = await send('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Session-Mode': 'cookie' }, body: '{}' });
+    if (response.ok) return saveSession((await response.json()).data);
+    if (response.status === 401) { clearSession(); window.dispatchEvent(new Event('learnmate:signed-out')); }
+    throw await problem(response, 'Your session could not be renewed. Please try again.');
+  }).finally(() => { refreshing = null; });
   return refreshing;
 }
 
 /** Sends a request as the signed-in person, renewing an expired session once. */
 async function authorized(path: string, options: RequestInit = {}, retry = true): Promise<Response> {
-  const session = readSession();
+  if (!access && isSignedIn()) await refreshSession('');
+  const token = access;
   const response = await send(path, {
     ...options,
     headers: {
       ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
       ...(timezone ? { 'X-Timezone': timezone } : {}),
-      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      ...(path.startsWith('/auth/') ? { 'X-Session-Mode': 'cookie' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
-  if (response.status !== 401 || !retry || !session?.refresh) return response;
-  await refreshSession(session);
+  if (response.status !== 401 || !retry || !token) return response;
+  await refreshSession(token);
   return authorized(path, options, false);
 }
 

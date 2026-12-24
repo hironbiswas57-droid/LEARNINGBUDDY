@@ -1,3 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LearnMate API reference</title><link rel="stylesheet" href="/styles.css"><style>.docs{max-width:920px;margin:45px auto;padding:28px;background:white;border:1px solid #e8eaf1;border-radius:16px}.docs h1,.docs h2{font-family:Manrope,sans-serif}.docs code{background:#f3f2fd;padding:3px 6px;border-radius:5px;color:#5144cb}.docs li{font-size:13px;line-height:1.9;color:#666b80}.docs p{font-size:13px;line-height:1.7;color:#85899f}.docs a{color:#6759df}</style></head><body><main class="docs"><div class="brand"><span class="brand-mark">L</span>learnmate</div><h1>API reference</h1><p>Base URL: <code>/api/v1</code> · JSON responses use a <code>data</code> envelope. Authenticated routes take a bearer access token.</p><h2>Identity</h2><ul><li><code>POST /auth/register</code> — create a learner account (teen/adult only in this build)</li><li><code>POST /auth/login</code> — exchange email/password for access and refresh tokens</li><li><code>POST /auth/refresh</code> — rotate a refresh token</li><li><code>POST /auth/logout</code> — revoke the current session</li><li><code>GET /auth/me</code> — current account</li><li><code>GET, PATCH /learners/me</code> — read or update the current learner profile</li></ul><h2>Learning</h2><ul><li><code>GET /courses</code> — age-filtered catalog</li><li><code>POST /courses/{course_id}/enroll</code> — enroll in a course</li><li><code>GET /courses/{course_id}/lessons</code> — lessons for an enrolled course</li><li><code>POST /lessons/{lesson_id}/complete</code> — complete a lesson and earn XP once</li><li><code>GET, POST /goals</code> — list or create goals</li><li><code>PATCH /goals/{goal_id}</code> — update completion state</li><li><code>POST /focus/sessions</code>, <code>PATCH /focus/sessions/{session_id}</code> — record a focus session</li><li><code>GET /analytics/overview</code> — weekly activity summary</li></ul><h2>AI buddy</h2><ul><li><code>POST /ai/tutor/messages</code> — body: <code>{"message":"…","conversation_id":null}</code></li><li>Response includes <code>verification.status</code>. It is <code>verified</code> only when the configured reviewer returns an approval.</li></ul><h2>Curiosity</h2><ul><li><code>GET /curiosity/articles</code> — curated research shelf (public; saved state is learner-specific)</li><li><code>POST /curiosity/articles/{article_id}/events</code> — record a view, save, or unsave (learner)</li><li><code>GET, PATCH /curiosity/preferences</code> — read or opt into personal topic suggestions</li><li><code>GET, POST /curiosity/questions</code> — learner question history or ask; response includes a solution deck and verification label</li><li><code>POST /curiosity/questions/{question_id}/feedback</code> — save learner feedback</li><li><code>GET /communities/rooms</code> — list age-filtered circles</li><li><code>GET, POST /communities/rooms/{room_id}/messages</code> — read or post in an age-eligible circle</li><li><code>POST /communities/messages/{message_id}/report</code> — quarantine a post for review</li></ul><h2>Documentation</h2><p>See <a href="/architecture">architecture guide</a> for the ER diagram, permission matrix, event contracts, pipeline plan, and roadmap. Open the <a href="/workspace">learner workspace</a> or return to the <a href="/">LearnMate landing page</a>.</p></main></body></html>
-
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#19225c">
+  <title>LearnMate API</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/learnmate-app-icon.svg">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/assets/site/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar dark"><a class="brand" href="/">LearnMate</a><nav aria-label="Main"><a href="/workspace">Open the workspace</a></nav></header>
+  <main id="main" class="page">
+    <h1>LearnMate API</h1>
+    <p>For developers. Every address starts with <code>/api/v1</code>. Requests and answers are JSON. A good answer is in <code>data</code>, and a problem is in <code>error</code> with a <code>code</code> and a <code>message</code>.</p>
+    <p>Send <code>Authorization: Bearer</code> with the access token from signing in. Long lists give a <code>meta.next_cursor</code>: send it back as <code>?cursor=</code> for the next page.</p>
+    <p>These are the main addresses. The <a href="/api/v1/openapi.json">OpenAPI description</a> has all of them, with every field.</p>
+    <h2>Accounts</h2>
+    <ul>
+      <li><code>POST /auth/register</code> Create an account. Needs <code>email</code>, <code>display_name</code>, <code>password</code> and <code>age_bracket</code> (<code>teen</code> or <code>adult</code>).</li>
+      <li><code>POST /auth/login</code> Sign in.</li>
+      <li><code>POST /auth/refresh</code> Get a new access token. Each refresh token works once.</li>
+      <li><code>POST /auth/logout</code> End this session.</li>
+      <li><code>GET /auth/me</code> The signed-in account.</li>
+      <li><code>GET /account/export</code> Everything the account holds, as JSON.</li>
+      <li><code>DELETE /account</code> Delete the account. Needs the password.</li>
+    </ul>
+    <h2>Learning</h2>
+    <ul>
+      <li><code>GET /courses</code> Courses for the learner’s age group.</li>
+      <li><code>POST /courses/{course_id}/enroll</code> Start a course.</li>
+      <li><code>POST /lessons/{lesson_id}/complete</code> Finish a lesson.</li>
+      <li><code>GET /goals</code> Goals. <code>POST</code> adds one.</li>
+      <li><code>POST /focus/sessions</code> Start the focus timer.</li>
+      <li><code>GET /analytics/overview</code> This week’s study time and streak.</li>
+    </ul>
+    <h2>Study assistant</h2>
+    <p>Each person can ask a limited number of questions a day.</p>
+    <ul>
+      <li><code>POST /ai/tutor/messages</code> Ask, and get the reviewed answer with its sources.</li>
+      <li><code>POST /ai/tutor/messages/stream</code> The same, as server-sent events: <code>text</code>, <code>checking</code>, then <code>done</code> or <code>error</code>.</li>
+      <li><code>GET /ai/tutor/conversations</code> Earlier conversations.</li>
+    </ul>
+    <h2>Notes, quizzes and the library</h2>
+    <ul>
+      <li><code>POST /documents</code> Add a PDF as a multipart form.</li>
+      <li><code>POST /learning/artifacts</code> Turn notes into a mind map, flashcards or a summary.</li>
+      <li><code>POST /learning/quizzes/generate</code> Turn notes into questions.</li>
+      <li><code>GET /learning/resources</code> Search the study library.</li>
+      <li><code>GET /curation/answers</code> Worked answers with sources.</li>
+    </ul>
+    <h2>Communities and rooms</h2>
+    <p>Teens and adults only ever see their own age group.</p>
+    <ul>
+      <li><code>GET /communities</code> Groups the learner can join.</li>
+      <li><code>GET /communities/{community_id}/discussions</code> Posts. <code>POST</code> adds one.</li>
+      <li><code>GET /communities/{community_id}/chat</code> Group chat.</li>
+      <li><code>POST /live-sessions</code> Plan a study room.</li>
+      <li><code>POST /reports</code> Report a person, post, message, file or room.</li>
+      <li><code>POST /blocks</code> Block someone.</li>
+    </ul>
+    <h2>Live updates and health</h2>
+    <ul>
+      <li><code>GET /events</code> Server-sent events that say when a list has changed.</li>
+      <li><code>GET /health/ready</code> Whether the server can take requests.</li>
+      <li><code>GET /health/status</code> Whether something needs attention.</li>
+    </ul>
+    <h2>More</h2>
+    <p>The <a href="https://github.com/hironbiswas57-droid/LEARNINGBUDDY/blob/main/docs/architecture.md">architecture guide</a> explains how the parts fit together.</p>
+  </main>
+</body>
+</html>

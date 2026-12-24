@@ -1,0 +1,58 @@
+name: Check the live site
+
+# Runs after Render finishes a deployment, and every six hours. It opens an issue when something is wrong,
+# and closes it when all is well again. Render sends deployment_status, so this never holds up a release.
+on:
+  deployment_status:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-site
+  cancel-in-progress: false
+
+env:
+  SITE: https://learnmate-ai-fullstack.onrender.com
+  TITLE: The live site needs attention
+
+jobs:
+  check:
+    name: Smoke test and status
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'main - learnmate-ai-fullstack')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check the site
+        env:
+          COMMIT: ${{ github.event.deployment.sha }}
+        run: |
+          set +e
+          python tools/smoke.py "$SITE" --commit "$COMMIT" --wait 300 > report.txt 2>&1
+          smoke=$?
+          curl -s -m 90 "$SITE/api/v1/health/status" > status.json
+          problems=$(python -c "import json; print(', '.join(json.load(open('status.json'))['data']['problems']))" 2>/dev/null || echo "status could not be read")
+          cat report.txt; echo "Problems: ${problems:-none}"
+          if [ $smoke -ne 0 ] || [ -n "$problems" ]; then echo "BROKEN=yes" >> "$GITHUB_ENV"; fi
+          { echo "What the server reports: ${problems:-no problems}"; echo; echo '```'; cat report.txt; echo '```'; echo; echo "[Full log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). See [what to do](docs/operations.md#when-something-is-wrong)."; } > body.md
+      - name: Open, update, or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          number=$(gh issue list --state open --author "github-actions[bot]" --search "in:title \"$TITLE\"" --json number,title -q ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ "$BROKEN" = yes ] && [ -z "$number" ]; then gh issue create --title "$TITLE" --body-file body.md
+          elif [ "$BROKEN" = yes ]; then gh issue edit "$number" --body-file body.md
+          elif [ -n "$number" ]; then gh issue close "$number" --comment "The site passed every check again."; fi
+      - name: Show the result
+        run: test "$BROKEN" != yes

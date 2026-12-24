@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 
 from ..config import settings
 from ..db import db
+from ..metrics import metrics
 from .errors import ServiceError
 
 log = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ def give_back(user_id: str, day: str) -> None:
 
 
 def record(model: str, purpose: str, failed: bool, input_tokens: int, output_tokens: int, ms: int) -> None:
+    metrics.ai_call(failed)
     try:
         with db() as connection:
             connection.execute(

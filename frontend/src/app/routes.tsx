@@ -1,6 +1,7 @@
-import { lazy, type ComponentType } from 'react';
+import { lazy, useEffect, type ComponentType } from 'react';
 import { Link, Navigate, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { Cover, Empty, Panel, useTitle } from '../components/ui';
+import { reportProblem } from '../lib/problems';
 import { Shell } from './Shell';
 
 /** Each screen's code is downloaded when it is first opened. */
@@ -34,7 +35,7 @@ const Missing = () => <><Cover title="Page not found" /><Panel><Empty title="The
 export function Broken() {
   const error = useRouteError();
   useTitle('Something went wrong');
-  console.error('LearnMate could not show this screen', error);
+  useEffect(() => { console.error('LearnMate could not show this screen', error); reportProblem(error); }, [error]);
   return <main className="auth"><div className="panel stack" role="alert"><h1>Something went wrong here</h1><p>Your saved work is safe. Load the page again to carry on.</p><div className="row"><button type="button" className="button" onClick={() => window.location.reload()}>Load again</button><a href="/workspace">Go to Today</a></div></div></main>;
 }
 
@@ -60,7 +61,7 @@ export const routes: RouteObject[] = [{ errorElement: <Broken />, children: [
     { path: '/notifications', element: screen(() => import('../features/Notifications')) },
     { path: '/feedback', element: screen(() => import('../features/Feedback')) },
     { path: '/journeys/:id?', element: screen(() => import('../features/Journeys')) },
-    { path: '/staff/safety', element: screen(staff, 'SafetyDesk') }, { path: '/staff/feedback', element: screen(staff, 'FeedbackInbox') }, { path: '/staff/ai-review', element: screen(staff, 'AiReview') },
+    { path: '/staff/safety', element: screen(staff, 'SafetyDesk') }, { path: '/staff/feedback', element: screen(staff, 'FeedbackInbox') }, { path: '/staff/ai-review', element: screen(staff, 'AiReview') }, { path: '/staff/service', element: screen(staff, 'Service') },
     { path: '*', element: <Missing /> },
   ] }] },
 ] }];

@@ -3,7 +3,7 @@ import { expect, test } from './people';
 
 const OPEN = ['/', '/courses', '/answers', '/curiosity', '/curiosity/ask', '/curiosity/circles', '/focus', '/labs', '/labs/guides', '/labs/library', '/labs/brainstorm', '/study-views', '/journeys', '/feedback', '/sign-in', '/sign-up', '/forgot-password', '/nothing-here'];
 const MINE = ['/', '/tutor', '/quizzes', '/notes', '/career', '/communities', '/rooms', '/goals', '/account', '/notifications', '/curiosity'];
-const STAFF = ['/staff/safety', '/staff/feedback', '/staff/ai-review'];
+const STAFF = ['/staff/safety', '/staff/feedback', '/staff/ai-review', '/staff/service'];
 const shots = process.env.SHOTS;
 
 /** Every screen, on a desktop and a phone: accessible, with a heading and a title, and no sideways scrolling. */

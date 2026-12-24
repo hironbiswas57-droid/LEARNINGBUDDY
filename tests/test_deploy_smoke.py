@@ -1,6 +1,7 @@
 """HTTP smoke tests for the deployable app shell and API route."""
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,6 +71,13 @@ class DeploymentSmokeTests(unittest.TestCase):
 
         status, _, _ = self.fetch("/data/%2e%2e/learnmate/config.py")
         self.assertEqual(status, 404)
+
+    def test_the_api_page_lists_real_addresses(self):
+        spec = json.loads(self.fetch("/api/v1/openapi.json")[2])["paths"]
+        listed = re.findall(r"<code>(GET|POST|PUT|PATCH|DELETE) (/[^<]+)</code>", self.fetch("/docs")[2].decode())
+        self.assertGreater(len(listed), 20)
+        for method, path in listed:
+            self.assertIn(method.lower(), spec.get("/api/v1" + path, {}), path)
 
     def test_api_health_route(self):
         status, content_type, body = self.fetch("/api/v1/health")
