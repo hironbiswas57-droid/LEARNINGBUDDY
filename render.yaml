@@ -32,6 +32,9 @@ services:
         value: private,cloudflare
       - key: PUBLIC_URL
         value: https://learnmate-ai-fullstack.onrender.com
+      # Without this, accounts and study data are lost whenever the service restarts.
+      - key: FIRESTORE_CREDENTIALS
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USERNAME

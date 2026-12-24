@@ -16,8 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_PATH=/app/data/learnmate.db
 
 WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt \
+COPY requirements-hosted.txt ./
+RUN pip install --no-cache-dir -r requirements-hosted.txt \
     && useradd --create-home --uid 10001 learnmate \
     && mkdir -p /app/data
 
@@ -29,8 +29,10 @@ COPY --chown=learnmate:learnmate docs/ ./docs/
 COPY --chown=learnmate:learnmate static/ ./static/
 COPY --from=frontend-build --chown=learnmate:learnmate /build/static/react-build/ ./static/react-build/
 
-RUN python -m compileall -q learnmate \
-    && chown -R learnmate:learnmate /app/data
+# Index the study library now, so a server on a free plan wakes up quickly.
+RUN python -m learnmate.library \
+    && python -m compileall -q learnmate \
+    && chown -R learnmate:learnmate /app/data /app/library.db
 
 USER learnmate
 EXPOSE 10000

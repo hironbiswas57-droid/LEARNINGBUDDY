@@ -10,7 +10,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from ..config import settings
-from . import outbox
+from . import outbox, storage
 
 log = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ def _send_airtable(payload: dict) -> bool:
 
 
 # Addresses and tokens are read from settings at delivery time, so none are stored in the queue.
-SENDERS = {"slack": lambda payload: _post_json(settings.slack_feedback_webhook.strip(), payload), "airtable": _send_airtable}
+SENDERS = {"slack": lambda payload: _post_json(settings.slack_feedback_webhook.strip(), payload), "airtable": _send_airtable, storage.REMOVAL: storage.remove_copy}
 
 
 def sync_feedback(feedback_id: str, category: str, rating: int, message: str, source: str) -> None:

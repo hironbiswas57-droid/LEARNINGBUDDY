@@ -1,0 +1,4 @@
+# The hosted server also needs the Firestore client. The Windows app does not.
+-r requirements.in
+-c requirements.txt
+google-cloud-firestore>=2.34,<3

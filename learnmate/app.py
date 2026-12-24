@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 import uvicorn
 
-from . import __version__
+from . import __version__, db as database, replica
 from .api import pages
 from .api.core import API_PREFIX, error
 from .api.gateway import Gateway
@@ -58,6 +58,8 @@ async def _lifespan(app):
     yield
     if worker:
         await anyio.to_thread.run_sync(worker.stop)
+    if app.state.background and database.replica:
+        await anyio.to_thread.run_sync(database.replica.stop)
 
 
 def build_app(background: bool = False) -> FastAPI:
@@ -82,7 +84,18 @@ def build_app(background: bool = False) -> FastAPI:
 
 def prepare() -> None:
     """Check settings, then create or update the database and its built-in content."""
+    from .library import start_from_prebuilt
     check_startup(settings)
+    copy = replica.configured()
+    start_from_prebuilt()
+    if copy:
+        copy.restore()
+    load_content()
+    if copy:
+        copy.begin()
+
+
+def load_content() -> None:
     migrate()
     moderation.bootstrap_admin()
     seed()

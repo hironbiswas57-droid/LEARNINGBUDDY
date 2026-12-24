@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Request
 
 from ... import __version__
-from ...db import migrations_pending
+from ... import db as database
 from ...services import accounts, auth, integrations, notifications
 from ..core import Account, Body, Paging, address, data, error, limit, limit_sign_in
 
@@ -62,7 +62,7 @@ def live():
 def ready():
     """The database is reachable and up to date."""
     try:
-        waiting = migrations_pending()
+        waiting = database.migrations_pending() or bool(database.replica and database.replica.closed)
     except Exception:
         waiting = True
     return error(503, "not_ready", "The database is not ready.") if waiting else data({"status": "ok", "version": __version__})
