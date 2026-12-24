@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from ...services import communities, community_files, devices, messaging
-from ..core import Body, Flag, Learner, OptionalLearner, data
+from ..core import Body, Flag, Learner, OptionalLearner, data, upload
 
 router = APIRouter(tags=["communities"])
 
@@ -27,7 +27,6 @@ class NewFile(Body):
     mime_type: str = ""
     sha256: str = ""
     signature: str = ""
-    content_base64: str = ""
 
 
 class Follow(Body):
@@ -94,8 +93,8 @@ def profile(user: Learner, profile_id: str):
 @router.post("/community/files")
 async def upload_file(user: Learner, request: Request):
     # The body is read here, after the account check, because it can be large.
-    body = NewFile.model_validate_json(await request.body())
-    return data(await run_in_threadpool(community_files.upload_community_file, user, body.sent()), 201)
+    async with upload(request, NewFile) as (body, file):
+        return data(await run_in_threadpool(community_files.upload_community_file, user, body.sent(), file), 201)
 
 
 @router.get("/community/files/{file_id}")

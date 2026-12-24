@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, clearSession, readSession, saveSession, updateSessionUser } from './api';
+import { api, clearSession, readSession, saveSession, updateSessionUser, sendFile } from './api';
 import { AccountNotices, BlockButton, BlockedPeople, ReportButton, SafetyDesk } from './safety';
 import './styles.css';
 import './career.css';
@@ -355,7 +355,7 @@ function PdfVault({ notify }) {
   const [docs, setDocs] = useState([]); const [selected, setSelected] = useState(null); const [title, setTitle] = useState(''); const [subject, setSubject] = useState(''); const [responsePrompt, setResponsePrompt] = useState(''); const [response, setResponse] = useState(''); const [insights, setInsights] = useState(null); const [busy, setBusy] = useState(false); const [contribute, setContribute] = useState(false);
   const refresh = async () => { try { const rows = await api('/documents'); setDocs(rows); return rows; } catch (e) { notify(e.message); return []; } };
   useEffect(() => { refresh(); }, []);
-  async function upload(event) { const file = event.target.files?.[0]; if (!file) return; if (file.type !== 'application/pdf' || file.size > 8_000_000) { notify('Choose a PDF of 8 MB or less.'); return; } setBusy(true); try { const content = await file.arrayBuffer(); let binary = ''; new Uint8Array(content).forEach(byte => binary += String.fromCharCode(byte)); const result = await api('/documents', { method: 'POST', body: JSON.stringify({ title: title || file.name.replace(/\.pdf$/i, ''), subject, tags: subject ? [subject] : [], contribute_for_refinement: contribute, rights_confirmed: contribute, content_base64: btoa(binary) }) }); setTitle(''); setContribute(false); const rows = await refresh(); setSelected(rows.find(item => item.id === result.id) || result); notify(contribute ? `PDF indexed · shared-use contribution queued for review.` : `PDF added · ${result.page_count} pages indexed.`); } catch (e) { notify(e.message); } finally { setBusy(false); event.target.value = ''; } }
+  async function upload(event) { const file = event.target.files?.[0]; if (!file) return; if (file.type !== 'application/pdf' || file.size > 8_000_000) { notify('Choose a PDF of 8 MB or less.'); return; } setBusy(true); try { const result = await sendFile('/documents', file, { title: title || file.name.replace(/\.pdf$/i, ''), subject, ...(subject ? { tags: subject } : {}), contribute_for_refinement: contribute, rights_confirmed: contribute }); setTitle(''); setContribute(false); const rows = await refresh(); setSelected(rows.find(item => item.id === result.id) || result); notify(contribute ? `PDF indexed · shared-use contribution queued for review.` : `PDF added · ${result.page_count} pages indexed.`); } catch (e) { notify(e.message); } finally { setBusy(false); event.target.value = ''; } }
   async function saveResponse(event) { event.preventDefault(); if (!selected) return; try { const result = await api(`/documents/${selected.id}/responses`, { method: 'POST', body: JSON.stringify({ response, prompt: responsePrompt }) }); setResponse(''); setResponsePrompt(''); setInsights(await api(`/documents/${selected.id}/insights`)); notify(result.refinement_candidate ? 'Private response saved · review candidate queued.' : 'Response stored and key terms extracted.'); } catch (e) { notify(e.message); } }
   async function openDoc(doc) { setSelected(doc); setResponsePrompt(''); setInsights(null); try { setInsights(await api(`/documents/${doc.id}/insights`)); } catch (e) { notify(e.message); } }
   async function withdrawContribution(doc) { try { await api(`/ai/training/contributions/${doc.contribution_id}`, { method: 'DELETE' }); const rows = await refresh(); setSelected(rows.find(item => item.id === doc.id) || doc); notify('Shared-use contribution withdrawn.'); } catch (e) { notify(e.message); } }
@@ -463,7 +463,7 @@ async function uploadCommunityFiles(files, communityId, userId) {
     const safeName = file.name.split(/[\\/]/).pop().trim().slice(0,120);
     const payload = JSON.stringify({ community_id:communityId, device_id:device.deviceId, file_name:safeName, mime_type:mime, sha256:digest, size:file.size });
     const signed = await crypto.subtle.sign({ name:'ECDSA', hash:'SHA-256' }, device.privateKey, new TextEncoder().encode(payload));
-    const result = await api('/community/files', { method:'POST', body:JSON.stringify({ community_id:communityId, device_id:device.deviceId, file_name:safeName, mime_type:mime, sha256:digest, signature:communityBase64(signed), content_base64:communityBase64(buffer) }) });
+    const result = await sendFile('/community/files', file, { community_id:communityId, device_id:device.deviceId, file_name:safeName, mime_type:mime, sha256:digest, signature:communityBase64(signed) });
     uploaded.push(result);
   }
   return uploaded;

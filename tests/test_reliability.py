@@ -1,6 +1,5 @@
 """Regression tests for sessions, limits, tutoring, focus time, input checks, and live rooms."""
 
-import base64
 import socket
 import sqlite3
 import tempfile
@@ -67,6 +66,26 @@ class SessionTests(ApiTestCase):
         self.assertEqual(signed_in["user"]["role"], "ADMIN")
 
 
+class SettingsTests(unittest.TestCase):
+    def test_every_problem_is_named_without_its_value(self):
+        broken = {"PORT": "eighty", "LEARNMATE_ENV": "prod-secret", "LLM_PROVIDER": "magic", "TRUSTED_PROXIES": "nowhere", "WEBRTC_TURN_URL": "https://x",
+                  "LEARNMATE_BOOTSTRAP_ADMIN_EMAIL": "a@example.test", "JWT_ACCESS_EXPIRY_MINUTES": "-5"}
+        with self.assertRaises(config.SettingsError) as raised:
+            config.load(broken)
+        for name in broken:
+            self.assertIn(name, str(raised.exception))
+        for value in ("eighty", "prod-secret", "magic", "nowhere"):
+            self.assertNotIn(value, str(raised.exception))
+
+    def test_defaults_and_cloudflare(self):
+        self.assertEqual((config.load({}).llm_provider, config.load({"PORT": ""}).port), ("mock", 8000))
+        self.assertEqual(config.load({"LLM_API_KEY": "k"}).llm_provider, "openai_compatible")
+        cloudflare = config.load({"LLM_PROVIDER": "cloudflare", "CLOUDFLARE_ACCOUNT_ID": "abc123", "CLOUDFLARE_API_TOKEN": "t"})
+        self.assertIn("/accounts/abc123/", cloudflare.llm_base_url)
+        self.assertEqual((cloudflare.llm_api_key, cloudflare.reviewer_model), ("t", cloudflare.llm_model))
+        config.load({"WEBRTC_TURN_URL": "turn:turn.example.test:3478"})
+
+
 class LimitTests(ApiTestCase):
     def test_static_files_do_not_use_the_api_allowance(self):
         statuses = {self.raw("GET", "/manifest.webmanifest")[0] for _ in range(125)}
@@ -112,7 +131,7 @@ class LimitTests(ApiTestCase):
     def test_body_limits(self):
         person = self.person()
         signed_in = "Authorization: Bearer %s\r\n" % person["token"]
-        self.assertEqual(self.send("Content-Length: 10000000\r\n"), 401)
+        self.assertEqual(self.send("Content-Length: 5000000\r\n"), 401)
         self.assertEqual(self.send(signed_in + "Content-Length: -1\r\n"), 400)
         self.assertEqual(self.send(signed_in + "Transfer-Encoding: chunked\r\n"), 411)
         self.assertEqual(self.call("POST", "/feedback", body={"message": "x" * 300_000})[0], 413)
@@ -225,9 +244,8 @@ class LearningTests(ApiTestCase):
 class InvalidInputTests(ApiTestCase):
     def test_bad_values_are_client_errors(self):
         person = self.person()
-        broken = base64.b64encode(b"%PDF-1.7\nnot really a pdf").decode()
         for method, path, body in (("POST", "/curation/answers/answer-fractions/feedback", {"vote": None}), ("POST", "/curation/answers/answer-fractions/feedback", {"vote": 0}),
-                                   ("POST", "/documents", {"title": "x", "content_base64": broken}), ("POST", "/goals", {"title": "x", "due_date": "soon"}), ("POST", "/goals", {"title": "x", "due_date": 5}),
+                                   ("POST", "/goals", {"title": "x", "due_date": "soon"}), ("POST", "/goals", {"title": "x", "due_date": 5}),
                                    ("POST", "/focus/sessions", {"planned_minutes": None}), ("POST", "/documents/none/responses", {"response": "x", "page_number": {"a": 1}}),
                                    ("PATCH", "/learners/me", {"daily_target_minutes": []}), ("POST", "/feedback", {"rating": None, "message": "Some useful feedback", "category": "general"}),
                                    ("POST", "/live-sessions", {"title": "x", "starts_at": "2030-01-01T00:00:00Z", "capacity": None}), ("GET", "/learning/resources?limit=abc", None)):
@@ -236,9 +254,21 @@ class InvalidInputTests(ApiTestCase):
 
     def test_valid_pdf_is_accepted(self):
         person = self.person()
-        saved = self.ok("POST", "/documents", person, {"title": "Plants", "content_base64": base64.b64encode(make_pdf("Photosynthesis stores energy")).decode()})
+        status, saved = self.upload("/documents", person, {"title": "Plants", "tags": ["leaf", "light"]}, make_pdf("Photosynthesis stores energy"))
+        self.assertEqual((status, saved["tags"]), (201, ["leaf", "light"]))
         self.assertEqual(saved["page_count"], 1)
         self.assertIn("Photosynthesis", self.ok("GET", "/documents/%s/insights" % saved["id"], person)["extracted_text_preview"])
+
+    def test_unusable_files_are_refused(self):
+        person = self.person()
+        for content in (b"", b"plain text", b"%PDF-1.7\nnot really a pdf"):
+            with self.subTest(content=content):
+                self.assertEqual(self.upload("/documents", person, {"title": "x"}, content), (400, "invalid_request"))
+        self.assertEqual(self.upload("/documents", person, {"title": "x"}, b"%PDF-" + b"0" * 8_000_000), (400, "invalid_request"))
+        self.assertEqual(self.upload("/documents", person, {"title": "x"}, b"%PDF-" + b"0" * 8_200_000), (413, "payload_too_large"))
+        self.assertEqual(self.upload("/documents", None, {"title": "x"}, b"%PDF-"), (401, "unauthorized"))
+        self.assertEqual(self.call("POST", "/documents", person, {"title": "x"}), (400, "invalid_request"))
+        self.assertEqual(self.ok("GET", "/documents", person), [])
 
     def test_devices(self):
         from tests.test_social_safety import SocialCase

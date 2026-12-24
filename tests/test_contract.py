@@ -53,24 +53,27 @@ class ContractTests(ApiTestCase):
         super().setUpClass()
         science.seed_library()
 
-    def send(self, method, path, person, body):
+    def send(self, method, path, person, body, content=None):
+        if content is not None:
+            status, answer = self.upload(path, person, body, content)
+            return status, {"data": answer} if status < 300 else {"error": {"code": answer}}
         headers = {"Content-Type": "application/json"}
         if person:
             headers["Authorization"] = "Bearer " + person["token"]
         status, content = self.raw(method, "/api/v1" + path, None if method == "GET" else json.dumps(body or {}).encode(), headers)
         return status, json.loads(content)
 
-    def step(self, method, path, person=None, body=None, denied=None, label="", **ids):
+    def step(self, method, path, person=None, body=None, denied=None, content=None, **ids):
         """Record a route as a visitor, as someone without the role, and as the intended person."""
         real = path
         for name, value in ids.items():
             real = real.replace("{%s}" % name, value)
-        key = "%s %s%s" % (method, path, " (%s)" % label if label else "")
+        key = "%s %s" % (method, path)
         self.assertNotIn(key, self.seen)
         entry = self.seen[key] = {}
         for role, who in (("visitor", None), ("without_role", denied), ("allowed", person)):
             if role == "visitor" or who:
-                status, payload = self.send(method, real, who, body)
+                status, payload = self.send(method, real, who, body, content)
                 entry[role] = {"status": status, "body": {"error": payload["error"]["code"]} if "error" in payload else shape(payload)}
         if person:
             self.assertLess(status, 300, "%s returned %s" % (key, payload))
@@ -132,8 +135,7 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/ai/tutor/messages/{id}/subject-feedback", self.ann, {"helpful": True}, id=message)
         self.step("POST", "/ai/tutor/messages/{id}/quality-feedback", self.ann, {"issue": next(iter(stem_guide.ISSUES))}, id=message)
         self.step("GET", "/ai/tutor/conversations/{id}/retrievals", self.ann, id=conversation)
-        document = self.step("POST", "/documents", self.ann, {"title": "Plants", "subject": "Biology", "tags": ["leaf"], "contribute_for_refinement": True, "rights_confirmed": True,
-                                                                "content_base64": base64.b64encode(make_pdf(NOTES)).decode()})
+        document = self.step("POST", "/documents", self.ann, {"title": "Plants", "subject": "Biology", "tags": ["leaf"], "contribute_for_refinement": True, "rights_confirmed": True}, content=make_pdf(NOTES))
         self.step("GET", "/documents", self.ann)
         self.step("POST", "/documents/{id}/responses", self.ann, {"prompt": "What stores energy?", "response": "Glucose stores the energy.", "page_number": 1, "contribute_for_refinement": True}, id=document["id"])
         self.step("GET", "/documents/{id}/insights", self.ann, id=document["id"])
@@ -179,7 +181,7 @@ class ContractTests(ApiTestCase):
         key, device, jwk = SocialCase.register_key(self, self.ann)
         self.step("POST", "/community/devices", self.ann, {"device_id": device, "public_key": jwk})
         self.step("GET", "/community/devices", self.ann)
-        uploaded = self.step("POST", "/community/files", self.ann, SocialCase.file_body(self, key, device, space))
+        uploaded = self.step("POST", "/community/files", self.ann, SocialCase.signed_fields(self, key, device, space), content=b"study notes")
         post = self.step("POST", "/communities/{id}/discussions", self.ann, {"title": "Bridges", "body": "Why triangles?", "attachments": [uploaded["id"]]}, id=space)["id"]
         self.step("GET", "/community/files/{id}", self.ann, id=uploaded["id"])
         self.step("PATCH", "/communities/{id}/discussions/{post}", self.ann, {"title": "Bridges", "body": "Why do triangles help?"}, id=space, post=post)

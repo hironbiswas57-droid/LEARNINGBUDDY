@@ -1,9 +1,11 @@
 """Pieces shared by every router: limits, sign-in checks, request bodies, and responses."""
 
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, Dict, Optional
 
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
+from starlette.datastructures import UploadFile
 from pydantic import BaseModel, BeforeValidator, ConfigDict, StrictBool
 
 from ..config import settings
@@ -15,7 +17,7 @@ from ..services.tutor import TutorService
 
 API_PREFIX = "/api/v1"
 DEFAULT_BODY_LIMIT = 256_000
-BODY_LIMITS = {API_PREFIX + "/documents": 11_000_000, API_PREFIX + "/community/files": 8_500_000, "/webhooks/tally": 1_000_000}
+BODY_LIMITS = {API_PREFIX + "/documents": 8_100_000, API_PREFIX + "/community/files": 6_100_000, "/webhooks/tally": 1_000_000}
 # Staff keep their own learning tools, and admins can do everything moderators can.
 GRANTED = {"ADMIN": ("ADMIN", "MODERATOR", "LEARNER"), "MODERATOR": ("MODERATOR", "LEARNER")}
 
@@ -110,3 +112,14 @@ class Body(BaseModel):
     def sent(self) -> Dict[str, Any]:
         """Only the fields the client included."""
         return self.model_dump(exclude_unset=True)
+
+
+@asynccontextmanager
+async def upload(request: Request, model: type[Body], lists: tuple = ()):
+    """Read one file and its form fields. Large files wait on disk, not in memory."""
+    async with request.form(max_files=1, max_fields=40, max_part_size=64_000) as form:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise ServiceError("invalid_request", "Choose a file to upload.")
+        fields = {key: form.getlist(key) if key in lists else form[key] for key in form if key != "file"}
+        yield model.model_validate(fields), file.file

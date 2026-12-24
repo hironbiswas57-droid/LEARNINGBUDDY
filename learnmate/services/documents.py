@@ -1,17 +1,17 @@
 """Private PDF library: upload, search, and notes."""
 
 from collections import Counter
-import base64
 import json
 import re
 import uuid
-from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, BinaryIO, Dict, List
 
-from ..config import settings
 from ..db import db
-from . import integrations, training
+from . import integrations, storage, training
 from .validation import integer, json_fields
+
+
+MAX_BYTES = 8_000_000
 
 
 def _insights(text: str) -> Dict[str, Any]:
@@ -21,14 +21,13 @@ def _insights(text: str) -> Dict[str, Any]:
     return {"key_terms": terms, "word_count": len(words), "response_length": len(text), "review_hint": "Compare your explanation with the source evidence and note any claim you still want to check."}
 
 
-def _extract_pdf(data: bytes) -> tuple:
+def _extract_pdf(stream: BinaryIO) -> tuple:
     try:
         from pypdf import PdfReader
     except ImportError as exc:
         raise RuntimeError("PDF extraction is unavailable until the pypdf dependency is installed.") from exc
-    from io import BytesIO
     try:
-        reader = PdfReader(BytesIO(data), strict=False)
+        reader = PdfReader(stream, strict=False)
         page_count = len(reader.pages)
         pages = [page.extract_text() or "" for page in reader.pages] if page_count <= 250 else []
     except Exception as exc:  # pypdf raises many unrelated types for damaged or locked files
@@ -92,37 +91,30 @@ def retrieve_private_documents(user: Dict[str, Any], query: str, subject_hint: s
         return candidates[:max(1, min(limit, 6))]
 
 
-def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
+def save_document(user: Dict[str, Any], data: Dict[str, Any], stream: BinaryIO) -> Dict[str, Any]:
     title = str(data.get("title", "")).strip()[:180]
-    encoded = data.get("content_base64")
-    if not title or not isinstance(encoded, str):
-        raise ValueError("A title and base64 encoded PDF are required.")
+    if not title:
+        raise ValueError("Give this PDF a title.")
     contribute = data.get("contribute_for_refinement") is True
     if contribute and data.get("rights_confirmed") is not True:
         raise ValueError("Confirm you have permission to share the material before contributing it.")
     normalized_subject = str(data.get("subject", "")).strip().title()
     if contribute and normalized_subject not in ("Biology", "Chemistry", "Physics"):
         raise ValueError("Choose Biology, Chemistry, or Physics before contributing study material.")
-    try:
-        raw = base64.b64decode(encoded, validate=True)
-    except (ValueError, base64.binascii.Error) as exc:
-        raise ValueError("PDF content must be valid base64.") from exc
-    if not raw.startswith(b"%PDF-") or len(raw) > 8_000_000:
-        raise ValueError("Upload a valid PDF of 8 MB or less.")
-    pages, text = _extract_pdf(raw)
-    extracted_topics = _insights(text).get("key_terms", [])
-    document_id = str(uuid.uuid4())
-    directory = Path(settings.database_path).parent / "uploads"
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / (document_id + ".pdf")
-    path.write_bytes(raw)
     tags = data.get("tags", [])
     if not isinstance(tags, list) or len(tags) > 20 or not all(isinstance(tag, str) and len(tag) <= 40 for tag in tags):
-        path.unlink(missing_ok=True)
         raise ValueError("Tags must be a list of up to 20 short labels.")
+    size = storage.size_of(stream)
+    if size > MAX_BYTES or stream.read(5) != b"%PDF-":
+        raise ValueError("Upload a valid PDF of 8 MB or less.")
+    pages, text = _extract_pdf(stream)
+    extracted_topics = _insights(text).get("key_terms", [])
+    document_id = str(uuid.uuid4())
+    key = document_id + ".pdf"
+    storage.save(storage.DOCUMENTS, key, stream)
     try:
         with db() as connection:
-            connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), path.name, len(raw), pages, text, "complete"))
+            connection.execute("INSERT INTO learning_documents(id,user_id,title,subject,tags,storage_key,byte_size,page_count,extracted_text,extraction_status) VALUES(?,?,?,?,?,?,?,?,?,?)", (document_id, user["id"], title, str(data.get("subject", ""))[:80], json.dumps(tags), key, size, pages, text, "complete"))
             connection.executemany("INSERT OR IGNORE INTO learning_document_chunks(id,document_id,user_id,chunk_index,content) VALUES(?,?,?,?,?)", [(document_id + ":" + str(index), document_id, user["id"], index, chunk) for index, chunk in enumerate(_document_chunks(text))])
             connection.executemany("INSERT OR IGNORE INTO learning_document_topics(id,document_id,user_id,topic,frequency) VALUES(?,?,?,?,?)", [(str(uuid.uuid4()), document_id, user["id"], item["term"], item["count"]) for item in extracted_topics])
             if contribute:
@@ -131,11 +123,11 @@ def save_document(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
                     (str(uuid.uuid4()), user["id"], document_id, training.CONSENT_VERSION),
                 )
     except Exception:
-        path.unlink(missing_ok=True)
+        storage.delete(storage.DOCUMENTS, key)
         raise
     if contribute:
         integrations.sync_upload_index(document_id, title, normalized_subject, tags, [item["term"] for item in extracted_topics], pages)
-    return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": len(raw), "page_count": pages, "extraction_status": "complete", "text_characters": len(text), "contribution_status": "pending_review" if contribute else None}
+    return {"id": document_id, "title": title, "subject": str(data.get("subject", ""))[:80], "tags": tags, "byte_size": size, "page_count": pages, "extraction_status": "complete", "text_characters": len(text), "contribution_status": "pending_review" if contribute else None}
 
 
 def documents(user: Dict[str, Any]) -> List[Dict[str, Any]]:

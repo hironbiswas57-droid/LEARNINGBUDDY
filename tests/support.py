@@ -114,6 +114,19 @@ class ApiTestCase(unittest.TestCase):
         payload = json.loads(content)
         return status, payload["data"] if "data" in payload else payload["error"]["code"]
 
+    def upload(self, path, person, fields, content):
+        """Send a file as a form. Returns the same pair as call()."""
+        mark = uuid.uuid4().hex
+        parts = [(name, item) for name, value in fields.items() for item in (value if isinstance(value, list) else [value])]
+        body = b"".join(b'--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (mark.encode(), name.encode(), str(value).encode()) for name, value in parts)
+        body += b'--%s\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n\r\n%s\r\n--%s--\r\n' % (mark.encode(), content, mark.encode())
+        headers = {"Content-Type": "multipart/form-data; boundary=" + mark}
+        if person:
+            headers["Authorization"] = "Bearer " + person["token"]
+        status, answer = self.raw("POST", "/api/v1" + path, body, headers)
+        payload = json.loads(answer)
+        return status, payload["data"] if "data" in payload else payload["error"]["code"]
+
     def ok(self, method, path, person=None, body=None, headers=None):
         status, data = self.call(method, path, person, body, headers)
         self.assertIn(status, (200, 201), "%s %s returned %s" % (method, path, data))

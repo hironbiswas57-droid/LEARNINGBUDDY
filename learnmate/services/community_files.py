@@ -7,15 +7,14 @@ import json
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, BinaryIO, Dict, List
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
-from ..config import settings
 from ..db import db
-from . import policy
+from . import policy, storage
 
 
 def claim_files(connection, community_id: str, user_id: str, file_ids: List[str], target_type: str, target_id: str) -> List[Dict[str, Any]]:
@@ -31,6 +30,7 @@ def claim_files(connection, community_id: str, user_id: str, file_ids: List[str]
     return result
 
 
+MAX_BYTES = 6_000_000
 _COMMUNITY_FILE_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
     ".pdf": "application/pdf", ".txt": "text/plain", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
@@ -38,8 +38,9 @@ _COMMUNITY_FILE_TYPES = {
 }
 
 
-def _file_magic_matches(name: str, mime: str, content: bytes) -> bool:
-    suffix = Path(name).suffix.casefold()
+def _content_matches(suffix: str, stream: BinaryIO) -> bool:
+    """Check the first bytes, and all of a text file, against the file extension."""
+    content = stream.read() if suffix == ".txt" else stream.read(16)
     if suffix == ".png": return content.startswith(b"\x89PNG\r\n\x1a\n")
     if suffix in (".jpg", ".jpeg"): return content.startswith(b"\xff\xd8\xff")
     if suffix == ".gif": return content.startswith((b"GIF87a", b"GIF89a"))
@@ -56,7 +57,7 @@ def _file_magic_matches(name: str, mime: str, content: bytes) -> bool:
     return False
 
 
-def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
+def upload_community_file(user: Dict[str, Any], data: Dict[str, Any], stream: BinaryIO) -> Dict[str, Any]:
     community_id = str(data.get("community_id", ""))
     device_id = str(data.get("device_id", ""))
     file_name = re.split(r"[/\\]", str(data.get("file_name", "")))[-1].strip()[:120]
@@ -66,16 +67,13 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[st
     policy.check_text(user, file_name)
     if suffix not in _COMMUNITY_FILE_TYPES or _COMMUNITY_FILE_TYPES[suffix] != mime_type:
         raise ValueError("This file type is not supported. Use an image, audio, video, PDF, or text file.")
-    try:
-        content = base64.b64decode(str(data.get("content_base64", "")), validate=True)
-    except (ValueError, TypeError) as exc:
-        raise ValueError("The uploaded file data is invalid.") from exc
-    if not content or len(content) > 6_000_000 or not _file_magic_matches(file_name, mime_type, content):
+    size = storage.size_of(stream)
+    if not 0 < size <= MAX_BYTES or not _content_matches(suffix, stream):
         raise ValueError("The file is empty, larger than 6 MB, or does not match its declared file type.")
-    digest = hashlib.sha256(content).hexdigest()
+    digest = storage.sha256_of(stream)
     if str(data.get("sha256", "")).casefold() != digest:
         raise ValueError("The file hash did not match its contents.")
-    signed_payload = json.dumps({"community_id": community_id, "device_id": device_id, "file_name": file_name, "mime_type": mime_type, "size": len(content), "sha256": digest}, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    signed_payload = json.dumps({"community_id": community_id, "device_id": device_id, "file_name": file_name, "mime_type": mime_type, "size": size, "sha256": digest}, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     with db() as connection:
         age = policy.age(user)
         if not connection.execute("SELECT 1 FROM community_memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=? AND m.user_id=? AND m.status='active' AND c.age_min<=? AND c.age_max>=?", (community_id, user["id"], age, age)).fetchone():
@@ -95,20 +93,17 @@ def upload_community_file(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[st
         except (InvalidSignature, ValueError, KeyError, TypeError) as exc:
             raise ValueError("The device signature is invalid; this file was not accepted.") from exc
         expired = connection.execute("SELECT storage_key FROM community_files WHERE uploader_id=? AND attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP", (user["id"],)).fetchall()
-        root = Path(settings.database_path).parent / "community_uploads"
         for old in expired:
-            (root / old["storage_key"]).unlink(missing_ok=True)
+            storage.delete(storage.COMMUNITY, old["storage_key"])
         connection.execute("DELETE FROM community_files WHERE uploader_id=? AND attached_to_id IS NULL AND expires_at<=CURRENT_TIMESTAMP", (user["id"],))
         file_id, storage_key = str(uuid.uuid4()), uuid.uuid4().hex
-        root.mkdir(parents=True, exist_ok=True)
-        file_path = root / storage_key
-        file_path.write_bytes(content)
+        storage.save(storage.COMMUNITY, storage_key, stream)
         try:
-            connection.execute("INSERT INTO community_files(id,community_id,uploader_id,device_id,file_name,mime_type,byte_size,sha256,signature,storage_key,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (file_id, community_id, user["id"], device_id, file_name, mime_type, len(content), digest, str(data["signature"]), storage_key, (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")))
+            connection.execute("INSERT INTO community_files(id,community_id,uploader_id,device_id,file_name,mime_type,byte_size,sha256,signature,storage_key,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (file_id, community_id, user["id"], device_id, file_name, mime_type, size, digest, str(data["signature"]), storage_key, (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")))
         except Exception:
-            file_path.unlink(missing_ok=True)
+            storage.delete(storage.COMMUNITY, storage_key)
             raise
-        return {"id": file_id, "file_name": file_name, "mime_type": mime_type, "byte_size": len(content), "sha256": digest, "device_fingerprint": device["fingerprint"], "signature_verified": True}
+        return {"id": file_id, "file_name": file_name, "mime_type": mime_type, "byte_size": size, "sha256": digest, "device_fingerprint": device["fingerprint"], "signature_verified": True}
 
 
 def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
@@ -121,10 +116,10 @@ def community_file(user: Dict[str, Any], file_id: str) -> Dict[str, Any]:
         hidden = connection.execute("SELECT 1 FROM content_moderation WHERE (target_type='file' AND target_id=?) OR (target_type=? AND target_id=?)", (file_id, row["attached_to_type"], row["attached_to_id"])).fetchone() if row else None
         if not row or hidden or not policy.is_member(connection, user, row["community_id"]) or not policy.can_interact(connection, user, row["uploader_id"]):
             raise LookupError("Community file not found.")
-        storage = Path(settings.database_path).parent / "community_uploads" / row["storage_key"]
-        if not storage.is_file():
+        path = storage.path_for(storage.COMMUNITY, row["storage_key"])
+        if not path.is_file():
             raise LookupError("Community file is no longer available.")
-        content = storage.read_bytes()
+        content = path.read_bytes()
         if len(content) != row["byte_size"] or hashlib.sha256(content).hexdigest() != row["sha256"]:
             raise ValueError("File integrity check failed. Do not use this attachment.")
         return {"id": row["id"], "file_name": row["file_name"], "mime_type": row["mime_type"], "byte_size": row["byte_size"], "sha256": row["sha256"], "device_fingerprint": row["fingerprint"], "signature_verified": True, "content_base64": base64.b64encode(content).decode("ascii")}

@@ -58,3 +58,10 @@ export async function api(path, options = {}, retry = true) {
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });
+
+export function sendFile(path, file, fields) {
+  const body = new FormData();
+  Object.entries(fields).forEach(([name, value]) => body.append(name, value));
+  body.append('file', file);
+  return api(path, { method: 'POST', body });
+}
