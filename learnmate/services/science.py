@@ -49,10 +49,15 @@ def intent_plan(question: str, subject_hint: str = "") -> Dict[str, Any]:
         if re.search(r"\b(?:no|not|without|unrelated|irrelevant)\b.{0,55}\b(?:relation|relationship|connection|link)\b.{0,30}\b" + name + r"\b|\b" + name + r"\b.{0,45}\b(?:has no|is not|is unrelated|is irrelevant)\b.{0,20}\b(?:relation|relationship|connection|link)\b", text):
             excluded.add(subject)
             scores[subject] = 0
+    device = re.search(r"\b(electrochemical|electrolytic|galvanic|voltaic|fuel|solar|photovoltaic|battery|dry)\s+cells?\b", text)  # Not living cells.
     biology_markers = ("biological basis", "biological significance", "photosynthesis", "respiration", "enzyme", "metabolism", "metabolic", "digestion", "nervous system", "immune", "living system", "tissue", "organ")
     biological_process = "Biology" not in excluded and any(" " + cue + " " in text for cue in biology_markers)
-    if re.search(r"\b(?:electrochemical|electrolytic|galvanic|voltaic|fuel|solar|battery|dry)\s+cell\b", text):
-        pass
+    if device:
+        subject = "Physics" if device[1] in ("solar", "photovoltaic") else "Chemistry"
+        scores["Biology"] -= " cell " in text
+        clear["Biology"] = scores["Biology"] > 1
+        if subject not in excluded:
+            scores[subject], clear[subject] = scores[subject] + 1, True
     elif "Biology" not in excluded and (" cell " in text or " cellular " in text or " organism " in text) and not (" quantum " in text or " mechanics " in text):
         biological_process = True
     relation_requested = any(term in text for term in ("connect", "connection", "relate", "relation", "relationship", "interact", "affect", "significance", "mechanism"))

@@ -77,6 +77,30 @@ def live_sessions(user: Optional[Dict[str, Any]] = None, page: Page = FIRST) -> 
                      build=lambda row: row if known else {**row, "host": "a LearnMate learner", "host_id": None})
 
 
+def past_sessions(user: Dict[str, Any], page: Page = FIRST) -> Listing:
+    """Finished rooms this person was in."""
+    visible, values = policy.visible_author(user)
+    with db() as connection:
+        _sweep_rooms(connection)
+        return fetch(connection, "SELECT l.id,l.title,l.starts_at,CASE WHEN l.educator_id=a.user_id THEN 1 ELSE 0 END AS is_host,EXISTS(SELECT 1 FROM session_notes n WHERE n.session_id=l.id AND n.user_id=a.user_id AND n.notes<>'') AS has_notes,(SELECT COUNT(*) FROM session_transcripts t WHERE t.session_id=l.id AND a.joined_at<=t.created_at) AS transcript_count FROM attendance_records a JOIN live_sessions l ON l.id=a.session_id JOIN users u ON u.id=l.educator_id WHERE a.user_id=? AND l.status='completed' AND (u.id=a.user_id OR" + visible + ") AND" + policy.not_hidden("room", "l.id"), (user["id"], *values), ("l.starts_at", "l.id"), page)
+
+
+def session_record(user: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    """What someone keeps from a room they were in: their own notes and the transcripts saved while they were part of it."""
+    visible, values = policy.visible_author(user)
+    with db() as connection:
+        room = connection.execute("SELECT l.id,l.title,l.starts_at,l.status FROM attendance_records a JOIN live_sessions l ON l.id=a.session_id JOIN users u ON u.id=l.educator_id WHERE a.user_id=? AND l.id=? AND (u.id=a.user_id OR" + visible + ") AND" + policy.not_hidden("room", "l.id"), (user["id"], session_id, *values)).fetchone()
+        if not room:
+            raise LookupError("This study room is not available.")
+        notes = connection.execute("SELECT notes FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
+        return {**dict(room), "notes": notes["notes"] if notes else "", "transcripts": _transcripts(connection, user, session_id)}
+
+
+def _transcripts(connection, user: Dict[str, Any], session_id: str) -> List[Dict[str, Any]]:
+    rows = connection.execute("SELECT t.id,t.user_id,t.transcript,t.created_at FROM session_transcripts t JOIN attendance_records a ON a.session_id=t.session_id AND a.user_id=? WHERE t.session_id=? AND a.joined_at<=t.created_at ORDER BY t.created_at DESC,t.rowid DESC LIMIT 20", (user["id"], session_id)).fetchall()
+    return [dict(row) for row in rows]
+
+
 def create_live_session(user: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     title = str(data.get("title", "")).strip()
     description = str(data.get("description", "")).strip()[:1000]
@@ -213,8 +237,7 @@ def session_room_state(user: Dict[str, Any], session_id: str, after_id: int = 0)
         signals = connection.execute("SELECT id,sender_id,signal_type,payload FROM session_signals WHERE session_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 80", (session_id, user["id"], max(0, after_id))).fetchall()
         cursor = max([after_id] + [row["id"] for row in signals])
         notes = connection.execute("SELECT notes,updated_at FROM session_notes WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone()
-        transcript = connection.execute("SELECT t.id,t.user_id,t.transcript,t.created_at FROM session_transcripts t JOIN attendance_records a ON a.session_id=t.session_id AND a.user_id=? WHERE t.session_id=? AND a.joined_at<=t.created_at ORDER BY t.created_at DESC,t.rowid DESC LIMIT 20", (user["id"], session_id)).fetchall()
-        return {"session_id": session_id, "hosting_mode": session["hosting_mode"], "host_id": session["educator_id"], "participants": [{**dict(row), "transcript_consent": consent.get(row["id"], False)} for row in people], "transcript_allowed": bool(consent) and all(consent.values()), "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": [dict(row) for row in transcript]}
+        return {"session_id": session_id, "hosting_mode": session["hosting_mode"], "host_id": session["educator_id"], "participants": [{**dict(row), "transcript_consent": consent.get(row["id"], False)} for row in people], "transcript_allowed": bool(consent) and all(consent.values()), "signals": [{**dict(row), "payload": json.loads(row["payload"])} for row in signals], "cursor": cursor, "notes": notes["notes"] if notes else "", "transcripts": _transcripts(connection, user, session_id)}
 
 
 def session_signal(user: Dict[str, Any], session_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -244,7 +267,9 @@ def session_consent(user: Dict[str, Any], session_id: str, granted: bool) -> Dic
 
 def session_notes(user: Dict[str, Any], session_id: str, notes: Optional[str] = None) -> Dict[str, Any]:
     with db() as connection:
-        require_in_room(connection, user, session_id)
+        # Notes are private, so the last ones can still be saved after the room has ended.
+        if not connection.execute("SELECT 1 FROM attendance_records WHERE session_id=? AND user_id=?", (session_id, user["id"])).fetchone():
+            raise LookupError("This study room is not available.")
         if notes is not None:
             notes = notes.strip()
             if len(notes) > 20000:

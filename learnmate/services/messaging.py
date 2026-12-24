@@ -8,6 +8,7 @@ from ..db import db
 from . import policy
 from .communities import ensure_profile, notify_mentions, resolve_mentions
 from .community_files import claim_files
+from .notifications import tell
 from .paging import FIRST, Page, fetch, oldest_first
 from .validation import json_fields
 
@@ -34,7 +35,7 @@ def community_chat(user: Dict[str, Any], community_id: str, data: Optional[Dict[
         mentions = resolve_mentions(connection, user, community_id, body)
         attachments = claim_files(connection, community_id, user["id"], file_ids, "chat", message_id)
         connection.execute("INSERT INTO community_chat_messages(id,community_id,sender_id,body,mentions,attachments) VALUES(?,?,?,?,?,?)", (message_id, community_id, user["id"], body, json.dumps(mentions), json.dumps(attachments)))
-        notify_mentions(connection, mentions, user, message_id, "chat message")
+        notify_mentions(connection, mentions, user, "chat message", "/communities/%s/chat" % community_id)
         return {"id": message_id, "community_id": community_id, "body": body, "mentions": mentions, "attachments": attachments, "user_id": user["id"], "display_name": user["display_name"]}
 
 
@@ -54,5 +55,5 @@ def direct_messages(user: Dict[str, Any], peer_id: str, community_id: str, data:
         message_id = str(uuid.uuid4())
         attachments = claim_files(connection, community_id, user["id"], file_ids, "direct_message", message_id)
         connection.execute("INSERT INTO community_direct_messages(id,community_id,sender_id,recipient_id,body,attachments) VALUES(?,?,?,?,?,?)", (message_id, community_id, user["id"], peer_id, body, json.dumps(attachments)))
-        connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'community_dm',?,?)", (str(uuid.uuid4()), peer_id, "New community message", user["display_name"] + " sent you a direct message."))
+        tell(connection, peer_id, "community_dm", "New private message", user["display_name"] + " sent you a private message.", "/communities/%s/messages/%s" % (community_id, user["id"]))
         return {"id": message_id, "community_id": community_id, "sender_id": user["id"], "recipient_id": peer_id, "body": body, "attachments": attachments, "display_name": user["display_name"]}

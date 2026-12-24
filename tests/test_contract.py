@@ -266,6 +266,8 @@ class ContractTests(ApiTestCase):
         self.step("POST", "/live-sessions/{id}/transcripts", self.ann, {"transcript": "We compared halves."}, id=room)
         self.step("POST", "/live-sessions/{id}/leave", self.bob, id=room)
         self.step("POST", "/live-sessions/{id}/end", self.ann, id=room)
+        self.step("GET", "/live-sessions/past", self.ann)
+        self.step("GET", "/live-sessions/{id}/record", self.ann, id=room)
 
     def curiosity_and_career(self):
         article = self.step("GET", "/curiosity/articles", self.ann)["articles"][0]["id"]

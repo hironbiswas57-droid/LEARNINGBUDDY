@@ -69,14 +69,15 @@ def update_profile(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     return profile_for(user_id)
 
 
-def courses_for(user: Dict[str, Any]) -> List[Dict[str, Any]]:
-    age = policy.age(user)
+def courses_for(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Visitors see the courses that are open to everyone. Times allow about 100 words a minute, to read and think."""
+    age, oldest = (policy.age(user),) * 2 if user else (13, 99)
     with db() as connection:
-        rows = connection.execute("""SELECT c.id,c.title,c.description,c.level,c.duration_minutes,s.name AS subject,s.color,
+        rows = connection.execute("""SELECT c.id,c.title,c.description,c.level,(SELECT MAX(1,(COALESCE(SUM(LENGTH(l.content)),0)+599)/600) FROM lessons l WHERE l.course_id=c.id) AS duration_minutes,s.name AS subject,s.color,
           COALESCE(e.progress,0) AS progress, CASE WHEN e.user_id IS NULL THEN 0 ELSE 1 END AS enrolled,
           (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) AS lesson_count
           FROM courses c LEFT JOIN subjects s ON s.id=c.subject_id LEFT JOIN course_enrollments e ON e.course_id=c.id AND e.user_id=?
-          WHERE c.is_published=1 AND c.age_min<=? AND c.age_max>=? ORDER BY c.title""", (user["id"], age, age)).fetchall()
+          WHERE c.is_published=1 AND c.age_min<=? AND c.age_max>=? ORDER BY c.title""", (user["id"] if user else "", age, oldest)).fetchall()
         return [dict(row) for row in rows]
 
 

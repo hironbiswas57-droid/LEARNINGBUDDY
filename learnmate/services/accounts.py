@@ -134,6 +134,7 @@ def delete(user: Dict[str, Any], password: str) -> Dict[str, Any]:
             connection.execute("UPDATE {0} SET {1}=NULL WHERE {1}=?".format(table, column), (user["id"],))
         connection.execute("UPDATE audit_logs SET resource_id=NULL WHERE resource_id=?", (user["id"],))
         connection.execute("UPDATE moderation_reports SET target_id='deleted-'||id WHERE target_type='profile' AND target_id=?", (user["id"],))
+        connection.execute("DELETE FROM notifications WHERE link LIKE '%/messages/'||?", (user["id"],))
         # Other people's attendance is tied to the rooms this person hosted.
         connection.execute("DELETE FROM attendance_records WHERE session_id IN (SELECT id FROM live_sessions WHERE educator_id=?)", (user["id"],))
         for table, column in _DELETE:

@@ -12,6 +12,11 @@ from ..core import Body, Flag, Learner, OptionalLearner, Paging, data, upload
 router = APIRouter(tags=["communities"])
 
 
+def _told(result: dict[str, Any]) -> list[str]:
+    """The notification topics of people mentioned in something just shared."""
+    return ["notifications:" + person["user_id"] for person in result["mentions"]]
+
+
 class Bio(Body):
     bio: str = ""
 
@@ -121,7 +126,7 @@ def chat(user: Learner, community_id: str, page: Paging):
 @router.post("/communities/{community_id}/chat")
 def send_chat(user: Learner, community_id: str, body: Message):
     result = messaging.community_chat(user, community_id, body.sent())
-    events.publish("chat:" + community_id, *("notifications:" + person["user_id"] for person in result["mentions"]))
+    events.publish("chat:" + community_id, *_told(result))
     return data(result, 201)
 
 
@@ -149,12 +154,16 @@ def posts(user: Learner, community_id: str, page: Paging):
 
 @router.post("/communities/{community_id}/discussions")
 def create_post(user: Learner, community_id: str, body: Post):
-    return data(communities.create_discussion(user, community_id, body.sent()), 201)
+    result = communities.create_discussion(user, community_id, body.sent())
+    events.publish(*_told(result))
+    return data(result, 201)
 
 
 @router.patch("/communities/{community_id}/discussions/{post_id}")
 def change_post(user: Learner, community_id: str, post_id: str, body: PostChange):
-    return data(communities.edit_discussion(user, post_id, body.sent()))
+    result = communities.edit_discussion(user, post_id, body.sent())
+    events.publish(*_told(result))
+    return data(result)
 
 
 @router.get("/community/posts/{post_id}/comments")
@@ -164,7 +173,9 @@ def comments(user: Learner, post_id: str, page: Paging):
 
 @router.post("/community/posts/{post_id}/comments")
 def comment(user: Learner, post_id: str, body: Message):
-    return data(communities.community_post_comments(user, post_id, body.sent()), 201)
+    result = communities.community_post_comments(user, post_id, body.sent())
+    events.publish("notifications:" + result["post_owner_id"])
+    return data(result, 201)
 
 
 @router.post("/community/posts/{post_id}/likes")

@@ -1196,9 +1196,25 @@
   },
   "visitor": {
    "body": {
-    "error": "unauthorized"
+    "data": [
+     {
+      "color": "string",
+      "description": "string",
+      "duration_minutes": "number",
+      "enrolled": "number",
+      "id": "string",
+      "lesson_count": "number",
+      "level": "string",
+      "progress": "number",
+      "subject": "string",
+      "title": "string"
+     }
+    ],
+    "meta": {
+     "count": "number"
+    }
    },
-   "status": 401
+   "status": 200
   }
  },
  "GET /courses/{id}/certificate": {
@@ -1974,12 +1990,66 @@
    "status": 401
   }
  },
+ "GET /live-sessions/past": {
+  "allowed": {
+   "body": {
+    "data": [
+     {
+      "has_notes": "number",
+      "id": "string",
+      "is_host": "number",
+      "starts_at": "string",
+      "title": "string",
+      "transcript_count": "number"
+     }
+    ],
+    "meta": {
+     "next_cursor": "null"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
  "GET /live-sessions/{id}/notes": {
   "allowed": {
    "body": {
     "data": {
      "notes": "string",
      "updated_at": "string"
+    }
+   },
+   "status": 200
+  },
+  "visitor": {
+   "body": {
+    "error": "unauthorized"
+   },
+   "status": 401
+  }
+ },
+ "GET /live-sessions/{id}/record": {
+  "allowed": {
+   "body": {
+    "data": {
+     "id": "string",
+     "notes": "string",
+     "starts_at": "string",
+     "status": "string",
+     "title": "string",
+     "transcripts": [
+      {
+       "created_at": "string",
+       "id": "string",
+       "transcript": "string",
+       "user_id": "string"
+      }
+     ]
     }
    },
    "status": 200
@@ -2139,6 +2209,7 @@
        "created_at": "string",
        "id": "string",
        "kind": "string",
+       "link": "string",
        "read_at": "null",
        "title": "string"
       }
@@ -2909,6 +2980,7 @@
      "discussion_id": "string",
      "display_name": "string",
      "id": "string",
+     "post_owner_id": "string",
      "user_id": "string"
     }
    },
@@ -3636,6 +3708,7 @@
     "data": {
      "action": "string",
      "id": "string",
+     "owner_id": "string",
      "status": "string",
      "visibility": "string"
     }

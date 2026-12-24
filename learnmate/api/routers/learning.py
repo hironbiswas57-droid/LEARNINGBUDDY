@@ -2,7 +2,7 @@ from pydantic import ConfigDict
 from fastapi import APIRouter
 
 from ...services import learning
-from ..core import Account, Body, Flag, Learner, Paging, Whole, data
+from ..core import Body, Flag, Learner, OptionalLearner, Paging, Whole, data
 
 router = APIRouter(tags=["learning"])
 
@@ -48,7 +48,7 @@ def overview(user: Learner):
 
 
 @router.get("/courses")
-def courses(user: Account):
+def courses(user: OptionalLearner):
     found = learning.courses_for(user)
     return data(found, meta={"count": len(found)})
 

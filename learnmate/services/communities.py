@@ -8,16 +8,20 @@ from typing import Any, Dict, List, Optional
 from ..db import db
 from . import integrations, policy
 from .community_files import claim_files
+from .notifications import tell
 from .paging import FIRST, Listing, Page, fetch
 from .validation import json_fields
 
 
 def communities(user: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    age = policy.age(user) if user and policy.can_browse(user) else 13
-    viewer = user if user and policy.can_browse(user) else {"id": "", "age_bracket": "teen"}
-    visible, values = policy.visible_author(viewer)
+    if user and policy.can_browse(user):
+        youngest = oldest = policy.age(user)
+        visible, values = policy.visible_author(user)
+    else:  # Visitors see the names and sizes of every group, and the ages it is for, but nothing people wrote.
+        youngest, oldest = 99, 13
+        visible, values = " u.age_confirmed=1 ", ()
     with db() as connection:
-        rows = connection.execute("SELECT c.id,c.name,c.description,c.kind,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d JOIN users u ON u.id=d.user_id WHERE d.community_id=c.id AND" + visible + "AND" + policy.not_hidden("post", "d.id") + ") AS discussion_count,(SELECT COUNT(*) FROM community_chat_messages m JOIN users u ON u.id=m.sender_id WHERE m.community_id=c.id AND" + visible + "AND" + policy.not_hidden("chat", "m.id") + ") AS chat_count,(SELECT COUNT(*) FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=c.id AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id") + ") AS member_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY CASE c.kind WHEN 'general' THEN 0 ELSE 1 END,c.name", (user["id"] if user else "", *values, *values, *values, age, age)).fetchall()
+        rows = connection.execute("SELECT c.id,c.name,c.description,c.kind,c.age_min,c.age_max,COALESCE(s.name,'General') AS subject,EXISTS(SELECT 1 FROM community_memberships m WHERE m.community_id=c.id AND m.user_id=? AND m.status='active') AS is_member,(SELECT COUNT(*) FROM discussions d JOIN users u ON u.id=d.user_id WHERE d.community_id=c.id AND" + visible + "AND" + policy.not_hidden("post", "d.id") + ") AS discussion_count,(SELECT COUNT(*) FROM community_chat_messages m JOIN users u ON u.id=m.sender_id WHERE m.community_id=c.id AND" + visible + "AND" + policy.not_hidden("chat", "m.id") + ") AS chat_count,(SELECT COUNT(*) FROM community_memberships m JOIN users u ON u.id=m.user_id WHERE m.community_id=c.id AND m.status='active' AND u.is_active=1 AND" + visible + "AND" + policy.not_hidden("profile", "u.id") + ") AS member_count FROM communities c LEFT JOIN subjects s ON s.id=c.subject_id WHERE c.age_min<=? AND c.age_max>=? ORDER BY CASE c.kind WHEN 'general' THEN 0 ELSE 1 END,c.name", (user["id"] if user else "", *values, *values, *values, youngest, oldest)).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -68,7 +72,7 @@ def create_discussion(user: Dict[str, Any], community_id: str, data: Dict[str, A
         mentions = resolve_mentions(connection, user, community_id, body)
         attachments = claim_files(connection, community_id, user["id"], attachment_ids, "post", discussion_id)
         connection.execute("INSERT INTO discussions(id,community_id,user_id,title,body,mentions,attachments) VALUES(?,?,?,?,?,?,?)", (discussion_id, community_id, user["id"], title, body, json.dumps(mentions), json.dumps(attachments)))
-        notify_mentions(connection, mentions, user, discussion_id, "post")
+        notify_mentions(connection, mentions, user, "post", "/communities/%s?post=%s" % (community_id, discussion_id))
     integrations.notify_slack("community post", discussion_id)
     return {"id": discussion_id, "title": title, "body": body, "display_name": user["display_name"], "user_id": user["id"], "mentions": mentions, "attachments": attachments}
 
@@ -131,7 +135,7 @@ def edit_discussion(user: Dict[str, Any], discussion_id: str, data: Dict[str, An
         mentions = resolve_mentions(connection, user, post["community_id"], body)
         connection.execute("UPDATE discussions SET title=?,body=?,mentions=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", (title, body, json.dumps(mentions), discussion_id))
         told = {item["user_id"] for item in json.loads(post["mentions"] or "[]")}
-        notify_mentions(connection, [item for item in mentions if item["user_id"] not in told], user, discussion_id, "post")
+        notify_mentions(connection, [item for item in mentions if item["user_id"] not in told], user, "post", "/communities/%s?post=%s" % (post["community_id"], discussion_id))
     return {"id": discussion_id, "title": title, "body": body, "mentions": mentions, "updated": True}
 
 
@@ -150,9 +154,9 @@ def community_post_comments(user: Dict[str, Any], discussion_id: str, data: Opti
         connection.execute("INSERT INTO community_post_comments(id,discussion_id,user_id,body) VALUES(?,?,?,?)", (comment_id, discussion_id, user["id"], body))
         owner = post["user_id"]
         if owner != user["id"]:
-            connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'community_comment','New comment on your post',?)", (str(uuid.uuid4()), owner, user["display_name"] + " commented in a community you share."))
+            tell(connection, owner, "community_comment", "New comment on your post", "%s commented on “%s”." % (user["display_name"], post["title"]), "/communities/%s?post=%s" % (post["community_id"], discussion_id))
     integrations.notify_slack("community comment", comment_id)
-    return {"id": comment_id, "discussion_id": discussion_id, "body": body, "user_id": user["id"], "display_name": user["display_name"]}
+    return {"id": comment_id, "discussion_id": discussion_id, "post_owner_id": owner, "body": body, "user_id": user["id"], "display_name": user["display_name"]}
 
 
 def react_to_community_post(user: Dict[str, Any], discussion_id: str, like: bool):
@@ -222,7 +226,7 @@ def resolve_mentions(connection, user: Dict[str, Any], community_id: str, text: 
     return result
 
 
-def notify_mentions(connection, mentions: List[Dict[str, str]], actor: Dict[str, Any], target_id: str, target_type: str) -> None:
+def notify_mentions(connection, mentions: List[Dict[str, str]], actor: Dict[str, Any], target_type: str, link: str) -> None:
     for mention in mentions:
         if mention["user_id"] != actor["id"]:
-            connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'community_mention',?,?)", (str(uuid.uuid4()), mention["user_id"], "You were mentioned", actor["display_name"] + " mentioned you in a community " + target_type + "."))
+            tell(connection, mention["user_id"], "community_mention", "You were mentioned", actor["display_name"] + " mentioned you in a community " + target_type + ".", link)

@@ -8,6 +8,7 @@ from ..db import db
 from ..security import password_hash
 from . import policy
 from .errors import ServiceError
+from .notifications import tell
 from .paging import FIRST, Listing, Page, fetch
 
 
@@ -187,12 +188,12 @@ def act(moderator: Dict[str, Any], report_id: str, action: str, note: str = "") 
             title = "Community access paused" if suspended else "Community access restored"
             body = "You can still use all of your learning tools." if suspended else "Welcome back. Please keep this space kind and safe."
         if title and item["owner_id"]:
-            connection.execute("INSERT INTO notifications(id,user_id,kind,title,body) VALUES(?,?,'moderation_notice',?,?)", (str(uuid.uuid4()), item["owner_id"], title, body))
+            tell(connection, item["owner_id"], "moderation_notice", title, body)
         status = "dismissed" if action == "dismiss" else "resolved"
         # The decision covers everyone who reported the same content.
         connection.execute("UPDATE moderation_reports SET status=?,resolved_by=?,resolved_at=CURRENT_TIMESTAMP WHERE target_type=? AND target_id=? AND (status='open' OR id=?)", (status, moderator["id"], *target, report_id))
         audit(connection, moderator["id"], "moderation." + action, target[0], target[1], note)
-        return {"id": report_id, "action": action, "status": status, "visibility": _visibility(connection, *target)}
+        return {"id": report_id, "action": action, "status": status, "visibility": _visibility(connection, *target), "owner_id": item["owner_id"]}
 
 
 def audit_log(page: Page = FIRST) -> Listing:
