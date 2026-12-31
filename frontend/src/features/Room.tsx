@@ -9,6 +9,8 @@ import { Icon } from '../components/Icon';
 import { ShareRoom } from '../components/ShareRoom';
 import { Cover, Empty, Loading, Panel, SignInFirst } from '../components/ui';
 import { Call, connected } from '../lib/call';
+import RoomTools from './RoomTools';
+import { downloadTranscript } from '../lib/roomDocuments';
 import { dateAndTime, when } from '../lib/format';
 import { notify } from '../lib/notify';
 
@@ -42,7 +44,7 @@ export default function RoomPage() {
 /** What someone keeps after a room: their own notes, and transcripts saved while they were there. */
 function Kept({ record }: { record: any }) {
   return <div className="split even"><Panel title="Your notes">{record.notes ? <p className="written prose">{record.notes}</p> : <p className="muted">You did not write any notes in this room.</p>}</Panel>
-    <Panel title="Transcripts">{record.transcripts.length ? <ul className="rows">{record.transcripts.map(item => <li key={item.id}><p className="written">{item.transcript}</p><small>{when(item.created_at)}</small></li>)}</ul> : <p className="muted">No transcript was saved while you were there.</p>}</Panel></div>;
+    <Panel title="Transcripts">{record.transcripts.length ? <ul className="rows">{record.transcripts.map(item => <li key={item.id}><p className="written">{item.transcript}</p><small>{when(item.created_at)}</small><div className="row">{(['docx','pdf'] as const).map(format => <button key={format} className="button quiet small" onClick={() => downloadTranscript(record.title || 'LearnMate transcript',item.transcript,format)}>Download {format.toUpperCase()}</button>)}</div></li>)}</ul> : <p className="muted">No transcript was saved while you were there.</p>}</Panel></div>;
 }
 
 type Media = 'off' | 'starting' | 'on';
@@ -58,6 +60,8 @@ function Inside({ room, from, onLeft }: { room: any; from: number; onLeft: () =>
   const [screen, setScreen] = useState<MediaStream | null>(null);
   const cursor = useRef(from);
   const call = useRef<Call | null>(null);
+  const roomData = useRef<(id: string, data: any) => void>(() => {});
+  const sendRoomData = useCallback((data: any) => { call.current?.sendRoomData(data); }, []);
   const gone = useRef(false);
   const mediaRef = useRef<{ local: MediaStream | null; screen: MediaStream | null }>({ local: null, screen: null });
   useEffect(() => { mediaRef.current = { local, screen }; }, [local, screen]);
@@ -98,7 +102,7 @@ function Inside({ room, from, onLeft }: { room: any; from: number; onLeft: () =>
     let cancelled = false;
     get('/live-sessions/ice-config').then(config => config.ice_servers, () => [{ urls: 'stun:stun.l.google.com:19302' }]).then(iceServers => {
       if (cancelled) return;
-      call.current = new Call({ me: me.id, iceServers, send: (to, type, payload) => post(`${path}/signals`, { recipient_id: to, signal_type: type, payload }), onChange: (now, states) => { setStreams(now); setLinks(states); } });
+      call.current = new Call({ me: me.id, iceServers, send: (to, type, payload) => post(`${path}/signals`, { recipient_id: to, signal_type: type, payload }), onRoomData: (id, data) => roomData.current(id, data), onChange: (now, states) => { setStreams(now); setLinks(states); } });
       if (mediaRef.current.local) call.current.share(mediaRef.current.local);
       sync();
     });
@@ -162,6 +166,7 @@ function Inside({ room, from, onLeft }: { room: any; from: number; onLeft: () =>
       </div>
     </section>
     <div className="split even"><Notes path={path} /><Panel title="In the room" action={<ShareRoom room={room} />}><ul className="rows">{joined.map(person => <li key={person.id}>{person.display_name}{person.id === me.id && ' (you)'}{person.id === room.host_id && <> <span className="tag">Host</span></>}</li>)}</ul></Panel></div>
+    <RoomTools receive={roomData} send={sendRoomData} local={local} screen={screen} streams={streams} />
     <Transcript path={path} state={state} me={me.id} onChange={sync} />
     {ending && <Confirm title="End this room for everyone?" action="End the room" busy={leave.busy} onConfirm={() => leave.run(true)} onClose={() => setEnding(false)}><p>Everyone leaves, and nobody can come back in. Each person keeps their own notes. To step out yourself, choose Leave instead.</p></Confirm>}
   </>;
@@ -224,6 +229,9 @@ function Transcript({ path, state, me, onChange }: { path: `/live-sessions/${str
   return <details className="panel disclosure"><summary>Transcript</summary><div className="stack">
     <label className="check"><input type="checkbox" checked={choice ?? agreed} disabled={consent.busy} onChange={event => consent.run(event.target.checked)} /><span>I agree to being included in a transcript of this room<small role="status">{allowed ? 'Everyone has agreed, so a transcript can start.' : 'A transcript can only start once everyone who has been in the room agrees.'}</small></span></label>
     {allowed && <><div><button type="button" className="button quiet" aria-pressed={listening} onClick={listen}><Icon name="mic" />{listening ? 'Stop listening' : 'Turn my speech into text'}</button></div><label className="field"><span>Transcript</span><textarea value={text} onChange={event => setText(event.target.value)} maxLength={30000} /><small>Your browser may send your voice to its own speech service.</small></label><div><button type="button" className="button" disabled={!text.trim() || save.busy} onClick={() => save.run()}>Save transcript</button></div></>}
-    {state?.transcripts?.length > 0 && <ul className="rows">{state.transcripts.map(item => <li key={item.id}><p className="written">{item.transcript}</p><small>{when(item.created_at)}</small></li>)}</ul>}
+    {text.trim() && <div className="row">{(['docx','pdf'] as const).map(format => <button key={format} className="button quiet small" onClick={() => downloadTranscript('LearnMate transcript',text,format)}>Download {format.toUpperCase()}</button>)}</div>}
+    {state?.transcripts?.length > 0 && <ul className="rows">{state.transcripts.map(item => <li key={item.id}><p className="written">{item.transcript}</p><small>{when(item.created_at)}</small><div className="row">{(['docx','pdf'] as const).map(format => <button key={format} className="button quiet small" onClick={() => downloadTranscript('LearnMate transcript',item.transcript,format)}>Download {format.toUpperCase()}</button>)}</div></li>)}</ul>}
   </div></details>;
 }
+
+

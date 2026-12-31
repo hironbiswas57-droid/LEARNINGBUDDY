@@ -6,11 +6,12 @@
  * message meant for an earlier connection is recognised and ignored, and the other side starts afresh.
  */
 export type Signal = { sender_id: string; signal_type: 'offer' | 'answer' | 'ice'; payload: any };
-type Peer = { pc: RTCPeerConnection; link: string; remote: string; stream: MediaStream; making: boolean; ignoring: boolean; early: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout> };
+type Peer = { channel: RTCDataChannel; pc: RTCPeerConnection; link: string; remote: string; stream: MediaStream; making: boolean; ignoring: boolean; early: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout> };
 type Options = {
   me: string; iceServers: RTCIceServer[];
   send: (to: string, type: Signal['signal_type'], payload: any) => Promise<unknown>;
   onChange: (streams: Record<string, MediaStream>, states: Record<string, RTCPeerConnectionState>) => void;
+  onRoomData?: (from: string, data: any) => void;
   create?: (config: RTCConfiguration) => RTCPeerConnection;
 };
 const RECOVER_AFTER = 4000;
@@ -43,6 +44,16 @@ export class Call {
       const sender = peer.pc.getTransceivers().find(item => item.sender.track?.kind === 'video' || (item.sender.track === null && item.receiver.track.kind === 'video' && item.direction.startsWith('send')))?.sender;
       if (sender) await sender.replaceTrack(track);
       else this.addTracks(peer);
+    }
+  }
+
+  /** Send a small room tool message to connected peers. */
+  sendRoomData(data: unknown) {
+    const message = JSON.stringify(data);
+    for (const peer of this.peers.values()) {
+      if (peer.channel.readyState === 'open') {
+        try { peer.channel.send(message); } catch { /* The peer may have just left. */ }
+      }
     }
   }
 
@@ -83,7 +94,12 @@ export class Call {
 
   private open(id: string): Peer {
     const pc = (this.options.create || (config => new RTCPeerConnection(config)))({ iceServers: this.options.iceServers });
-    const peer: Peer = { pc, link: crypto.randomUUID(), remote: '', stream: new MediaStream(), making: false, ignoring: false, early: [] };
+    const channel = pc.createDataChannel('room-tools', { negotiated: true, id: 0 });
+    channel.onopen = () => { channel.send(JSON.stringify({ type: 'board-request' })); };
+    channel.onmessage = event => {
+      try { this.options.onRoomData?.(id, JSON.parse(event.data)); } catch { /* Ignore incomplete messages. */ }
+    };
+    const peer: Peer = { channel, pc, link: crypto.randomUUID(), remote: '', stream: new MediaStream(), making: false, ignoring: false, early: [] };
     this.peers.set(id, peer);
     const current = () => this.peers.get(id) === peer && !this.closed;
     pc.onnegotiationneeded = async () => {
@@ -136,5 +152,7 @@ export class Call {
   }
 }
 
-/** In a host-led room everyone connects to the host only. In an open room everyone connects to everyone. */
-export const connected = (me: string, host: string, mode: string, joined: string[]) => joined.filter(id => id !== me && (mode === 'multi_host' || me === host || id === host));
+/** Every joined person can hear and see the other people in the room. */
+export const connected = (me: string, _host: string, _mode: string, joined: string[]) => joined.filter(id => id !== me);
+
+
