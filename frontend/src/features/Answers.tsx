@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { patch, post } from '../api/client';
 import { useAction, useData, useDebounced, useSearch } from '../api/queries';
 import { useSession } from '../app/session';
@@ -23,9 +23,16 @@ export default function Answers() {
   const subjects = [...new Set((everything.data || []).map(item => item.subject))].sort();
   const search = query({ q: settled, subject });
   const answers = useSearch<any[]>(search ? `${PATH}?${search}` : PATH);
+  const reset = () => { setQ(''); last.current = ''; setFilters({}, { replace: true }); };
+  const choose = (value: string) => { setQ(value); last.current = value; setFilters({ q: value }, { replace: true }); };
   return <><Cover title="Answer library">Worked explanations with their sources. The best-checked ones come first.</Cover>
+    <div className="answer-help">
+      <p><strong>Explore as a guest</strong> · Search, open an explanation, then follow its source.</p>
+      <details className="disclosure"><summary>Quick guide</summary><p>Type a topic or question. Narrow it by subject if you like. Open the full explanation for the steps, or use its source link to read further.</p></details>
+    </div>
     <div className="filters"><Field label="Search"><input type="search" value={q} onChange={event => setQ(event.target.value)} placeholder="A topic or a question" /></Field><Field label="Subject"><select value={subject} onChange={event => put('subject', event.target.value)}><option value="">Every subject</option>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field></div>
-    <Panel><Loaded<any[]> from={answers} empty={<Empty title="No answers match">Try a shorter search, or ask the study assistant instead.</Empty>}>{list => <div className="rows">{list.map(item => <Entry key={item.id} item={item} />)}</div>}</Loaded></Panel>
+    <div className="answer-examples"><span>Try a topic</span>{['Photosynthesis', 'Why is the sky blue?'].map(value => <button type="button" className="button quiet small" key={value} onClick={() => choose(value)}>{value}</button>)}{(q || subject) && <button type="button" className="button quiet small" onClick={reset}>Clear filters</button>}</div>
+    <Panel><Loaded<any[]> from={answers} empty={<Empty title="No answers match" action={<div className="row"><button type="button" className="button quiet" onClick={reset}>Clear filters</button><Link className="button" to={`/tutor?q=${encodeURIComponent(q)}`}>Ask study assistant</Link></div>}>Try a shorter topic, clear the subject filter, or take your question to the study assistant. An account is needed to ask.</Empty>}>{list => <div className="rows">{list.map(item => <Entry key={item.id} item={item} />)}</div>}</Loaded></Panel>
   </>;
 }
 
@@ -37,6 +44,7 @@ function Entry({ item }: { item: any }) {
   return <article className="stack tight">
     <div className="row"><span className="tag">{item.subject}</span><Checked status={item.verification_status} /></div>
     <h2>{item.question}</h2><p className="prose">{item.restatement}</p>
+    {item.sources?.[0] && <div className="answer-source"><span>Source</span><External href={item.sources[0].url}>{item.sources[0].label}</External></div>}
     <details className="disclosure"><summary>Read the full explanation</summary><div className="stack prose">
       {[...item.prerequisites, ...item.assumptions].length > 0 && <div><h3>It helps to know</h3><ul className="bullets">{[...item.prerequisites, ...item.assumptions].map(text => <li key={text}>{text}</li>)}</ul></div>}
       <ol className="steps">{item.steps.map(step => <li key={step}>{step}</li>)}</ol>

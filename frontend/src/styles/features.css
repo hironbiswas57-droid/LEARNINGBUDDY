@@ -191,3 +191,11 @@ th, td { padding: .6rem .8rem; border-bottom: 1px solid var(--rule); text-align:
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem 1.5rem; margin: 0; }
 .facts dt { color: var(--ink-soft); }
 .facts dd { margin: 0; font-size: 1.25rem; font-weight: 700; }
+/* Small reading aids for the existing Answer Library layout. */
+.answer-help { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem 1.5rem; margin: 0 0 1rem; color: var(--ink); }
+.answer-help .disclosure { margin: 0; }
+.answer-help .disclosure p { max-width: 38rem; margin-top: .5rem; }
+.answer-examples, .answer-source { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.answer-examples { margin: .75rem 0 1rem; }
+.answer-examples > span, .answer-source > span { color: var(--muted); font-size: .9rem; }
+.answer-source { margin-bottom: .5rem; }

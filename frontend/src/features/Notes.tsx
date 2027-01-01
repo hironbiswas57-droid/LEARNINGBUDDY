@@ -19,13 +19,15 @@ export default function Notes() {
 function Shelf() {
   const { id } = useParams();
   const docs = useAll('/documents');
+  const [search, setSearch] = useState('');
+  const visible = (docs.data || []).filter(doc => [doc.title, doc.subject].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase())));
   const picked = docs.data?.find(item => item.id === id);
   // On a phone the PDF opens below the shelf, so bring it into view. A link to it does the same.
   const place = useRef<HTMLDivElement>(null);
   const shown = picked?.id;
   useEffect(() => { if (shown) reveal(place.current); }, [shown]);
   return <div className="split reverse">
-    <div className="stack"><Panel title="On your shelf"><Loaded<any[]> from={docs} empty={<Empty title="Your shelf is empty">Add a PDF below to get started.</Empty>}>{list => <ul>{list.map(doc => <li key={doc.id}><Link className="row-button" to={`/notes/${doc.id}`} {...STAY} aria-current={doc.id === id ? 'true' : undefined}><strong>{doc.title}</strong><small>{[doc.subject, count(doc.page_count, 'page'), size(doc.byte_size)].filter(Boolean).join(', ')}</small></Link></li>)}</ul>}</Loaded></Panel><Upload /></div>
+    <div className="stack"><Panel title="On your shelf"><Field label="Find a PDF"><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Title or subject" /></Field><Loaded<any[]> from={docs} empty={<Empty title="Your shelf is empty">Add a PDF below to get started.</Empty>}>{() => visible.length ? <ul>{visible.map(doc => <li key={doc.id}><Link className="row-button" to={`/notes/${doc.id}`} {...STAY} aria-current={doc.id === id ? 'true' : undefined}><strong>{doc.title}</strong><small>{[doc.subject, count(doc.page_count, 'page'), size(doc.byte_size)].filter(Boolean).join(', ')}</small></Link></li>)}</ul> : <Empty title="No matching PDFs" action={<button type="button" className="button quiet" onClick={() => setSearch('')}>Clear search</button>}>Try a different title or subject.</Empty>}</Loaded></Panel><Upload /></div>
     {picked ? <div ref={place}><Document key={picked.id} doc={picked} /></div> : <Panel><Empty title={id && docs.data ? 'We could not find that PDF' : 'Choose a PDF'}>Open one to write about it in your own words. That is how reading turns into remembering.</Empty></Panel>}
   </div>;
 }
